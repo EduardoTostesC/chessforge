@@ -4,6 +4,7 @@ import type { Square } from 'chess.js'
 import { Board } from './components/Board'
 import { EnginePanel, profiles, type Profile } from './components/EnginePanel'
 import { GameCatalog } from './components/GameCatalog'
+import { OnlineSync } from './components/OnlineSync'
 import { MoveHistory } from './components/MoveHistory'
 import { NotationDialog } from './components/NotationDialog'
 import { SettingsView } from './components/SettingsView'
@@ -18,11 +19,13 @@ const content = {
   overview: { title: 'Visão geral', description: 'Acompanhe sua sessão de análise e retome seu estudo.' },
   analysis: { title: 'Análise de partidas', description: 'Explore posições, revise seus lances e compare linhas com o Stockfish.' },
   catalog: { title: 'Banco de partidas', description: 'Importe, encontre e abra suas partidas para estudo.' },
+  integrations: { title: 'Integrações', description: 'Sincronize partidas públicas do Chess.com e do Lichess com seu catálogo local.' },
   settings: { title: 'Configurações', description: 'Personalize seu espaço e configure o motor de análise local.' },
 }
 
 export function App() {
   const [view, setView] = useState<View>('analysis')
+  const [onlineRevision, setOnlineRevision] = useState(0)
   const [collapsed, setCollapsed] = useState(false)
   const [settings, setSettings] = useState(defaultSettings)
   const [loading, setLoading] = useState(desktopAvailable)
@@ -246,11 +249,14 @@ export function App() {
           </section>
         </div>}
         <div hidden={view !== 'catalog'}>
-          <GameCatalog active={view === 'catalog'} onOpen={(pgn) => {
+          <GameCatalog active={view === 'catalog'} onlineRevision={onlineRevision} onOpen={(pgn) => {
             const game = importStudy(pgn, 'pgn')
             updateStudy(game, 0)
             navigate('analysis')
           }} />
+        </div>
+        <div hidden={view !== 'integrations'}>
+          <OnlineSync onCatalog={() => navigate('catalog')} onRefresh={() => setOnlineRevision((revision) => revision + 1)} />
         </div>
         {view === 'settings' && <SettingsView settings={settings} busy={loading || settingsBusy || status !== 'idle'}
           onChoose={() => updateSettings(settings, true)} onChange={updateSettings} />}

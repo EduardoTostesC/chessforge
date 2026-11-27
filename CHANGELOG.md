@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 0.3.0
+
+- Sincronização de partidas públicas concluídas do Chess.com e do Lichess por nome de usuário.
+- Importação incremental com cache mensal para Chess.com e cursor por conta para Lichess.
+- Deduplicação por plataforma e ID, origem visível no catálogo, metadados separados por plataforma e pausa persistente para HTTP 429.
+
 ## 0.2.0
 
 - Banco local de partidas com importação PGN em lotes, deduplicação e preservação do PGN original.

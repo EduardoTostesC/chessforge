@@ -22,6 +22,12 @@ jobs:
           rustup toolchain install stable --profile minimal --component rustfmt --component clippy
           rustup default stable
       - run: npm ci
+      - run: npm audit --audit-level=low
+      - name: Auditoria RustSec
+        run: |
+          cargo install cargo-audit --locked --version 0.23.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo audit --file src-tauri/Cargo.lock
       - run: npm run build
       - run: npm test
       - run: npx playwright install msedge

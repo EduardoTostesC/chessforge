@@ -1,10 +1,10 @@
-import { ChartNoAxesCombined, ChevronDown, Crosshair, Database, Flame, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Settings2 } from 'lucide-react'
+import { ChartNoAxesCombined, ChevronDown, CloudDownload, Crosshair, Database, Flame, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Settings2 } from 'lucide-react'
 
-export type View = 'overview' | 'analysis' | 'catalog' | 'settings'
+export type View = 'overview' | 'analysis' | 'catalog' | 'integrations' | 'settings'
 
 const modules = ['Treinador pessoal', 'Plano de treinamento', 'Calendário', 'Academia', 'Biblioteca de livros', 'Laboratório de tática',
   'Laboratório de cálculo', 'Explorador de aberturas', 'Repertório pessoal', 'Treinamento de meio-jogo', 'Treinamento de finais',
-  'Jogar contra engines', 'Preparação para torneios', 'Estatísticas', 'Perfil enxadrístico', 'Integrações']
+  'Jogar contra engines', 'Preparação para torneios', 'Estatísticas', 'Perfil enxadrístico']
 
 export function Sidebar({ view, setView, collapsed, toggle }: {
   view: View; setView: (view: View) => void; collapsed: boolean; toggle: () => void
@@ -13,6 +13,7 @@ export function Sidebar({ view, setView, collapsed, toggle }: {
     { key: 'overview', label: 'Visão geral', Icon: LayoutDashboard },
     { key: 'analysis', label: 'Análise de partidas', Icon: ChartNoAxesCombined },
     { key: 'catalog', label: 'Banco de partidas', Icon: Database },
+    { key: 'integrations', label: 'Integrações', Icon: CloudDownload },
     { key: 'settings', label: 'Configurações', Icon: Settings2 },
   ] as const
 
@@ -31,7 +32,7 @@ export function Sidebar({ view, setView, collapsed, toggle }: {
       </details>
     </nav>
     <div className="sidebar-bottom">
-      <span className="version">ChessForge <span>v0.2.0</span></span>
+      <span className="version">ChessForge <span>v0.3.0</span></span>
       <button type="button" className="icon-button sidebar-toggle" onClick={toggle} aria-label={collapsed ? 'Expandir menu' : 'Recolher menu'}>
         {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
       </button>

@@ -26,4 +26,10 @@ Abra **Banco de partidas** e selecione um arquivo PGN em UTF-8 com uma ou vária
 
 Use a busca por jogador ou evento e o filtro por resultado. **Abrir** leva a partida à posição inicial na mesa de análise. O catálogo conserva o PGN original, mesmo quando o tabuleiro aberto é alterado.
 
+## Sincronizar partidas públicas
+
+Em **Integrações**, escolha Chess.com ou Lichess, informe o nome de usuário e clique em **Sincronizar partidas**. O ChessForge baixa partidas públicas concluídas de xadrez clássico. Os lotes gravados permanecem disponíveis offline no **Banco de partidas**.
+
+As próximas sincronizações reaproveitam os dados anteriores. Use **Revisar histórico completo** para buscar novamente todos os arquivos, por exemplo, partidas por correspondência do Lichess iniciadas antes da janela incremental de sete dias. A deduplicação continua ativa. As APIs públicas usadas dispensam senha e token.
+
 Consulte o [estado da implementação](IMPLEMENTATION_STATUS.md), o [roadmap](ROADMAP.md) e os [testes](TESTING.md).

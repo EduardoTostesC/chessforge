@@ -1,6 +1,6 @@
 [package]
 name = "chessforge"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 
 [build-dependencies]
@@ -8,11 +8,16 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 cozy-chess = "0.3"
-rusqlite = { version = "0.40", features = ["bundled"] }
+httpdate = "1"
+reqwest = { version = "0.13", default-features = false, features = ["native-tls-no-alpn", "query"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 sha2 = "0.11"
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
+time = "0.3"
+tokio = { version = "1", features = ["macros", "sync", "time"] }
 
 [dev-dependencies]
 tempfile = "3"

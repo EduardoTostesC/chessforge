@@ -12,7 +12,7 @@ test('importa vários PGNs pelo worker e leva a partida escolhida à mesa', asyn
           if (command === 'list_catalog_games') return { games: records, nextCursor: null }
           if (command === 'load_catalog_game') return records.find((record) => record.id === args.id)?.pgn
           if (command === 'import_catalog_games') {
-            for (const game of args.games) records.push({ ...game, id: records.length + 1, plyCount: game.moves.length })
+            for (const game of args.games) records.push({ ...game, id: records.length + 1, plyCount: game.moves.length, sources: [] })
             return { inserted: args.games.length, duplicates: 0 }
           }
           throw new Error(command)

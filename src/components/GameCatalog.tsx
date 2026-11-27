@@ -11,7 +11,7 @@ const outcomes: Record<GameResult, string> = {
   '*': 'Sem resultado',
 }
 
-export function GameCatalog({ active, onOpen }: { active: boolean; onOpen: (pgn: string) => void }) {
+export function GameCatalog({ active, onlineRevision, onOpen }: { active: boolean; onlineRevision: number; onOpen: (pgn: string) => void }) {
   const [filter, setFilter] = useState<{ search: string; result: GameResult | null }>({ search: '', result: null })
   const [cursors, setCursors] = useState<(number | null)[]>([null])
   const [revision, setRevision] = useState(0)
@@ -39,7 +39,7 @@ export function GameCatalog({ active, onOpen }: { active: boolean; onOpen: (pgn:
       if (current) setListError(describeError(error))
     })
     return () => { current = false }
-  }, [active, beforeId, filter, revision])
+  }, [active, beforeId, filter, revision, onlineRevision])
 
   async function importFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0]
@@ -154,11 +154,12 @@ export function GameCatalog({ active, onOpen }: { active: boolean; onOpen: (pgn:
           ? 'Nenhuma partida corresponde à busca.' : 'Nenhuma partida no catálogo. Importe um PGN para começar.'}</p>
         : <div className="catalog-table-wrap">
           <table className="catalog-table">
-            <thead><tr><th scope="col">Brancas</th><th scope="col">Pretas</th><th scope="col">Evento</th><th scope="col">Data</th><th scope="col">Resultado</th><th scope="col">Meios-lances</th><th scope="col"><span className="visually-hidden">Ação</span></th></tr></thead>
+            <thead><tr><th scope="col">Brancas</th><th scope="col">Pretas</th><th scope="col">Evento</th><th scope="col">Data</th><th scope="col">Resultado</th><th scope="col">Origem</th><th scope="col">Meios-lances</th><th scope="col"><span className="visually-hidden">Ação</span></th></tr></thead>
             <tbody>{page.games.map((game) => <tr key={game.id}>
               <td>{game.white || '—'}</td><td>{game.black || '—'}</td><td>{game.event || '—'}</td>
               <td className="catalog-number">{game.playedOn || '—'}</td>
               <td className="catalog-number" title={outcomes[game.result]}>{game.result === '*' ? '—' : game.result}</td>
+              <td>{game.sources.length ? game.sources.map((source) => source === 'chesscom' ? 'Chess.com' : 'Lichess').join(', ') : 'PGN'}</td>
               <td className="catalog-number">{game.plyCount}</td>
               <td><button className="control" disabled={opening !== null} onClick={() => open(game.id)}
                 aria-label={`Abrir ${game.white || 'Brancas'} × ${game.black || 'Pretas'}`}>{opening === game.id ? 'Abrindo…' : 'Abrir'} <ArrowRight size={15} /></button></td>

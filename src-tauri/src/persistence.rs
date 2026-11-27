@@ -7,6 +7,7 @@ use crate::AppResult;
 const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/001_initial.sql"),
     include_str!("../migrations/002_games.sql"),
+    include_str!("../migrations/003_online_sync.sql"),
 ];
 pub const MAX_PGN_BYTES: usize = 256 * 1024;
 
@@ -176,7 +177,7 @@ mod tests {
                 theme: Theme::Dark
             }
         );
-        db.pragma_update(None, "user_version", 3).unwrap();
+        db.pragma_update(None, "user_version", 4).unwrap();
         assert!(migrate(&mut db).is_err());
     }
 
@@ -223,5 +224,27 @@ mod tests {
             .query_row("SELECT count(*) FROM games", [], |row| row.get(0))
             .unwrap();
         assert_eq!(count, 0);
+    }
+
+    #[test]
+    fn upgrades_v2_without_changing_existing_catalog_ids_or_pgn() {
+        let mut db = Connection::open_in_memory().unwrap();
+        for migration in &MIGRATIONS[..2] {
+            db.execute_batch(migration).unwrap();
+        }
+        db.pragma_update(None, "user_version", 2).unwrap();
+        db.execute_batch(
+            "INSERT INTO games (id, fingerprint, white, black, event, site, played_on, round, result, search_text, initial_fen, ply_count, pgn)
+             VALUES (42, zeroblob(32), 'Ana', 'Bia', '', '', '', '', '*', 'ana bia', '', 1, '1. e4 *');",
+        ).unwrap();
+        migrate(&mut db).unwrap();
+        let pgn: String = db
+            .query_row("SELECT pgn FROM games WHERE id = 42", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(pgn, "1. e4 *");
+        let version: i64 = db
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap();
+        assert_eq!(version, 3);
     }
 }

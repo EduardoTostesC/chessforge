@@ -19,6 +19,7 @@ export type GameInput = {
 export type GameSummary = Pick<GameInput, 'white' | 'black' | 'event' | 'playedOn' | 'result'> & {
   id: number
   plyCount: number
+  sources: ('chesscom' | 'lichess')[]
 }
 
 export type GameQuery = { beforeId: number | null; search: string; result: GameResult | null }

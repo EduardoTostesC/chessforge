@@ -2,6 +2,7 @@
 
 mod catalog;
 mod engine;
+mod online;
 mod persistence;
 
 use std::path::PathBuf;
@@ -64,6 +65,32 @@ async fn load_catalog_game(app: AppHandle, id: i64) -> AppResult<String> {
 }
 
 #[tauri::command]
+async fn sync_public_games(
+    app: AppHandle,
+    state: State<'_, online::SyncState>,
+    request: online::SyncRequest,
+    updates: tauri::ipc::Channel<online::Update>,
+) -> AppResult<online::SyncReport> {
+    let path = database(&app)?;
+    state.sync(path, request, updates).await
+}
+
+#[tauri::command]
+fn validate_sync_batch(
+    state: State<'_, online::SyncState>,
+    run: u32,
+    batch: u32,
+    rows: Vec<Option<catalog::GameInput>>,
+) -> AppResult<()> {
+    state.validated(run, batch, rows)
+}
+
+#[tauri::command]
+fn cancel_public_sync(state: State<'_, online::SyncState>, run: u32) {
+    state.cancel(run);
+}
+
+#[tauri::command]
 async fn save_settings(app: AppHandle, settings: persistence::Settings) -> AppResult<()> {
     let path = database(&app)?;
     background(move || {
@@ -101,6 +128,7 @@ fn cancel_analysis(state: State<'_, engine::EngineSlot>) {
 fn main() {
     tauri::Builder::default()
         .manage(engine::EngineSlot::default())
+        .manage(online::SyncState::default())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             load_local,
@@ -108,6 +136,9 @@ fn main() {
             import_catalog_games,
             list_catalog_games,
             load_catalog_game,
+            sync_public_games,
+            validate_sync_batch,
+            cancel_public_sync,
             save_settings,
             analyze_position,
             cancel_analysis
