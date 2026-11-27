@@ -2,7 +2,7 @@
 
 | Fonte | Uso | Situação |
 | --- | --- | --- |
-| PGN/FEN do usuário | Posição ou partida na mesa | Disponível |
+| PGN/FEN do usuário | Posição ou partida na mesa e arquivos PGN UTF-8 no catálogo local | Disponível |
 | [Stockfish](https://github.com/official-stockfish/Stockfish/releases) | Análise de posição via processo UCI local | Disponível mediante seleção do executável |
 | [Chess.com Published Data API](https://www.chess.com/news/view/published-data-api) | Importação de arquivos públicos concluídos | Fase 2 |
 | [API Lichess](https://lichess-org.github.io/api/) | Importação incremental de partidas concluídas | Fase 2 |

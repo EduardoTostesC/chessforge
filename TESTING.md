@@ -12,7 +12,7 @@ cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D w
 cargo test --locked --manifest-path src-tauri/Cargo.toml
 ```
 
-Vitest cobre roque, en passant, promoção, mate, empate, legalidade, importação, reconstrução de histórico e sinais da avaliação. Playwright cobre os fluxos do tabuleiro, importação, exportação, navegação e tema no Edge. Rust testa migrações, recuperação da sessão, FEN, parsing UCI e controle da análise concorrente.
+Vitest cobre roque, en passant, promoção, mate, empate, legalidade, importação, reconstrução de histórico, sinais da avaliação e separação de partidas PGN em blocos. Playwright cobre os fluxos do tabuleiro, importação, exportação, navegação e tema no Edge. O teste do catálogo usa o Web Worker real e substitui o transporte Tauri no navegador. Rust testa a migração v1→v2, a persistência da sessão, a deduplicação, a paginação, a rejeição atômica de lote ilegal, o parsing UCI e o controle da análise concorrente.
 
 A validação com Stockfish real usa o executável oficial instalado localmente:
 

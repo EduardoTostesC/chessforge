@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 0.2.0
+
+- Banco local de partidas com importação PGN em lotes, deduplicação e preservação do PGN original.
+- Busca por jogador ou evento, filtro por resultado e abertura de partidas na mesa de análise.
+- Migração SQLite v2 com preservação do estudo e das preferências existentes.
+
 ## 0.1.0
 
 - Mesa de análise de xadrez clássico, com histórico, inversão, destaque de lances e promoção.

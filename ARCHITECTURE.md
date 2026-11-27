@@ -12,6 +12,8 @@ Tauri 2 hospeda o React no WebView2 do Windows. Vite empacota a interface e font
 
 O tabuleiro React usa CSS e glifos de xadrez locais do Noto, com as regras do chess.js. Uma avaliação inicial de chessboard.js e Chessground considerou suporte a arraste e licenciamento. A implementação própria mantém integração direta com React e permite controle de foco, cliques e promoção sem adicionar uma dependência de tabuleiro. [chessboard.js](https://github.com/oakmac/chessboardjs) · [Chessground](https://github.com/lichess-org/chessground)
 
-A persistência e a leitura UCI são executadas em tarefas bloqueantes gerenciadas pelo runtime Tauri. O domínio reconstrói o tabuleiro até o cursor para reconhecer repetição. A escala inicial é uma sessão PGN de até 256 KiB. A etapa de importação em massa precisará de um pipeline nativo incremental e consultas paginadas.
+A persistência e a leitura UCI são executadas em tarefas bloqueantes gerenciadas pelo runtime Tauri. O domínio reconstrói o tabuleiro até o cursor para reconhecer repetição.
+
+O catálogo lê o arquivo PGN em um Web Worker. O worker identifica cada partida, valida a linha principal com chess.js e aguarda a confirmação de gravação antes de emitir o próximo lote. Rust revalida os lances com cozy-chess e grava o lote em uma transação SQLite. O catálogo consulta páginas de 30 partidas e carrega o PGN completo somente ao abrir uma delas. A sessão e cada partida aceitam até 256 KiB de PGN.
 
 [Tauri IPC](https://v2.tauri.app/develop/calling-rust/) · [chess.js](https://jhlywa.github.io/chess.js/) · [SQLite PRAGMA](https://www.sqlite.org/pragma.html)

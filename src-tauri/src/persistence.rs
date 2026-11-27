@@ -4,7 +4,10 @@ use std::{fs, path::Path, time::Duration};
 
 use crate::AppResult;
 
-const SCHEMA_VERSION: i64 = 1;
+const MIGRATIONS: &[&str] = &[
+    include_str!("../migrations/001_initial.sql"),
+    include_str!("../migrations/002_games.sql"),
+];
 pub const MAX_PGN_BYTES: usize = 256 * 1024;
 
 #[derive(Debug, Deserialize, Serialize, PartialEq)]
@@ -36,11 +39,11 @@ pub struct LocalData {
     workspace: Option<Workspace>,
 }
 
-fn db_error(error: rusqlite::Error) -> String {
+pub(crate) fn db_error(error: rusqlite::Error) -> String {
     format!("Falha no banco de dados local: {error}")
 }
 
-fn connect(path: &Path) -> AppResult<Connection> {
+pub(crate) fn connect(path: &Path) -> AppResult<Connection> {
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder)
             .map_err(|error| format!("Falha ao preparar a pasta de dados: {error}"))?;
@@ -61,27 +64,24 @@ fn migrate(connection: &mut Connection) -> AppResult<()> {
         db.query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))
             .map_err(db_error)
     };
-    match version(connection)? {
-        SCHEMA_VERSION => return Ok(()),
-        0 => {}
-        _ => return Err("O banco foi criado com uma versão mais recente do ChessForge.".into()),
+    let schema_version = MIGRATIONS.len() as i64;
+    if version(connection)? == schema_version {
+        return Ok(());
     }
 
     let transaction = connection
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(db_error)?;
-    match version(&transaction)? {
-        0 => {
-            transaction
-                .execute_batch(include_str!("../migrations/001_initial.sql"))
-                .map_err(db_error)?;
-            transaction
-                .pragma_update(None, "user_version", SCHEMA_VERSION)
-                .map_err(db_error)?;
-        }
-        SCHEMA_VERSION => {}
-        _ => return Err("O banco foi criado com uma versão mais recente do ChessForge.".into()),
+    let previous = version(&transaction)?;
+    if !(0..=schema_version).contains(&previous) {
+        return Err("A versão do banco é incompatível com este ChessForge.".into());
     }
+    for migration in &MIGRATIONS[previous as usize..] {
+        transaction.execute_batch(migration).map_err(db_error)?;
+    }
+    transaction
+        .pragma_update(None, "user_version", schema_version)
+        .map_err(db_error)?;
     transaction.commit().map_err(db_error)
 }
 
@@ -176,7 +176,7 @@ mod tests {
                 theme: Theme::Dark
             }
         );
-        db.pragma_update(None, "user_version", 2).unwrap();
+        db.pragma_update(None, "user_version", 3).unwrap();
         assert!(migrate(&mut db).is_err());
     }
 
@@ -202,5 +202,26 @@ mod tests {
         let stored = load(&path).unwrap();
         assert_eq!(stored.workspace, Some(workspace));
         assert_eq!(stored.settings, settings);
+    }
+
+    #[test]
+    fn upgrades_v1_without_losing_the_workspace_or_preferences() {
+        let mut db = Connection::open_in_memory().unwrap();
+        db.execute_batch(MIGRATIONS[0]).unwrap();
+        db.pragma_update(None, "user_version", 1).unwrap();
+        db.execute_batch(
+            "UPDATE application_settings SET theme = 'light';
+             INSERT INTO analysis_workspace (id, pgn, cursor, flipped) VALUES (1, '1. e4 *', 1, 1);",
+        ).unwrap();
+        migrate(&mut db).unwrap();
+        assert_eq!(read_settings(&db).unwrap().theme, Theme::Light);
+        let pgn: String = db
+            .query_row("SELECT pgn FROM analysis_workspace", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(pgn, "1. e4 *");
+        let count: i64 = db
+            .query_row("SELECT count(*) FROM games", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(count, 0);
     }
 }

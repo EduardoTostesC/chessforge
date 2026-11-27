@@ -10,6 +10,7 @@ export type Study = {
   moves: Move[]
   white: string
   black: string
+  headers: Record<string, string>
   hasVariations: boolean
 }
 
@@ -65,7 +66,7 @@ function toStudy(game: Chess, pgn = game.pgn(), hasVariations = false): Study {
   const header = game.getHeaders()
   const name = (value?: string) => value && value !== '?' ? value : ''
   return {
-    pgn, moves, hasVariations,
+    pgn, moves, hasVariations, headers: header,
     root: moves[0]?.before ?? game.fen({ forceEnpassantSquare: true }),
     white: name(header.White),
     black: name(header.Black),

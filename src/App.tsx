@@ -3,6 +3,7 @@ import { ArrowDownUp, ArrowRight, Check, ChevronRight, CircleHelp, Clipboard, Cr
 import type { Square } from 'chess.js'
 import { Board } from './components/Board'
 import { EnginePanel, profiles, type Profile } from './components/EnginePanel'
+import { GameCatalog } from './components/GameCatalog'
 import { MoveHistory } from './components/MoveHistory'
 import { NotationDialog } from './components/NotationDialog'
 import { SettingsView } from './components/SettingsView'
@@ -16,6 +17,7 @@ import '@fontsource/noto-sans-symbols-2/symbols-400.css'
 const content = {
   overview: { title: 'Visão geral', description: 'Acompanhe sua sessão de análise e retome seu estudo.' },
   analysis: { title: 'Análise de partidas', description: 'Explore posições, revise seus lances e compare linhas com o Stockfish.' },
+  catalog: { title: 'Banco de partidas', description: 'Importe, encontre e abra suas partidas para estudo.' },
   settings: { title: 'Configurações', description: 'Personalize seu espaço e configure o motor de análise local.' },
 }
 
@@ -243,6 +245,13 @@ export function App() {
             </div>
           </section>
         </div>}
+        <div hidden={view !== 'catalog'}>
+          <GameCatalog active={view === 'catalog'} onOpen={(pgn) => {
+            const game = importStudy(pgn, 'pgn')
+            updateStudy(game, 0)
+            navigate('analysis')
+          }} />
+        </div>
         {view === 'settings' && <SettingsView settings={settings} busy={loading || settingsBusy || status !== 'idle'}
           onChoose={() => updateSettings(settings, true)} onChange={updateSettings} />}
       </main>

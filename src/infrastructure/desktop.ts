@@ -1,5 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-dialog'
+import type { GameInput, GamePage, GameQuery, ImportCounts } from '../domain/catalog'
 
 export type Settings = { enginePath: string | null; theme: 'dark' | 'light' }
 export type Workspace = { pgn: string; cursor: number; flipped: boolean }
@@ -32,6 +33,9 @@ export const desktopAvailable = isTauri()
 export const desktop = {
   load: () => invoke<LocalData>('load_local'),
   saveWorkspace: (workspace: Workspace) => invoke<void>('save_workspace', { workspace }),
+  importCatalogGames: (games: GameInput[]) => invoke<ImportCounts>('import_catalog_games', { games }),
+  listCatalogGames: (query: GameQuery) => invoke<GamePage>('list_catalog_games', { query }),
+  loadCatalogGame: (id: number) => invoke<string>('load_catalog_game', { id }),
   saveSettings: (settings: Settings) => invoke<void>('save_settings', { settings }),
   analyze: (fen: string, options: EngineOptions) => invoke<Analysis>('analyze_position', { fen, options }),
   cancel: () => invoke<void>('cancel_analysis'),

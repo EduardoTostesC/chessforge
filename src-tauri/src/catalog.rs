@@ -1,0 +1,313 @@
+use cozy_chess::{util::parse_uci_move, Board};
+use rusqlite::{params, OptionalExtension, TransactionBehavior};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::path::Path;
+
+use crate::{
+    persistence::{connect, db_error, MAX_PGN_BYTES},
+    AppResult,
+};
+
+const PAGE_SIZE: usize = 30;
+const MAX_BATCH_BYTES: usize = 1024 * 1024;
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GameInput {
+    pgn: String,
+    initial_fen: String,
+    moves: Vec<String>,
+    white: String,
+    black: String,
+    event: String,
+    site: String,
+    played_on: String,
+    round: String,
+    result: GameResult,
+}
+
+#[derive(Clone, Copy, Deserialize, Serialize)]
+pub enum GameResult {
+    #[serde(rename = "1-0")]
+    White,
+    #[serde(rename = "0-1")]
+    Black,
+    #[serde(rename = "1/2-1/2")]
+    Draw,
+    #[serde(rename = "*")]
+    Unfinished,
+}
+
+impl GameResult {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::White => "1-0",
+            Self::Black => "0-1",
+            Self::Draw => "1/2-1/2",
+            Self::Unfinished => "*",
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct ImportCounts {
+    inserted: usize,
+    duplicates: usize,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GameSummary {
+    id: i64,
+    white: String,
+    black: String,
+    event: String,
+    played_on: String,
+    result: String,
+    ply_count: u32,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GameQuery {
+    before_id: Option<i64>,
+    search: String,
+    result: Option<GameResult>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GamePage {
+    games: Vec<GameSummary>,
+    next_cursor: Option<i64>,
+}
+
+fn fingerprint(game: &GameInput) -> AppResult<[u8; 32]> {
+    let headers = [
+        &game.white,
+        &game.black,
+        &game.event,
+        &game.site,
+        &game.played_on,
+        &game.round,
+    ];
+    if game.pgn.len() > MAX_PGN_BYTES
+        || game.pgn.trim().is_empty()
+        || game.initial_fen.len() > 128
+        || game.moves.is_empty()
+        || game.moves.len() > 2048
+        || headers
+            .iter()
+            .any(|tag| tag.len() > 2048 || tag.chars().any(char::is_control))
+    {
+        return Err("Uma partida excede os limites de importação.".into());
+    }
+
+    let fields: Vec<_> = game.initial_fen.split(' ').collect();
+    if fields.len() != 6 {
+        return Err("Posição inicial inválida no catálogo.".into());
+    }
+    let root = fields[..4].join(" ");
+    let mut board = Board::from_fen(&format!("{root} 0 1"), false)
+        .map_err(|_| "Posição inicial inválida no catálogo.")?;
+    for uci in &game.moves {
+        if !matches!(uci.len(), 4 | 5) || !uci.is_ascii() {
+            return Err("Lance inválido no catálogo.".into());
+        }
+        let next = parse_uci_move(&board, uci).map_err(|_| "Lance inválido no catálogo.")?;
+        board
+            .try_play(next)
+            .map_err(|_| "Lance ilegal no catálogo.")?;
+    }
+
+    let mut hash = Sha256::new();
+    hash.update(b"chessforge-local-game-v1");
+    let mut field = |value: &str| {
+        hash.update((value.len() as u32).to_le_bytes());
+        hash.update(value.as_bytes());
+    };
+    field(&root);
+    for header in headers {
+        let normalized = header
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .to_lowercase();
+        field(&normalized);
+    }
+    field(game.result.as_str());
+    for uci in &game.moves {
+        field(uci);
+    }
+    Ok(hash.finalize().into())
+}
+
+pub fn import(path: &Path, games: Vec<GameInput>) -> AppResult<ImportCounts> {
+    if games.len() > 40 || games.iter().map(|game| game.pgn.len()).sum::<usize>() > MAX_BATCH_BYTES
+    {
+        return Err("O lote de partidas excede o limite de importação.".into());
+    }
+    let fingerprints = games
+        .iter()
+        .map(fingerprint)
+        .collect::<AppResult<Vec<_>>>()?;
+    let mut db = connect(path)?;
+    let transaction = db
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(db_error)?;
+    let mut inserted = 0;
+    {
+        let mut stmt = transaction.prepare(
+            "INSERT INTO games (fingerprint, white, black, event, site, played_on, round, result, search_text, initial_fen, ply_count, pgn)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+             ON CONFLICT(fingerprint) DO NOTHING"
+        ).map_err(db_error)?;
+        for (game, key) in games.iter().zip(fingerprints) {
+            let search_text =
+                format!("{}\n{}\n{}", game.white, game.black, game.event).to_lowercase();
+            inserted += stmt
+                .execute(params![
+                    key.as_slice(),
+                    game.white,
+                    game.black,
+                    game.event,
+                    game.site,
+                    game.played_on,
+                    game.round,
+                    game.result.as_str(),
+                    search_text,
+                    game.initial_fen,
+                    game.moves.len() as u32,
+                    game.pgn
+                ])
+                .map_err(db_error)?;
+        }
+    }
+    transaction.commit().map_err(db_error)?;
+    Ok(ImportCounts {
+        inserted,
+        duplicates: games.len() - inserted,
+    })
+}
+
+pub fn list(path: &Path, query: GameQuery) -> AppResult<GamePage> {
+    let search = query.search.trim().to_lowercase();
+    if search.len() > 512 {
+        return Err("O texto da busca é longo demais.".into());
+    }
+    let db = connect(path)?;
+    // Mantém a variante com filtro aproveitável pelo índice (result, id).
+    let sql = if query.result.is_some() {
+        "SELECT id, white, black, event, played_on, result, ply_count FROM games
+         WHERE id < ?1 AND instr(search_text, ?2) > 0 AND result = ?4 ORDER BY id DESC LIMIT ?3"
+    } else {
+        "SELECT id, white, black, event, played_on, result, ply_count FROM games
+         WHERE id < ?1 AND instr(search_text, ?2) > 0 ORDER BY id DESC LIMIT ?3"
+    };
+    let mut values: Vec<rusqlite::types::Value> = vec![
+        query.before_id.unwrap_or(i64::MAX).into(),
+        search.into(),
+        ((PAGE_SIZE + 1) as i64).into(),
+    ];
+    if let Some(result) = query.result {
+        values.push(result.as_str().to_string().into());
+    }
+    let mut stmt = db.prepare(sql).map_err(db_error)?;
+    let mut games = stmt
+        .query_map(rusqlite::params_from_iter(values), |row| {
+            Ok(GameSummary {
+                id: row.get(0)?,
+                white: row.get(1)?,
+                black: row.get(2)?,
+                event: row.get(3)?,
+                played_on: row.get(4)?,
+                result: row.get(5)?,
+                ply_count: row.get(6)?,
+            })
+        })
+        .map_err(db_error)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(db_error)?;
+    let next_cursor = if games.len() > PAGE_SIZE {
+        games.truncate(PAGE_SIZE);
+        games.last().map(|game| game.id)
+    } else {
+        None
+    };
+    Ok(GamePage { games, next_cursor })
+}
+
+pub fn game_pgn(path: &Path, id: i64) -> AppResult<String> {
+    connect(path)?
+        .query_row("SELECT pgn FROM games WHERE id = ?1", [id], |row| {
+            row.get(0)
+        })
+        .optional()
+        .map_err(db_error)?
+        .ok_or_else(|| "Partida indisponível no catálogo.".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn game(round: usize) -> GameInput {
+        GameInput {
+            pgn: "[White \"Álvaro\"]\n\n1. e4 e5 1-0".into(),
+            initial_fen: Board::default().to_string(),
+            moves: vec!["e2e4".into(), "e7e5".into()],
+            white: "Álvaro".into(),
+            black: "Beatriz".into(),
+            event: "Taça de Inverno".into(),
+            site: String::new(),
+            played_on: "2026.11.27".into(),
+            round: round.to_string(),
+            result: GameResult::White,
+        }
+    }
+
+    #[test]
+    fn deduplicates_the_same_game_with_annotations_and_keeps_the_original() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("catalog.sqlite");
+        let first = game(1);
+        let mut annotated = game(1);
+        annotated.pgn = "1. e4 {comentário} e5 1-0".into();
+        assert_eq!(import(&db, vec![first]).unwrap().inserted, 1);
+        let again = import(&db, vec![annotated, game(2)]).unwrap();
+        assert_eq!((again.inserted, again.duplicates), (1, 1));
+        assert_eq!(game_pgn(&db, 1).unwrap(), game(1).pgn);
+    }
+
+    #[test]
+    fn lists_filtered_pages_by_cursor_and_rejects_illegal_batches_atomically() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("catalog.sqlite");
+        let mut illegal = game(0);
+        illegal.moves[0] = "e2e5".into();
+        assert!(import(&db, vec![game(99), illegal]).is_err());
+        assert_eq!(
+            import(&db, (1..=32).map(game).collect()).unwrap().inserted,
+            32
+        );
+        let mut black_win = game(33);
+        black_win.result = GameResult::Black;
+        import(&db, vec![black_win]).unwrap();
+
+        let query = |before_id| GameQuery {
+            before_id,
+            search: "ÁLVARO".into(),
+            result: Some(GameResult::White),
+        };
+        let first = list(&db, query(None)).unwrap();
+        assert_eq!(first.games.len(), 30);
+        assert_eq!(first.games[0].id, 32);
+        let next = list(&db, query(first.next_cursor)).unwrap();
+        assert_eq!(
+            next.games.iter().map(|game| game.id).collect::<Vec<_>>(),
+            [2, 1]
+        );
+        assert!(next.next_cursor.is_none());
+    }
+}

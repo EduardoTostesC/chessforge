@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod catalog;
 mod engine;
 mod persistence;
 
@@ -36,6 +37,30 @@ async fn load_local(app: AppHandle) -> AppResult<persistence::LocalData> {
 async fn save_workspace(app: AppHandle, workspace: persistence::Workspace) -> AppResult<()> {
     let path = database(&app)?;
     background(move || persistence::save_workspace(&path, &workspace)).await
+}
+
+#[tauri::command]
+async fn import_catalog_games(
+    app: AppHandle,
+    games: Vec<catalog::GameInput>,
+) -> AppResult<catalog::ImportCounts> {
+    let path = database(&app)?;
+    background(move || catalog::import(&path, games)).await
+}
+
+#[tauri::command]
+async fn list_catalog_games(
+    app: AppHandle,
+    query: catalog::GameQuery,
+) -> AppResult<catalog::GamePage> {
+    let path = database(&app)?;
+    background(move || catalog::list(&path, query)).await
+}
+
+#[tauri::command]
+async fn load_catalog_game(app: AppHandle, id: i64) -> AppResult<String> {
+    let path = database(&app)?;
+    background(move || catalog::game_pgn(&path, id)).await
 }
 
 #[tauri::command]
@@ -80,6 +105,9 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             load_local,
             save_workspace,
+            import_catalog_games,
+            list_catalog_games,
+            load_catalog_game,
             save_settings,
             analyze_position,
             cancel_analysis
