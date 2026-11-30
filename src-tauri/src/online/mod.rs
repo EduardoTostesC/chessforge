@@ -5,7 +5,7 @@ mod storage;
 use std::{
     future::Future,
     path::PathBuf,
-    sync::{Arc, Mutex},
+    sync::{Arc, Condvar, Mutex, MutexGuard},
     time::Duration,
 };
 
@@ -117,8 +117,12 @@ struct Runs {
     active: Option<Active>,
 }
 
+fn lock_or_recover<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|poison| poison.into_inner())
+}
+
 #[derive(Clone, Default)]
-pub struct SyncState(Arc<Mutex<Runs>>);
+pub struct SyncState(Arc<(Mutex<Runs>, Condvar)>);
 
 impl SyncState {
     fn reserve(
@@ -127,7 +131,7 @@ impl SyncState {
         platform: Platform,
         updates: Channel<Update>,
     ) -> AppResult<Job> {
-        let mut state = self.0.lock().unwrap();
+        let mut state = lock_or_recover(&self.0 .0);
         if state.active.is_some() {
             return Err("Já existe uma sincronização em andamento.".into());
         }
@@ -152,10 +156,7 @@ impl SyncState {
     }
 
     pub fn cancel(&self, run: u32) {
-        if let Some(active) = self
-            .0
-            .lock()
-            .unwrap()
+        if let Some(active) = lock_or_recover(&self.0 .0)
             .active
             .as_ref()
             .filter(|active| active.run == run)
@@ -164,11 +165,20 @@ impl SyncState {
         }
     }
 
+    pub fn shutdown(&self) {
+        let (runs, finished) = &*self.0;
+        let guard = lock_or_recover(runs);
+        if let Some(active) = guard.active.as_ref() {
+            let _ = active.stop.send(true);
+        }
+        let _ = finished.wait_timeout_while(guard, Duration::from_secs(2), |s| s.active.is_some());
+    }
+
     pub fn validated(&self, run: u32, batch: u32, rows: Validated) -> AppResult<()> {
         if rows.len() > MAX_BATCH {
             return Err("Lote de validação maior que o esperado.".into());
         }
-        let mut state = self.0.lock().unwrap();
+        let mut state = lock_or_recover(&self.0 .0);
         let active = state
             .active
             .as_mut()
@@ -236,13 +246,15 @@ struct Job {
 
 impl Drop for Job {
     fn drop(&mut self) {
-        let mut state = self.owner.0.lock().unwrap();
+        let (runs, finished) = &*self.owner.0;
+        let mut state = lock_or_recover(runs);
         if state
             .active
             .as_ref()
             .is_some_and(|active| active.run == self.run)
         {
             state.active = None;
+            finished.notify_all();
         }
     }
 }
@@ -296,10 +308,31 @@ impl Job {
             return self.progress();
         }
 
+        // Pré-filtra identidades remotas já salvas para evitar trabalho redundante no Web Worker.
+        let platform = self.platform.key();
+        let ids: Vec<String> = records
+            .iter()
+            .map(|row| row.source.external_id.clone())
+            .collect();
+        let existing = self
+            .local(move |path| catalog::existing_source_ids(&path, platform, &ids))
+            .await?;
+        let mut unseen = Vec::with_capacity(records.len());
+        for record in records {
+            if existing.contains(&record.source.external_id) {
+                self.counts.duplicates += 1;
+            } else {
+                unseen.push(record);
+            }
+        }
+        if unseen.is_empty() {
+            return self.progress();
+        }
+
         self.batch += 1;
         let (sender, receiver) = oneshot::channel();
         {
-            let mut state = self.owner.0.lock().unwrap();
+            let mut state = lock_or_recover(&self.owner.0 .0);
             state.active.as_mut().unwrap().pending = Some(Pending {
                 sequence: self.batch,
                 reply: sender,
@@ -308,7 +341,7 @@ impl Job {
         self.send(Update::Validate {
             run: self.run,
             batch: self.batch,
-            pgns: records.iter().map(|row| row.pgn.clone()).collect(),
+            pgns: unseen.iter().map(|row| row.pgn.clone()).collect(),
         })?;
 
         let rows = self
@@ -316,12 +349,12 @@ impl Job {
             .await?
             .map_err(|_| "A validação do lote não respondeu.")?
             .map_err(|_| "A validação do lote foi interrompida.")?;
-        if rows.len() != records.len() {
+        if rows.len() != unseen.len() {
             return Err("A validação retornou uma quantidade inesperada de partidas.".into());
         }
 
         let mut games = Vec::new();
-        for (row, record) in rows.into_iter().zip(records) {
+        for (row, record) in rows.into_iter().zip(unseen) {
             match row {
                 Some(game) if game.pgn != record.pgn => {
                     return Err("O PGN validado mudou durante a importação.".into())
@@ -333,7 +366,6 @@ impl Job {
             }
         }
         self.check_cancel()?;
-        let platform = self.platform.key();
         if !games.is_empty() {
             // Aguarda a conclusão da transação antes de confirmar o cancelamento.
             let counts = self
@@ -341,6 +373,7 @@ impl Job {
                 .await?;
             self.counts.inserted += counts.inserted;
             self.counts.duplicates += counts.duplicates;
+            self.counts.rejected += counts.rejected;
         }
         self.progress()
     }
@@ -401,7 +434,11 @@ mod tests {
             .reserve(PathBuf::new(), Platform::Chesscom, Channel::new(|_| Ok(())))
             .is_err());
         let (sender, receiver) = oneshot::channel();
-        state.0.lock().unwrap().active.as_mut().unwrap().pending = Some(Pending {
+        lock_or_recover(&state.0 .0)
+            .active
+            .as_mut()
+            .unwrap()
+            .pending = Some(Pending {
             sequence: 3,
             reply: sender,
         });

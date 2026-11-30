@@ -267,7 +267,6 @@ fn lichess_row(line: &[u8]) -> AppResult<LichessRow> {
                 | "cheat"
                 | "unknownFinish"
                 | "variantEnd"
-                | "noStart"
         )
     {
         return Ok(LichessRow::Skipped);

@@ -1,8 +1,20 @@
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 use serde::{Deserialize, Serialize};
-use std::{fs, path::Path, time::Duration};
+use std::{
+    collections::HashSet,
+    fs,
+    path::{Path, PathBuf},
+    sync::{Mutex, OnceLock},
+    time::Duration,
+};
 
 use crate::AppResult;
+
+static INITIALIZED_DBS: OnceLock<Mutex<HashSet<PathBuf>>> = OnceLock::new();
+
+fn initialized_dbs() -> &'static Mutex<HashSet<PathBuf>> {
+    INITIALIZED_DBS.get_or_init(|| Mutex::new(HashSet::new()))
+}
 
 const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/001_initial.sql"),
@@ -45,18 +57,42 @@ pub(crate) fn db_error(error: rusqlite::Error) -> String {
 }
 
 pub(crate) fn connect(path: &Path) -> AppResult<Connection> {
-    if let Some(folder) = path.parent() {
-        fs::create_dir_all(folder)
-            .map_err(|error| format!("Falha ao preparar a pasta de dados: {error}"))?;
+    let key = path.to_path_buf();
+    let already_ready = path.is_file()
+        && initialized_dbs()
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .contains(&key);
+
+    if !already_ready {
+        if let Some(folder) = path.parent() {
+            fs::create_dir_all(folder)
+                .map_err(|error| format!("Falha ao preparar a pasta de dados: {error}"))?;
+        }
     }
+
     let mut connection = Connection::open(path).map_err(db_error)?;
     connection
         .busy_timeout(Duration::from_secs(5))
         .map_err(db_error)?;
+
+    if already_ready {
+        connection
+            .execute_batch("PRAGMA foreign_keys = ON; PRAGMA synchronous = NORMAL;")
+            .map_err(db_error)?;
+        return Ok(connection);
+    }
+
     connection
-        .execute_batch("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;")
+        .execute_batch(
+            "PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;",
+        )
         .map_err(db_error)?;
     migrate(&mut connection)?;
+    initialized_dbs()
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner())
+        .insert(key);
     Ok(connection)
 }
 
@@ -149,6 +185,9 @@ pub fn save_settings(path: &Path, settings: &Settings) -> AppResult<()> {
 pub fn save_workspace(path: &Path, workspace: &Workspace) -> AppResult<()> {
     if workspace.pgn.len() > MAX_PGN_BYTES || workspace.pgn.trim().is_empty() {
         return Err("A sessão precisa conter um PGN de até 256 KiB.".into());
+    }
+    if workspace.cursor > 10_000 {
+        return Err("O cursor da sessão excede o limite suportado.".into());
     }
     connect(path)?
         .execute(
