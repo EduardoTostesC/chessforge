@@ -1,19 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDownUp, ArrowRight, Check, ChevronRight, CircleHelp, Clipboard, Crosshair, Database, FileUp, RotateCcw, Save } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowDownUp, ArrowRight, Check, ChevronRight, CircleHelp, Clipboard, Crosshair, Database, FileUp, RotateCcw, Save, X } from 'lucide-react'
 import type { Square } from 'chess.js'
 import { Board } from './components/Board'
 import { EnginePanel, profiles, type Profile } from './components/EnginePanel'
+import { EvalBar } from './components/EvalBar'
 import { GameCatalog } from './components/GameCatalog'
-import { OnlineSync } from './components/OnlineSync'
-import { MoveHistory } from './components/MoveHistory'
+import { MoveHistory, type ExplorationState } from './components/MoveHistory'
 import { NotationDialog } from './components/NotationDialog'
+import { OnlineSync } from './components/OnlineSync'
+import { PlayerStrip } from './components/PlayerStrip'
 import { SettingsView } from './components/SettingsView'
 import { Sidebar, type View } from './components/Sidebar'
 import { appendMove, importStudy, newStudy, positionAt, positionLabel, type Format, type Promotion } from './domain/chess'
+import { computeMaterial } from './domain/material'
 import { defaultSettings, describeError, desktop, desktopAvailable, type Analysis, type Settings, type Workspace } from './infrastructure/desktop'
 import '@fontsource-variable/instrument-sans'
 import '@fontsource-variable/geist-mono'
-import '@fontsource/noto-sans-symbols-2/symbols-400.css'
 
 const content = {
   overview: { title: 'Visão geral', description: 'Acompanhe sua sessão de análise e retome seu estudo.' },
@@ -21,6 +23,17 @@ const content = {
   catalog: { title: 'Banco de partidas', description: 'Importe, encontre e abra suas partidas para estudo.' },
   integrations: { title: 'Integrações', description: 'Sincronize partidas públicas do Chess.com e do Lichess com seu catálogo local.' },
   settings: { title: 'Configurações', description: 'Personalize seu espaço e configure o motor de análise local.' },
+}
+
+function parseUciArrow(uci?: string | null): { from: Square; to: Square } | null {
+  if (!uci || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) return null
+  return { from: uci.slice(0, 2) as Square, to: uci.slice(2, 4) as Square }
+}
+
+function headerRating(value?: string): string | undefined {
+  if (!value) return undefined
+  const trimmed = value.trim()
+  return /^\d{3,4}$/.test(trimmed) ? trimmed : undefined
 }
 
 export function App() {
@@ -35,24 +48,40 @@ export function App() {
   const [saved, setSaved] = useState<Workspace | null>(null)
   const [study, setStudy] = useState(newStudy)
   const [cursor, setCursor] = useState(0)
+  const [exploration, setExploration] = useState<ExplorationState | null>(null)
   const [flipped, setFlipped] = useState(false)
   const [showNotation, setShowNotation] = useState(false)
   const [showReset, setShowReset] = useState(false)
   const [profile, setProfile] = useState<Profile>('Padrão')
+  const [autoAnalyze, setAutoAnalyze] = useState(false)
   const [status, setStatus] = useState<'idle' | 'running' | 'cancelling'>('idle')
   const [result, setResult] = useState<{ fen: string; data: Analysis } | null>(null)
+  const [hoverArrow, setHoverArrow] = useState<{ from: Square; to: Square } | null>(null)
   const [engineError, setEngineError] = useState('')
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
   const runToken = useRef(0)
   const displayToken = useRef(0)
   const statusRef = useRef<'idle' | 'running' | 'cancelling'>('idle')
   statusRef.current = status
-  const position = useMemo(() => positionAt(study, cursor), [study, cursor])
-  const fen = position.fen({ forceEnpassantSquare: true })
-  const isSaved = saved?.pgn === study.pgn && saved.cursor === cursor && saved.flipped === flipped
-  const editable = !loading && cursor === study.moves.length && !study.hasVariations
 
-  function stopAnalysis() {
+  const position = useMemo(() => {
+    if (!exploration) return positionAt(study, cursor)
+    const board = positionAt(study, exploration.anchor)
+    for (const move of exploration.moves) board.move(move)
+    return board
+  }, [study, cursor, exploration])
+
+  const fen = position.fen({ forceEnpassantSquare: true })
+  const material = useMemo(() => computeMaterial(position), [position])
+  const lastMove = exploration
+    ? (exploration.moves.at(-1) ?? study.moves[exploration.anchor - 1])
+    : study.moves[cursor - 1]
+  const activeResult = result?.fen === fen ? result.data : null
+  const engineArrow = parseUciArrow(activeResult?.bestMove ?? activeResult?.lines[0]?.pv[0])
+  const isSaved = !exploration && saved?.pgn === study.pgn && saved.cursor === cursor && saved.flipped === flipped
+  const editable = !loading
+
+  const stopAnalysis = useCallback(() => {
     if (statusRef.current === 'idle') return
     displayToken.current += 1
     statusRef.current = 'cancelling'
@@ -63,15 +92,7 @@ export function App() {
       statusRef.current = 'idle'
       setStatus('idle')
     })
-  }
-
-  useEffect(() => {
-    // Cancela automaticamente análises da posição anterior ao navegar ou alterar o tabuleiro.
-    if (statusRef.current !== 'idle') {
-      stopAnalysis()
-    }
-    setEngineError('')
-  }, [fen])
+  }, [])
 
   useEffect(() => {
     if (!desktopAvailable) return
@@ -95,19 +116,87 @@ export function App() {
   }, [])
 
   useEffect(() => {
+    if (statusRef.current !== 'idle') stopAnalysis()
+    setEngineError('')
+    setHoverArrow(null)
+  }, [fen, stopAnalysis])
+
+  const analyze = useCallback(async () => {
+    const run = ++runToken.current
+    const display = ++displayToken.current
+    const targetFen = fen
+    const uciMoves = exploration
+      ? [...study.moves.slice(0, exploration.anchor).map((move) => move.lan), ...exploration.moves.map((move) => move.lan)]
+      : study.moves.slice(0, cursor).map((move) => move.lan)
+    const history = uciMoves.length > 0 ? { rootFen: study.root, moves: uciMoves } : undefined
+    setResult(null)
+    setEngineError('')
+    statusRef.current = 'running'
+    setStatus('running')
+    try {
+      const data = await desktop.analyze(targetFen, profiles[profile], history)
+      if (displayToken.current === display) setResult({ fen: targetFen, data })
+    } catch (error) {
+      const text = describeError(error)
+      if (displayToken.current === display && text !== 'Análise cancelada.') {
+        setEngineError(text)
+      }
+    } finally {
+      if (runToken.current === run) {
+        statusRef.current = 'idle'
+        setStatus('idle')
+      }
+    }
+  }, [fen, exploration, study.root, study.moves, cursor, profile])
+
+  useEffect(() => {
+    if (!autoAnalyze || !desktopAvailable || !settings.enginePath || view !== 'analysis') return
+    if (result?.fen === fen) return
+    const timer = window.setTimeout(() => {
+      if (statusRef.current === 'idle') void analyze()
+    }, 350)
+    return () => window.clearTimeout(timer)
+  }, [autoAnalyze, settings.enginePath, view, fen, result?.fen, analyze])
+
+  useEffect(() => {
     if (view !== 'analysis' || showNotation || showReset) return
     function keyboard(event: KeyboardEvent) {
       if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
       if (event.target instanceof HTMLElement && event.target.closest('input,textarea,select,dialog,[contenteditable]')) return
-      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      if (event.key === 'ArrowLeft') {
         event.preventDefault()
-        const direction = event.key === 'ArrowLeft' ? -1 : 1
-        setCursor((value) => Math.min(study.moves.length, Math.max(0, value + direction)))
+        if (exploration) {
+          setExploration((current) => current && current.moves.length > 1
+            ? { ...current, moves: current.moves.slice(0, -1) }
+            : null)
+        } else {
+          setCursor((value) => Math.max(0, value - 1))
+        }
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault()
+        if (exploration) {
+          const next = Math.min(study.moves.length, exploration.anchor + 1)
+          setExploration(null)
+          setCursor(next)
+        } else {
+          setCursor((value) => Math.min(study.moves.length, value + 1))
+        }
+      } else if (event.key === 'Home' || event.key === 'ArrowUp') {
+        event.preventDefault()
+        setExploration(null)
+        setCursor(0)
+      } else if (event.key === 'End' || event.key === 'ArrowDown') {
+        event.preventDefault()
+        setExploration(null)
+        setCursor(study.moves.length)
+      } else if (event.key === 'f' || event.key === 'F') {
+        event.preventDefault()
+        setFlipped((value) => !value)
       }
     }
     window.addEventListener('keydown', keyboard)
     return () => window.removeEventListener('keydown', keyboard)
-  }, [view, study.moves.length, showNotation, showReset])
+  }, [view, study.moves.length, showNotation, showReset, exploration])
 
   function navigate(next: View) {
     setView(next)
@@ -117,6 +206,7 @@ export function App() {
   function updateStudy(next: typeof study, nextCursor: number) {
     setStudy(next)
     setCursor(nextCursor)
+    setExploration(null)
     setResult(null)
     setEngineError('')
     setMessage(null)
@@ -125,11 +215,40 @@ export function App() {
   function play(from: Square, to: Square, promotion?: Promotion) {
     if (!editable) return
     try {
-      const next = appendMove(study, from, to, promotion)
-      updateStudy(next, next.moves.length)
+      // Na extremidade da linha principal sem variantes, acrescenta diretamente ao PGN do estudo.
+      if (!exploration && cursor === study.moves.length && !study.hasVariations) {
+        const next = appendMove(study, from, to, promotion)
+        updateStudy(next, next.moves.length)
+        return
+      }
+      // No meio da partida, se o jogador repetir exatamente o próximo lance da linha principal, apenas avança o cursor.
+      if (!exploration && cursor < study.moves.length) {
+        const expected = study.moves[cursor]
+        if (expected && expected.from === from && expected.to === to && (expected.promotion ?? undefined) === promotion) {
+          setCursor(cursor + 1)
+          return
+        }
+      }
+      // Qualquer lance alternativo abre ou estende a linha de exploração sem destruir o PGN original.
+      const branch = positionAt(study, exploration ? exploration.anchor : cursor)
+      if (exploration) {
+        for (const step of exploration.moves) branch.move(step)
+      }
+      const played = branch.move({ from, to, promotion })
+      setExploration((current) => current
+        ? { ...current, moves: [...current.moves, played] }
+        : { anchor: cursor, moves: [played] })
+      setMessage(null)
     } catch (error) {
       setMessage({ text: describeError(error), error: true })
     }
+  }
+
+  function playUci(uci: string) {
+    const parsed = parseUciArrow(uci)
+    if (!parsed) return
+    const promo = uci.length === 5 ? (uci[4] as Promotion) : undefined
+    play(parsed.from, parsed.to, promo)
   }
 
   function importNotation(value: string, format: Format) {
@@ -176,37 +295,6 @@ export function App() {
     }
   }
 
-  async function analyze() {
-    const run = ++runToken.current
-    const display = ++displayToken.current
-    const targetFen = fen
-    const history = cursor > 0
-      ? { rootFen: study.root, moves: study.moves.slice(0, cursor).map((move) => move.lan) }
-      : undefined
-    setResult(null)
-    setEngineError('')
-    statusRef.current = 'running'
-    setStatus('running')
-    try {
-      const data = await desktop.analyze(targetFen, profiles[profile], history)
-      if (displayToken.current === display) setResult({ fen: targetFen, data })
-    } catch (error) {
-      const text = describeError(error)
-      if (displayToken.current === display && text !== 'Análise cancelada.') {
-        setEngineError(text)
-      }
-    } finally {
-      if (runToken.current === run) {
-        statusRef.current = 'idle'
-        setStatus('idle')
-      }
-    }
-  }
-
-  async function cancel() {
-    stopAnalysis()
-  }
-
   async function copyFen() {
     try {
       await navigator.clipboard.writeText(fen)
@@ -215,6 +303,11 @@ export function App() {
       setMessage({ text: 'A cópia falhou. Use PGN / FEN para exportar a posição.', error: true })
     }
   }
+
+  const topColor = flipped ? 'w' : 'b'
+  const bottomColor = flipped ? 'b' : 'w'
+  const whiteRating = headerRating(study.headers.WhiteElo)
+  const blackRating = headerRating(study.headers.BlackElo)
 
   return <div className={`app ${collapsed ? 'sidebar-collapsed' : ''}`} data-theme={settings.theme}>
     <Sidebar view={view} setView={navigate} collapsed={collapsed} toggle={() => setCollapsed(!collapsed)} />
@@ -233,36 +326,114 @@ export function App() {
           </div>}
         </header>
         {loadError && <p className="feedback error" role="alert">Falha ao carregar os dados locais. {loadError}</p>}
-        {message && <p className={`feedback ${message.error ? 'error' : ''}`} role={message.error ? 'alert' : 'status'}>{message.text}</p>}
+        {message && (
+          <div className={`feedback feedback-row ${message.error ? 'error' : ''}`} role={message.error ? 'alert' : 'status'}>
+            <span>{message.text}</span>
+            <button type="button" className="icon-button compact-icon" aria-label="Fechar aviso" onClick={() => setMessage(null)}>
+              <X size={15} />
+            </button>
+          </div>
+        )}
         {view === 'analysis' && <div className="studio-grid">
           <section className="panel board-panel">
             <header className="panel-heading">
-              <div className="panel-title"><span className="panel-symbol"><Crosshair size={19} /></span><div><h2>Tabuleiro de análise</h2><p>{study.white || study.black ? `${study.white || 'Brancas'} × ${study.black || 'Pretas'}` : 'Xadrez clássico'}</p></div></div>
-              <span role="status" className="turn-badge"><span className={`turn-dot ${position.turn() === 'b' ? 'black' : ''}`} />{loading ? 'Carregando…' : positionLabel(position)}</span>
+              <div className="panel-title">
+                <span className="panel-symbol"><Crosshair size={19} /></span>
+                <div>
+                  <h2>Tabuleiro de análise</h2>
+                  <p>{study.white || study.black ? `${study.white || 'Brancas'} × ${study.black || 'Pretas'}` : 'Xadrez clássico'}</p>
+                </div>
+              </div>
+              <span role="status" className="turn-badge">
+                <span className={`turn-dot ${position.turn() === 'b' ? 'black' : ''}`} />
+                {loading ? 'Carregando…' : positionLabel(position)}
+              </span>
             </header>
             <div className="board-content">
-              <Board position={position} flipped={flipped} editable={editable}
-                lastMove={study.moves[cursor - 1]} onMove={play} />
+              <div className="board-stage">
+                <div className="board-strip-offset">
+                  <PlayerStrip
+                    color={topColor}
+                    name={topColor === 'w' ? study.white : study.black}
+                    rating={topColor === 'w' ? whiteRating : blackRating}
+                    active={position.turn() === topColor}
+                    captured={topColor === 'w' ? material.capturedByWhite : material.capturedByBlack}
+                    advantage={topColor === 'w' ? Math.max(0, material.balance) : Math.max(0, -material.balance)}
+                  />
+                </div>
+                <div className="board-row">
+                  <EvalBar line={activeResult?.lines[0]} turn={position.turn()} flipped={flipped} running={status === 'running'} />
+                  <Board
+                    position={position}
+                    flipped={flipped}
+                    editable={editable}
+                    lastMove={lastMove}
+                    engineArrow={engineArrow}
+                    previewArrow={hoverArrow}
+                    onMove={play}
+                  />
+                </div>
+                <div className="board-strip-offset">
+                  <PlayerStrip
+                    color={bottomColor}
+                    name={bottomColor === 'w' ? study.white : study.black}
+                    rating={bottomColor === 'w' ? whiteRating : blackRating}
+                    active={position.turn() === bottomColor}
+                    captured={bottomColor === 'w' ? material.capturedByWhite : material.capturedByBlack}
+                    advantage={bottomColor === 'w' ? Math.max(0, material.balance) : Math.max(0, -material.balance)}
+                  />
+                </div>
+              </div>
             </div>
             <footer className="board-actions">
               <div className="row">
-                <button className="control subtle" onClick={() => setFlipped(!flipped)} disabled={loading}><ArrowDownUp size={16} /> Inverter</button>
-                <button className="control subtle" onClick={copyFen} disabled={loading}><Clipboard size={15} /> Copiar FEN</button>
+                <button className="control subtle" onClick={() => setFlipped(!flipped)} disabled={loading} title="Inverter tabuleiro (F)">
+                  <ArrowDownUp size={16} /> Inverter
+                </button>
+                <button className="control subtle" onClick={copyFen} disabled={loading}>
+                  <Clipboard size={15} /> Copiar FEN
+                </button>
               </div>
               <button className="icon-button" title="Novo tabuleiro" aria-label="Novo tabuleiro" disabled={loading}
                 onClick={() => setShowReset(true)}><RotateCcw size={17} /></button>
             </footer>
           </section>
           <div className="inspector">
-            <EnginePanel fen={fen} turn={position.turn()} status={status} configured={Boolean(settings.enginePath)}
-              result={result?.fen === fen ? result.data : null} error={engineError} profile={profile}
+            <EnginePanel
+              fen={fen}
+              turn={position.turn()}
+              status={status}
+              configured={Boolean(settings.enginePath)}
+              result={activeResult}
+              error={engineError}
+              profile={profile}
+              autoAnalyze={autoAnalyze}
+              setAutoAnalyze={setAutoAnalyze}
               setProfile={(next) => { setProfile(next); setResult(null); setEngineError('') }}
-              onSettings={() => navigate('settings')} onAnalyze={analyze} onCancel={cancel} />
-            <MoveHistory study={study} cursor={cursor} setCursor={setCursor} />
-            <p className="board-tip"><CircleHelp size={16} />{study.hasVariations
-              ? 'Este PGN contém variantes. A mesa exibe a linha principal e preserva o arquivo original na exportação.'
-              : editable ? 'Mova as peças para explorar a posição. Use ← e → para percorrer os lances quando o foco estiver fora do tabuleiro.'
-              : 'Volte ao último lance para continuar a linha principal.'}</p>
+              onSettings={() => navigate('settings')}
+              onAnalyze={analyze}
+              onCancel={stopAnalysis}
+              onPlayUci={playUci}
+              onHoverArrow={setHoverArrow}
+            />
+            <MoveHistory
+              study={study}
+              cursor={cursor}
+              exploration={exploration}
+              setCursor={setCursor}
+              onExitExploration={() => setExploration(null)}
+              onUndoExploration={() => setExploration((current) => current && current.moves.length > 1
+                ? { ...current, moves: current.moves.slice(0, -1) }
+                : null)}
+            />
+            <p className="board-tip">
+              <CircleHelp size={16} />
+              {exploration
+                ? 'Você está em uma linha de exploração temporária. O PGN principal permanece intacto.'
+                : study.hasVariations
+                  ? 'Este PGN contém variantes (preservadas na exportação). Mova peças para explorar linhas temporárias.'
+                  : 'Atalhos: ←/→ navegam, Home/End vão ao início/fim, F inverte, botão direito marca casas e setas.'}
+            </p>
           </div>
         </div>}
         {view === 'overview' && <div className="settings-grid">

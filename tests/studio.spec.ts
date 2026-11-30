@@ -102,3 +102,65 @@ test('cancela análise automaticamente ao mudar de posição sem exibir erro e m
   expect(await page.evaluate(() => (window as unknown as { __getCancelledCount: () => number }).__getCancelledCount())).toBe(1)
   expect(consoleErrors).toEqual([])
 })
+
+test('permite explorar variantes no meio da partida, indica captura en passant, atalhos e PV clicável', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      isTauri: true,
+      __TAURI_INTERNALS__: {
+        invoke: async (command: string) => {
+          if (command === 'load_local') {
+            return { settings: { theme: 'dark', enginePath: 'C:\\stockfish.exe' }, workspace: null }
+          }
+          if (command === 'analyze_position') {
+            return {
+              engine: 'Stockfish 19',
+              bestMove: 'g1f3',
+              lines: [
+                { rank: 1, depth: 18, score: { kind: 'cp', value: 45 }, bound: null, pv: ['g1f3', 'b8c6'], nodes: 10000, nps: 500000, wdl: [280, 620, 100] },
+                { rank: 2, depth: 18, score: { kind: 'cp', value: 20 }, bound: null, pv: ['f1c4', 'g8f6'], nodes: 10000, nps: 500000, wdl: [220, 680, 100] },
+              ],
+            }
+          }
+          return null
+        },
+      },
+    })
+  })
+
+  await page.goto('/')
+  // Importa uma partida e volta ao meio dela para testar exploração sem destruir a linha principal.
+  await page.getByRole('button', { name: 'PGN / FEN' }).click()
+  await page.getByLabel('Texto PGN').fill('1. e4 e5 2. d4 d5 3. exd5 Qxd5 *')
+  await page.getByRole('button', { name: 'Importar PGN' }).click()
+  await page.getByRole('button', { name: '1... e5', exact: true }).click()
+
+  // Analisa na posição após 1... e5: exibe barra de avaliação, seta do melhor lance e PVs clicáveis.
+  await page.getByRole('button', { name: 'Analisar posição' }).click()
+  await expect(page.locator('.eval-bar')).toHaveAttribute('aria-valuetext', 'Avaliação +0,45')
+  await expect(page.locator('.eval-bar')).toContainText('0,5')
+  await expect(page.locator('.board-arrows .arrow-engine')).toHaveCount(1)
+  await expect(page.locator('.wdl-bar')).toBeVisible()
+
+  // Clicar na linha da engine joga 2. Nf3 abrindo Linha de exploração sem perder 2. d4 d5.
+  await page.locator('.pv-button').first().click()
+  await expect(page.getByText('Linha de exploração', { exact: true })).toBeVisible()
+  await expect(page.locator('[data-square=f3] .piece')).toBeVisible()
+
+  // Voltar à linha principal restaura a partida original intacta.
+  await page.getByRole('button', { name: 'Voltar à linha principal' }).click()
+  await expect(page.getByText('Linha de exploração', { exact: true })).toHaveCount(0)
+  await page.keyboard.press('End')
+  await expect(page.locator('[data-square=d5] .piece')).toBeVisible()
+
+  // Atalho F inverte o tabuleiro.
+  await page.keyboard.press('f')
+  await expect(page.locator('.board .square').first()).toHaveAttribute('data-square', 'h1')
+
+  // En passant exibe anel de captura (.target.capture) na casa vazia d6.
+  await page.getByRole('button', { name: 'PGN / FEN' }).click()
+  await page.getByLabel('Texto PGN').fill('1. e4 a6 2. e5 d5 *')
+  await page.getByRole('button', { name: 'Importar PGN' }).click()
+  await page.locator('[data-square=e5]').click()
+  await expect(page.locator('[data-square=d6] .target.capture')).toBeVisible()
+})
