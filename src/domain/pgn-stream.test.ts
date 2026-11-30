@@ -38,3 +38,22 @@ it('rejeita posições customizadas sem declaração SetUp e lances ilegais', ()
   expect(() => catalogGame('[FEN "4k3/P7/8/8/8/8/8/4K3 w - - 0 1"]\n\n1. e4 *')).toThrow('SetUp')
   expect(() => catalogGame('1. e5 *')).toThrow('PGN inválido')
 })
+
+it('mede o limite em bytes UTF-8, separa stubs sem lances e recupera após aspas abertas em tag', async () => {
+  const multiByte = `1. e4 {${'á'.repeat(MAX_PGN_BYTES / 2 + 10)}} *\n\n1. d4 *`
+  const utf8Result = await records(multiByte, 4096)
+  expect(utf8Result[0]?.truncated).toBe(true)
+  expect(new TextEncoder().encode(utf8Result[0]!.pgn).length).toBeLessThanOrEqual(MAX_PGN_BYTES)
+  expect(catalogGame(utf8Result[1]!.pgn).moves).toEqual(['d2d4'])
+
+  const withStub = '[Event "Sem lances"]\n[White "Ana"]\n\n[Event "Válida"]\n[White "Bia"]\n\n1. e4 e5 1-0'
+  const stubResult = await records(withStub, 7)
+  expect(stubResult).toHaveLength(2)
+  expect(() => catalogGame(stubResult[0]!.pgn)).toThrow()
+  expect(catalogGame(stubResult[1]!.pgn)).toMatchObject({ event: 'Válida', white: 'Bia', moves: ['e2e4', 'e7e5'] })
+
+  const brokenTag = '[Event "Aspas abertas\n\n[Event "Recuperada"]\n\n1. c4 e5 1-0'
+  const recovered = await records(brokenTag, 5)
+  expect(recovered).toHaveLength(2)
+  expect(catalogGame(recovered[1]!.pgn)).toMatchObject({ event: 'Recuperada', moves: ['c2c4', 'e7e5'] })
+})

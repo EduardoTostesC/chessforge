@@ -1,8 +1,17 @@
 import { MAX_PGN_BYTES } from './chess'
 import { GAME_RESULTS } from './catalog'
 
+function utf8Bytes(char: string): number {
+  const code = char.codePointAt(0) ?? 0
+  if (code <= 0x7f) return 1
+  if (code <= 0x7ff) return 2
+  if (code <= 0xffff) return 3
+  return 4
+}
+
 export async function* pgnRecords(chunks: AsyncIterable<string>) {
   let game = ''
+  let bytes = 0
   let truncated = false
   let mode: 'text' | 'tag' | 'brace' | 'line' = 'text'
   let quoted = false
@@ -11,7 +20,10 @@ export async function* pgnRecords(chunks: AsyncIterable<string>) {
   let token = ''
   let movetext = false
   let ended = false
+  let hasTags = false
+  let sawBlankAfterTag = false
   let lineStart = true
+  let lineHadContent = false
 
   function finishToken() {
     if (!token) return
@@ -23,25 +35,57 @@ export async function* pgnRecords(chunks: AsyncIterable<string>) {
   function takeRecord() {
     const record = { pgn: game.trim(), truncated }
     game = ''
+    bytes = 0
     truncated = false
+    mode = 'text'
+    quoted = false
+    escaped = false
+    variations = 0
+    token = ''
     movetext = false
     ended = false
+    hasTags = false
+    sawBlankAfterTag = false
+    lineHadContent = false
     return record
   }
 
   for await (const chunk of chunks) {
     for (const char of chunk) {
+      const isNewline = char === '\n' || char === '\r'
       const ignoredLine = lineStart && char === '%'
-      lineStart = char === '\n' || char === '\r'
+      if (isNewline) {
+        if (char === '\n') {
+          if (!lineHadContent && hasTags && !movetext && mode === 'text') {
+            sawBlankAfterTag = true
+          }
+          lineHadContent = false
+        }
+        lineStart = true
+      } else {
+        if (!/\s/.test(char)) lineHadContent = true
+        lineStart = false
+      }
+
       if (mode === 'tag') {
-        if (escaped) escaped = false
-        else if (quoted && char === '\\') escaped = true
-        else if (char === '"') quoted = !quoted
-        else if (char === ']' && !quoted) mode = 'text'
+        if (isNewline) {
+          // Tags PGN válidas não atravessam quebra de linha; evita travamento com aspas abertas.
+          mode = 'text'
+          quoted = false
+          escaped = false
+        } else if (escaped) {
+          escaped = false
+        } else if (quoted && char === '\\') {
+          escaped = true
+        } else if (char === '"') {
+          quoted = !quoted
+        } else if (char === ']' && !quoted) {
+          mode = 'text'
+        }
       } else if (mode === 'brace') {
         if (char === '}') mode = 'text'
       } else if (mode === 'line') {
-        if (lineStart) mode = 'text'
+        if (isNewline) mode = 'text'
       } else if (char === '{' || char === ';' || ignoredLine) {
         finishToken()
         mode = char === '{' ? 'brace' : 'line'
@@ -51,7 +95,9 @@ export async function* pgnRecords(chunks: AsyncIterable<string>) {
       } else if (variations === 0) {
         if (char === '[') {
           finishToken()
-          if (movetext) yield takeRecord()
+          if (movetext || (hasTags && sawBlankAfterTag)) yield takeRecord()
+          hasTags = true
+          sawBlankAfterTag = false
           mode = 'tag'
         } else if (/\s/.test(char)) {
           finishToken()
@@ -60,9 +106,15 @@ export async function* pgnRecords(chunks: AsyncIterable<string>) {
           if (token.length < 8) token += char
         }
       }
+
       if (!truncated && (game || !/\s/.test(char))) {
-        if (game.length + char.length > MAX_PGN_BYTES) truncated = true
-        else game += char
+        const size = utf8Bytes(char)
+        if (bytes + size > MAX_PGN_BYTES) {
+          truncated = true
+        } else {
+          game += char
+          bytes += size
+        }
       }
     }
   }
