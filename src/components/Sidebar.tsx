@@ -32,7 +32,7 @@ export function Sidebar({ view, setView, collapsed, toggle }: {
       </details>
     </nav>
     <div className="sidebar-bottom">
-      <span className="version">ChessForge <span>v0.3.0</span></span>
+      <span className="version">ChessForge <span>v0.4.0</span></span>
       <button type="button" className="icon-button sidebar-toggle" onClick={toggle} aria-label={collapsed ? 'Expandir menu' : 'Recolher menu'}>
         {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
       </button>
