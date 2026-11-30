@@ -1,32 +1,33 @@
 # Estado da implementação
 
-## ChessForge 0.3.0
+## ChessForge 0.4.0
 
-A fase 2 acrescentou catálogo local e sincronização de partidas públicas à mesa de análise offline para Windows x64. A interface está em português brasileiro.
+A entrega `0.4.0` consolidou a fundação da fase 2 com endurecimento interno (UCI, SQLite, parser PGN, concorrência e shutdown), evolução visual e ergonômica completa da mesa de análise enxadrística, exposição integral dos metadados do banco de partidas e um painel real de **Visão geral**. A interface permanece integralmente em português brasileiro.
 
 | Área | Implementado e verificado |
 | --- | --- |
-| Tabuleiro | Clique, arraste, promoção, roque, en passant, xeque-mate, empate, histórico, inversão e destaque de último lance |
-| Notação | Importação de um PGN ou uma posição FEN, exportação e tratamento de dados inválidos |
-| SQLite | Migração inicial, gravação e recuperação da sessão, orientação, caminho da engine e tema |
-| Catálogo | Migração v2, importação de PGN em lotes, deduplicação, filtros, páginas de 30 partidas e abertura na mesa |
-| Integrações | Migração v3, sincronização incremental com Chess.com e Lichess, origem das partidas, metadados por plataforma e cancelamento |
-| Stockfish | Análise de uma posição via UCI. Perfis rápido, padrão e profundo, MultiPV, WDL quando disponível, cancelamento e apresentação em SAN |
-| Windows | Executável x64 e instalador NSIS gerados nesta máquina. Executável validado com WebView2 no Windows build 26300 |
+| Tabuleiro | Peças Staunton vetoriais SVG, clique, arraste na casa inteira, promoção acessível, anel de captura em *en passant*, roque, xeque-mate, empate, inversão (`F`), destaque de último lance, setas da engine e marcações/setas táticas com botão direito |
+| Estudo e histórico | Faixas de jogadores com ratings, capturadas e saldo material; histórico com ECO/metadados e auto-scroll interno; atalhos `←`/`→`/`Home`/`End`/`↑`/`↓`/`F`; **Linha de exploração** não destrutiva no meio da partida ou em PGNs com variantes |
+| Notação | Importação de PGN (exigindo `SetUp "1"` com `FEN`) ou posição FEN, cópia direta de PGN/FEN, exportação com nome sugerido e proteção global com `ErrorBoundary` |
+| SQLite e Visão geral | Migrações v1→v4 com backfill de metadados PGN/remotos, `PRAGMA synchronous = NORMAL`, cache seguro de inicialização com revalidação de `user_version`, snapshots `Deferred` e painel **Visão geral** com estatísticas reais e partidas recentes |
+| Catálogo | Importação PGN em lotes com contagem UTF-8 exata e recuperação de erros no stream, deduplicação, busca multi-termo sem acentos (jogador/evento/ECO), filtros por origem e resultado, contagem total, ratings/ECO/ritmo na tabela e exclusão em dois passos |
+| Integrações | Sincronização incremental Chess.com e Lichess com pré-filtro de IDs conhecidos antes do Web Worker, isolamento de erros por partida, `SyncState::shutdown()` no encerramento do app e pausa persistente para HTTP 429 |
+| Stockfish | Análise UCI com histórico completo de lances (`position fen ... moves ...`), `MultiPvTracker` (preservação de snapshot completo e scores exatos), posições terminais (`mate 0`/`cp 0`), limitação automática de threads pela CPU, encerramento gracioso, barra de avaliação vertical, barra WDL, PVs clicáveis e análise automática opcional |
+| Windows | Executável x64 e instalador NSIS configurados para WebView2; testes de compilação, domínio, Rust, Stockfish 19 real e Playwright (bundle de produção via `vite preview`) verificados nesta máquina |
 
-Pontos de entrada do projeto em [src/App.tsx](src/App.tsx), [src-tauri/src/main.rs](src-tauri/src/main.rs), [migração SQLite](src-tauri/migrations/001_initial.sql) e [workflow Windows](.github/workflows/windows.yml). Os testes estão em [src/domain](src/domain/), [tests](tests/) e nos módulos Rust. O [README](README.md) reúne as instruções para rodar e usar o aplicativo.
+Pontos de entrada do projeto em [src/App.tsx](src/App.tsx), [src-tauri/src/main.rs](src-tauri/src/main.rs), [migrações SQLite](src-tauri/migrations/) e [workflow Windows](.github/workflows/windows.yml). Os testes estão em [src/domain](src/domain/), [tests](tests/) e nos módulos Rust. O [README](README.md) reúne as instruções para rodar e usar o aplicativo.
 
-## Verificações realizadas
+## Verificações realizadas na 0.4.0
 
-- 11 testes Vitest e 5 fluxos Playwright no Edge.
-- 18 testes Rust, incluindo migrações, transações, cache, cancelamento, interpretação de HTTP 429 e integração com o Stockfish 19 oficial. Formatação e Clippy passaram.
-- Verificação do executável compilado em WebView2, com análise real, cancelamento, exportação FEN e recuperação do estudo em uma segunda execução.
-- O executável 0.2.0 migrou um banco v1 e importou 33 partidas de teste, reconheceu uma duplicata e rejeitou um registro com lance ilegal. Também foram verificados filtro, paginação, abertura, persistência após recarregar a janela e cancelamento de importação.
-- Em um perfil Windows isolado, o executável 0.3.0 importou 21 partidas do Chess.com e 15 do Lichess usando as APIs reais. A repetição reaproveitou cinco arquivos mensais e encontrou 15 duplicatas no intervalo do Lichess, sem novos registros. Também foram confirmados cancelamento, origem no catálogo, ratings, modalidades, controles de tempo, integridade SQLite e chaves estrangeiras.
-- A auditoria encontrou RUSTSEC-2026-0459 no SQLite da versão anterior. O projeto atualizou `libsqlite3-sys` para 0.40.0 e a nova varredura passou sem vulnerabilidades conhecidas nos arquivos de trava. Três avisos RustSec permanecem no lockfile, fora do grafo Windows x64. [Detalhes da auditoria](TESTING.md)
+- **Build e TypeScript (`npm run build`):** `tsc --noEmit` + `vite build` aprovados sem avisos (remoção de `@fontsource/noto-sans-symbols-2` reduziu ~673 KiB de fontes estáticas no bundle).
+- **Vitest (`npm test`):** 17 testes aprovados em 4 arquivos (`chess`, `evaluation`, `material`, `pgn-stream`), cobrindo regras de xadrez, `SetUp "1"`, `mate 0`, curva logística da barra de avaliação, cálculo de material/capturas, extração/formatação de metadados, limite UTF-8, stubs sem lances e recuperação de aspas abertas no stream PGN.
+- **Playwright (`npm run test:e2e`):** 7 fluxos aprovados no Microsoft Edge sobre o bundle de produção (`vite preview`, com Web Workers compilados reais), cobrindo tabuleiro, promoção, exportação, tema, cancelamento automático de engine ao navegar, linha de exploração, anel de captura *en passant*, PVs clicáveis, catálogo com metadados/exclusão, visão geral e sincronização online. Zero erros de console.
+- **Rust (`cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`):** 21 testes unitários aprovados (incluindo migrações v1→v4 com backfill de PGN local e remoto, revalidação de banco substituído, `MultiPvTracker`, `PositionHistory` multi-lance, busca multi-termo sem acentos, exclusão e `overview`) + **1 teste `stockfish_smoke` aprovado com Stockfish 19 oficial** em posição inicial e partida multi-lance (`1. e4 e5 2. Nf3 Nc6`).
+- **Auditoria de dependências:** `npm audit --audit-level=low` com 0 vulnerabilidades após remoção da dependência morta; `cargo audit --file src-tauri/Cargo.lock` com 0 vulnerabilidades (mantidos os 3 avisos multiplataforma fora do grafo Windows x64 documentados em [TESTING.md](TESTING.md)).
+- **Auditoria visual comparativa:** 7 estados comparados antes (`0.3.0`) vs depois (`0.4.0`) em Edge 1440×940 e 1024×720, confirmando 0 px de scroll em 1440×940, correção do corte da sidebar em 1024px e legibilidade de peças, barra de avaliação e capturadas.
 
-## Limites e próxima etapa
+## Limites conhecidos e próxima etapa
 
-A mesa mantém uma sessão salva. O catálogo importa arquivos UTF-8 com várias partidas e valida a linha principal. Cada partida precisa ter de 1 a 2.048 meios-lances e até 256 KiB de PGN. PGNs com variantes permanecem no formato original para exportação, com visualização da linha principal e sem edição da árvore. A compilação local gerou instalador sem assinatura. O workflow remoto e a instalação ou desinstalação em uma máquina limpa ainda precisam de verificação.
-
-A sincronização recebe partidas públicas concluídas de xadrez clássico. O modo incremental do Lichess pode exigir revisão manual do histórico para partidas antigas que terminem após a janela de sete dias. O próximo incremento é a análise lance a lance, com fila, cache e métricas de avaliação. [Roadmap](ROADMAP.md)
+- **Limites de verificação em ambiente real:** os testes E2E Playwright exercitam o bundle real e os Web Workers reais no Edge, mas simulam `__TAURI_INTERNALS__`; o empacotamento completo NSIS e a execução manual da janela nativa WebView2 da `0.4.0` em uma máquina Windows limpa (além do workflow remoto no GitHub Actions) permanecem pendentes de validação de distribuição.
+- **Arquitetura de engine para o próximo salto:** o Stockfish ainda é iniciado por posição analisada (adequado para análise interativa sob demanda, porém custoso com análise automática intensiva e insuficiente para análise em lote de partidas inteiras). O próximo passo da Fase 2 — **análise lance a lance de partida completa com fila, cache SQLite, gráfico de avaliação, classificação de erros e métrica de precisão** — deverá evoluir `engine.rs` para processo Stockfish persistente (`ucinewgame`) com streaming de progresso via Tauri `Channel`.
+- **Limites funcionais atuais:** cada partida no catálogo aceita 1 a 2.048 meios-lances e até 256 KiB de PGN em UTF-8; PGNs com variantes preservam o arquivo original e permitem exploração temporária sem edição persistente da árvore; a exclusão de partidas sincronizadas recentes não grava tombstone; a ordenação do catálogo ainda segue a ordem de importação (`id DESC`). [Roadmap](ROADMAP.md)
