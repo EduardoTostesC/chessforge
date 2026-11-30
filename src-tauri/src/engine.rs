@@ -251,6 +251,12 @@ fn validate_fen(fen: &str) -> AppResult<Board> {
         .map_err(|_| "A posição FEN não é válida no xadrez clássico.".into())
 }
 
+fn same_position(left: &Board, right: &Board) -> bool {
+    let left_fen = left.to_string();
+    let right_fen = right.to_string();
+    left_fen.split(' ').take(4).eq(right_fen.split(' ').take(4))
+}
+
 fn build_position_command(fen: &str, history: Option<&PositionHistory>) -> AppResult<String> {
     let target_board = validate_fen(fen)?;
     let Some(history) = history.filter(|history| !history.moves.is_empty()) else {
@@ -270,7 +276,7 @@ fn build_position_command(fen: &str, history: Option<&PositionHistory>) -> AppRe
             .try_play(next)
             .map_err(|_| "Lance ilegal no histórico enviado à engine.")?;
     }
-    if board != target_board {
+    if !same_position(&board, &target_board) {
         return Err("O histórico informado não corresponde à posição atual.".into());
     }
     Ok(format!(
@@ -566,6 +572,29 @@ mod tests {
             build_position_command(after_e4, Some(&history)).unwrap(),
             format!("position fen {START} moves e2e4")
         );
+        // Primeiro lance de peça (incrementa halfmove_clock para 1).
+        let after_nf3 = "rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R b KQkq - 1 1";
+        assert_eq!(
+            build_position_command(
+                after_nf3,
+                Some(&PositionHistory {
+                    root_fen: START.into(),
+                    moves: vec!["g1f3".into()],
+                })
+            )
+            .unwrap(),
+            format!("position fen {START} moves g1f3")
+        );
+        // Vários meios-lances (incrementa fullmove_number e halfmove_clock).
+        let ruy = "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3";
+        let multi = PositionHistory {
+            root_fen: START.into(),
+            moves: vec!["e2e4".into(), "e7e5".into(), "g1f3".into(), "b8c6".into()],
+        };
+        assert_eq!(
+            build_position_command(ruy, Some(&multi)).unwrap(),
+            format!("position fen {START} moves e2e4 e7e5 g1f3 b8c6")
+        );
         assert!(build_position_command(START, Some(&history)).is_err());
         let illegal = PositionHistory {
             root_fen: START.into(),
@@ -669,14 +698,14 @@ mod tests {
         assert_eq!(result.best_move.as_ref(), result.lines[0].pv.first());
         assert!(result.lines[0].wdl.is_some());
 
-        let after_e4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1";
+        let ruy = "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3";
         let history = PositionHistory {
             root_fen: START.into(),
-            moves: vec!["e2e4".into()],
+            moves: vec!["e2e4".into(), "e7e5".into(), "g1f3".into(), "b8c6".into()],
         };
         let with_history = analyze(
             &executable,
-            after_e4,
+            ruy,
             options,
             Some(&history),
             &AtomicBool::new(false),

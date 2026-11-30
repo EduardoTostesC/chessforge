@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ChartNoAxesCombined, CloudDownload, Cpu, Database, FileUp, History, Settings2 } from 'lucide-react'
-import { formatModality, formatTimeControl, type StudioOverview } from '../domain/catalog'
+import { formatModality, formatResultBadge, formatTimeControl, type StudioOverview } from '../domain/catalog'
 import type { Study } from '../domain/chess'
 import { describeError, desktop, desktopAvailable, type Settings, type Workspace } from '../infrastructure/desktop'
 
@@ -33,6 +33,8 @@ export function OverviewView({
   const [overview, setOverview] = useState<StudioOverview | null>(null)
   const [error, setError] = useState('')
   const [openingId, setOpeningId] = useState<number | null>(null)
+  const activeRef = useRef(active)
+  activeRef.current = active
 
   useEffect(() => {
     if (!desktopAvailable || !active) return
@@ -51,11 +53,11 @@ export function OverviewView({
     setError('')
     try {
       const pgn = await desktop.loadCatalogGame(id)
-      onOpenGame(pgn)
+      if (activeRef.current) onOpenGame(pgn)
     } catch (err) {
-      setError(describeError(err))
+      if (activeRef.current) setError(describeError(err))
     } finally {
-      setOpeningId(null)
+      if (activeRef.current) setOpeningId(null)
     }
   }
 
@@ -209,7 +211,7 @@ export function OverviewView({
                         </td>
                         <td className="catalog-number">{game.playedOn || '—'}</td>
                         <td className="catalog-number">
-                          <span className="result-pill">{game.result === '1/2-1/2' ? '½-½' : game.result === '*' ? '—' : game.result}</span>
+                          <span className="result-pill">{formatResultBadge(game.result)}</span>
                         </td>
                         <td>
                           <div className="source-pills">

@@ -135,6 +135,11 @@ export function positionLabel(position: Chess) {
   return `${turn} a jogar`
 }
 
+export function parseUciArrow(uci?: string | null): { from: Square; to: Square } | null {
+  if (!uci || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) return null
+  return { from: uci.slice(0, 2) as Square, to: uci.slice(2, 4) as Square }
+}
+
 export function formatVariation(fen: string, uci: string[]): string {
   let game: Chess
   try {

@@ -5,7 +5,9 @@ use sha2::{Digest, Sha256};
 use std::{collections::HashSet, path::Path};
 
 use crate::{
-    persistence::{connect, db_error, fold_search_text, MAX_PGN_BYTES},
+    persistence::{
+        connect, db_error, fold_search_text, sanitize_eco, sanitize_time_control, MAX_PGN_BYTES,
+    },
     AppResult,
 };
 
@@ -117,28 +119,6 @@ pub struct StudioOverview {
     chesscom_games: usize,
     lichess_games: usize,
     recent_games: Vec<GameSummary>,
-}
-
-fn sanitize_eco(input: &str) -> String {
-    let trimmed = input.trim();
-    let bytes = trimmed.as_bytes();
-    if bytes.len() == 3
-        && (b'A'..=b'E').contains(&bytes[0])
-        && bytes[1..].iter().all(u8::is_ascii_digit)
-    {
-        trimmed.to_owned()
-    } else {
-        String::new()
-    }
-}
-
-fn sanitize_time_control(input: &str) -> String {
-    let trimmed = input.trim();
-    if trimmed.len() <= 48 && !trimmed.chars().any(char::is_control) {
-        trimmed.to_owned()
-    } else {
-        String::new()
-    }
 }
 
 fn fingerprint(game: &GameInput) -> AppResult<[u8; 32]> {
@@ -360,23 +340,68 @@ pub(crate) fn import_remote(
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
                 params![platform, source.external_id, id, source.played_at_ms, source.white_rating, source.black_rating, source.modality, source.time_control, source.rated, source.eco],
             ).map_err(db_error)?;
-            // Enriquece o registro local caso o PGN não trouxesse ECO/ratings/tempo mas a API sim.
-            if let Some(eco) = source
+            // Enriquece o registro local existente com metadados sanitizados da API quando ausentes.
+            let src_eco = source
                 .eco
                 .as_deref()
                 .map(sanitize_eco)
-                .filter(|e| !e.is_empty())
+                .filter(|value| !value.is_empty());
+            let src_tc = source
+                .time_control
+                .as_deref()
+                .map(sanitize_time_control)
+                .filter(|value| !value.is_empty());
+            let (stored_white, stored_black, stored_event, stored_eco, stored_w_elo, stored_b_elo, stored_tc): (
+                String,
+                String,
+                String,
+                String,
+                Option<u32>,
+                Option<u32>,
+                String,
+            ) = transaction
+                .query_row(
+                    "SELECT white, black, event, eco, white_elo, black_elo, time_control FROM games WHERE id = ?1",
+                    [id],
+                    |row| {
+                        Ok((
+                            row.get(0)?,
+                            row.get(1)?,
+                            row.get(2)?,
+                            row.get(3)?,
+                            row.get(4)?,
+                            row.get(5)?,
+                            row.get(6)?,
+                        ))
+                    },
+                )
+                .map_err(db_error)?;
+            let next_eco = if stored_eco.is_empty() {
+                src_eco.unwrap_or_default()
+            } else {
+                stored_eco.clone()
+            };
+            let next_w_elo = stored_w_elo.or(source.white_rating);
+            let next_b_elo = stored_b_elo.or(source.black_rating);
+            let next_tc = if stored_tc.is_empty() {
+                src_tc.unwrap_or_default()
+            } else {
+                stored_tc.clone()
+            };
+            if next_eco != stored_eco
+                || next_w_elo != stored_w_elo
+                || next_b_elo != stored_b_elo
+                || next_tc != stored_tc
             {
                 let folded = fold_search_text(&format!(
-                    "{} {} {} {}",
-                    game.white, game.black, game.event, eco
+                    "{stored_white} {stored_black} {stored_event} {next_eco}"
                 ));
                 transaction
                     .execute(
-                        "UPDATE games SET eco = CASE WHEN eco = '' THEN ?1 ELSE eco END,
-                                          search_folded = CASE WHEN eco = '' THEN ?2 ELSE search_folded END
-                         WHERE id = ?3",
-                        params![eco, folded, id],
+                        "UPDATE games
+                         SET eco = ?1, white_elo = ?2, black_elo = ?3, time_control = ?4, search_folded = ?5
+                         WHERE id = ?6",
+                        params![next_eco, next_w_elo, next_b_elo, next_tc, folded, id],
                     )
                     .map_err(db_error)?;
             }
@@ -392,7 +417,7 @@ pub(crate) fn import_remote(
 
 const SUMMARY_SELECT: &str = "SELECT g.id, g.white, g.black, g.event, g.played_on, g.result, g.ply_count,
     (SELECT group_concat(DISTINCT platform) FROM game_sources WHERE game_id = g.id),
-    CASE WHEN g.eco != '' THEN g.eco ELSE COALESCE((SELECT eco FROM game_sources WHERE game_id = g.id AND eco IS NOT NULL AND eco != '' LIMIT 1), '') END,
+    g.eco,
     COALESCE((SELECT white_rating FROM game_sources WHERE game_id = g.id AND white_rating IS NOT NULL LIMIT 1), g.white_elo),
     COALESCE((SELECT black_rating FROM game_sources WHERE game_id = g.id AND black_rating IS NOT NULL LIMIT 1), g.black_elo),
     (SELECT modality FROM game_sources WHERE game_id = g.id AND modality IS NOT NULL AND modality != '' LIMIT 1),
@@ -432,7 +457,10 @@ pub fn list(path: &Path, query: GameQuery) -> AppResult<GamePage> {
         .map(str::to_owned)
         .collect();
 
-    let db = connect(path)?;
+    let mut db = connect(path)?;
+    let tx = db
+        .transaction_with_behavior(TransactionBehavior::Deferred)
+        .map_err(db_error)?;
     let mut where_parts: Vec<String> = Vec::new();
     let mut filter_values: Vec<rusqlite::types::Value> = Vec::new();
 
@@ -474,7 +502,7 @@ pub fn list(path: &Path, query: GameQuery) -> AppResult<GamePage> {
     };
 
     let count_sql = format!("SELECT count(*) FROM games g{filter_clause}");
-    let total_count: usize = db
+    let total_count: usize = tx
         .query_row(
             &count_sql,
             rusqlite::params_from_iter(filter_values.clone()),
@@ -499,12 +527,15 @@ pub fn list(path: &Path, query: GameQuery) -> AppResult<GamePage> {
     };
     let list_sql = format!("{SUMMARY_SELECT}{page_where} ORDER BY g.id DESC LIMIT ?{limit_param}");
 
-    let mut stmt = db.prepare(&list_sql).map_err(db_error)?;
-    let mut games = stmt
-        .query_map(rusqlite::params_from_iter(page_values), map_summary_row)
-        .map_err(db_error)?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(db_error)?;
+    let mut games = {
+        let mut stmt = tx.prepare(&list_sql).map_err(db_error)?;
+        let rows = stmt
+            .query_map(rusqlite::params_from_iter(page_values), map_summary_row)
+            .map_err(db_error)?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(db_error)?;
+        rows
+    };
     let next_cursor = if games.len() > PAGE_SIZE {
         games.truncate(PAGE_SIZE);
         games.last().map(|game| game.id)
@@ -539,25 +570,28 @@ pub fn delete_game(path: &Path, id: i64) -> AppResult<()> {
 }
 
 pub fn overview(path: &Path) -> AppResult<StudioOverview> {
-    let db = connect(path)?;
-    let total_games: i64 = db
+    let mut db = connect(path)?;
+    let tx = db
+        .transaction_with_behavior(TransactionBehavior::Deferred)
+        .map_err(db_error)?;
+    let total_games: i64 = tx
         .query_row("SELECT count(*) FROM games", [], |row| row.get(0))
         .map_err(db_error)?;
-    let chesscom_games: i64 = db
+    let chesscom_games: i64 = tx
         .query_row(
             "SELECT count(DISTINCT game_id) FROM game_sources WHERE platform = 'chesscom'",
             [],
             |row| row.get(0),
         )
         .map_err(db_error)?;
-    let lichess_games: i64 = db
+    let lichess_games: i64 = tx
         .query_row(
             "SELECT count(DISTINCT game_id) FROM game_sources WHERE platform = 'lichess'",
             [],
             |row| row.get(0),
         )
         .map_err(db_error)?;
-    let local_pgn_games: i64 = db
+    let local_pgn_games: i64 = tx
         .query_row(
             "SELECT count(*) FROM games g WHERE NOT EXISTS (SELECT 1 FROM game_sources gs WHERE gs.game_id = g.id)",
             [],
@@ -566,12 +600,15 @@ pub fn overview(path: &Path) -> AppResult<StudioOverview> {
         .map_err(db_error)?;
 
     let recent_sql = format!("{SUMMARY_SELECT} ORDER BY g.id DESC LIMIT 5");
-    let mut stmt = db.prepare(&recent_sql).map_err(db_error)?;
-    let recent_games = stmt
-        .query_map([], map_summary_row)
-        .map_err(db_error)?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(db_error)?;
+    let recent_games = {
+        let mut stmt = tx.prepare(&recent_sql).map_err(db_error)?;
+        let rows = stmt
+            .query_map([], map_summary_row)
+            .map_err(db_error)?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(db_error)?;
+        rows
+    };
 
     Ok(StudioOverview {
         total_games: total_games.max(0) as usize,

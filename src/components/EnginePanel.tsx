@@ -1,6 +1,6 @@
 import { Cpu, Play, Settings2, Square as StopIcon, Zap } from 'lucide-react'
 import type { Color, Square } from 'chess.js'
-import { formatVariation } from '../domain/chess'
+import { formatVariation, parseUciArrow } from '../domain/chess'
 import { formatScore, whiteWdl } from '../domain/evaluation'
 import type { Analysis, EngineOptions } from '../infrastructure/desktop'
 
@@ -10,11 +10,6 @@ export const profiles = {
   'Profundo': { depth: 24, timeMs: 15000, multiPv: 3, threads: 4, hashMb: 128 },
 } satisfies Record<string, EngineOptions>
 export type Profile = keyof typeof profiles
-
-function parseUciSquarePair(uci?: string): { from: Square; to: Square } | null {
-  if (!uci || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) return null
-  return { from: uci.slice(0, 2) as Square, to: uci.slice(2, 4) as Square }
-}
 
 export function EnginePanel({
   fen,
@@ -122,8 +117,8 @@ export function EnginePanel({
                     className="pv pv-button"
                     key={line.rank}
                     title="Clique para testar o primeiro lance desta linha no tabuleiro"
-                    onMouseEnter={() => onHoverArrow?.(parseUciSquarePair(firstMove))}
-                    onFocus={() => onHoverArrow?.(parseUciSquarePair(firstMove))}
+                    onMouseEnter={() => onHoverArrow?.(parseUciArrow(firstMove))}
+                    onFocus={() => onHoverArrow?.(parseUciArrow(firstMove))}
                     onBlur={() => onHoverArrow?.(null)}
                     onClick={() => firstMove && onPlayUci?.(firstMove)}
                   >
@@ -146,9 +141,9 @@ export function EnginePanel({
               {wdl && (
                 <div className="wdl-block" aria-label={`Probabilidades para brancas: vitória ${(wdl[0] / 10).toLocaleString('pt-BR')}%, empate ${(wdl[1] / 10).toLocaleString('pt-BR')}%, derrota ${(wdl[2] / 10).toLocaleString('pt-BR')}%`}>
                   <div className="wdl-bar" aria-hidden="true">
-                    <span className="wdl-win" style={{ flexGrow: wdl[0] / wdlTotal }} />
-                    <span className="wdl-draw" style={{ flexGrow: wdl[1] / wdlTotal }} />
-                    <span className="wdl-loss" style={{ flexGrow: wdl[2] / wdlTotal }} />
+                    {wdl[0] > 0 && <span className="wdl-win" style={{ flexGrow: wdl[0] / wdlTotal }} />}
+                    {wdl[1] > 0 && <span className="wdl-draw" style={{ flexGrow: wdl[1] / wdlTotal }} />}
+                    {wdl[2] > 0 && <span className="wdl-loss" style={{ flexGrow: wdl[2] / wdlTotal }} />}
                   </div>
                   <div className="wdl-legend muted">
                     <span>Brancas · V {(wdl[0] / 10).toLocaleString('pt-BR')}%</span>

@@ -58,6 +58,12 @@ const MODALITY_LABELS: Record<string, string> = {
   daily: 'Diária',
 }
 
+export function formatResultBadge(result: GameResult): string {
+  if (result === '1/2-1/2') return '½-½'
+  if (result === '*') return '—'
+  return result
+}
+
 export function formatModality(modality?: string | null): string {
   if (!modality) return ''
   return MODALITY_LABELS[modality] ?? modality
