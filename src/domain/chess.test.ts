@@ -40,6 +40,8 @@ describe('estudo de xadrez', () => {
     expect(() => importStudy('1. e5 *', 'pgn')).toThrow()
     expect(() => importStudy('1. e4 *\n\n[Event "Outra"]\n\n1. d4 *', 'pgn')).toThrow()
     expect(() => importStudy('[Variant "Chess960"]\n\n1. e4 *', 'pgn')).toThrow()
+    expect(() => importStudy('[FEN "4k3/8/8/8/8/8/PPPPPPPP/RNBQKBNR w KQ - 0 1"]\n\n1. e4 *', 'pgn')).toThrow('SetUp')
+    expect(importStudy('[SetUp "1"]\n[FEN "4k3/P7/8/8/8/8/8/4K3 w - - 0 1"]\n\n1. a8=Q *', 'pgn').root).toBe('4k3/P7/8/8/8/8/8/4K3 w - - 0 1')
   })
 
   it('preserva PGN original com variantes e navega sua linha principal', () => {
@@ -52,9 +54,10 @@ describe('estudo de xadrez', () => {
     expect(importStudy('1. e4 {comentário (exemplo)} e5 *', 'pgn').hasVariations).toBe(false)
   })
 
-  it('converte variantes UCI para notação algébrica e rejeita lances inválidos', () => {
+  it('converte variantes UCI para notação algébrica e rejeita lances ou FEN inválidos', () => {
     const after = positionAt(appendMove(newStudy(), 'e2', 'e4'), 1).fen()
     expect(formatVariation(after, ['e7e5', 'g1f3'])).toBe('1... e5 2. Nf3')
     expect(formatVariation(after, ['e7e3'])).toBe('')
+    expect(formatVariation('fen inválida', ['e2e4'])).toBe('')
   })
 })

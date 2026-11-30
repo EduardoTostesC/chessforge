@@ -5,6 +5,7 @@ import type { SyncCounts, SyncRequest, ValidationReply } from '../src/infrastruc
 test('valida o PGN recebido no worker, exibe sua origem e permite cancelar uma nova sincronização', async ({ page }) => {
   await page.addInitScript(() => {
     const callbacks = new Map<number, (value: object) => void>()
+    let nextCallback = 1
     const games: GameSummary[] = []
     let run = 0
     let current: { id: number; index: number; resolve: (counts: SyncCounts) => void } | undefined
@@ -22,7 +23,7 @@ test('valida o PGN recebido no worker, exibe sua origem e permite cancelar uma n
       isTauri: true,
       __TAURI_INTERNALS__: {
         transformCallback: (fn: (value: object) => void) => {
-          const id = callbacks.size + 1
+          const id = nextCallback++
           callbacks.set(id, fn)
           return id
         },
@@ -64,7 +65,7 @@ test('valida o PGN recebido no worker, exibe sua origem e permite cancelar uma n
   await page.goto('/')
   await page.getByRole('button', { name: 'Integrações', exact: true }).click()
   await page.getByLabel('Plataforma', { exact: true }).selectOption('lichess')
-  await page.getByLabel('Nome de usuário', { exact: true }).fill('alice')
+  await page.getByLabel('Nome de usuário', { exact: true }).fill('  alice  ')
   await page.getByRole('button', { name: 'Sincronizar partidas' }).click()
   await expect(page.getByText('Sincronização concluída.')).toBeVisible()
   await page.getByRole('button', { name: 'Banco de partidas', exact: true }).last().click()

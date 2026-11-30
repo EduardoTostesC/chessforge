@@ -59,6 +59,7 @@ button svg, .control svg { flex: none; }
 h1, h2, h3, p { margin: 0; }
 .muted { color: var(--muted); }
 .error { color: var(--danger); overflow-wrap: anywhere; }
+.error-fallback { max-width: 560px; padding-top: 64px; }
 
 .sidebar {
   position: fixed;

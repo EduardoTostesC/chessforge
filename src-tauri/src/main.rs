@@ -108,6 +108,7 @@ async fn analyze_position(
     state: State<'_, engine::EngineSlot>,
     fen: String,
     options: engine::Options,
+    history: Option<engine::PositionHistory>,
 ) -> AppResult<engine::Analysis> {
     let path = database(&app)?;
     let lease = state.reserve()?;
@@ -115,7 +116,13 @@ async fn analyze_position(
         let executable = persistence::settings(&path)?
             .engine_path
             .ok_or("Selecione o executável do Stockfish em Configurações.")?;
-        engine::analyze(&executable, &fen, options, lease.cancel_flag())
+        engine::analyze(
+            &executable,
+            &fen,
+            options,
+            history.as_ref(),
+            lease.cancel_flag(),
+        )
     })
     .await
 }
@@ -151,6 +158,7 @@ fn main() {
                 tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit
             ) {
                 app.state::<engine::EngineSlot>().shutdown();
+                app.state::<online::SyncState>().shutdown();
             }
         });
 }

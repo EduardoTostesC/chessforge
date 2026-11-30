@@ -45,7 +45,10 @@ impl Transport {
                 .await?;
             if let Some(until) = blocked_until.filter(|until| *until > now_ms()) {
                 let wait = Duration::from_millis(until.saturating_sub(now_ms()).max(0) as u64);
-                let seconds = wait.as_secs().saturating_add(1);
+                let seconds = wait
+                    .as_secs()
+                    .saturating_add(u64::from(wait.subsec_nanos() > 0))
+                    .max(1);
                 job.status(format!(
                     "{} limitou as requisições. Aguarde {} s.",
                     job.platform.name(),
@@ -99,11 +102,18 @@ impl Transport {
                     }
                 },
                 Err(error) if attempt < 2 && (error.is_timeout() || error.is_connect()) => {}
-                Err(_) => {
+                Err(error) => {
+                    let detail = if error.is_timeout() {
+                        "Tempo limite esgotado."
+                    } else if error.is_connect() {
+                        "Falha de conexão ou certificado TLS."
+                    } else {
+                        "Verifique a conexão e tente novamente."
+                    };
                     return Err(format!(
-                        "Não foi possível conectar a {}. Verifique a conexão e tente novamente.",
+                        "Não foi possível conectar a {}. {detail}",
                         job.platform.name()
-                    ))
+                    ));
                 }
             }
             let seconds = 1 << attempt;

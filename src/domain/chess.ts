@@ -96,7 +96,12 @@ export function importStudy(input: string, format: Format): Study {
   if (header.Variant && !/^(standard|chess|normal)$/i.test(header.Variant)) {
     throw new Error('Apenas partidas de xadrez clássico são aceitas.')
   }
-  if (header.FEN) loadFen(header.FEN)
+  if (header.FEN) {
+    if (header.SetUp !== '1') {
+      throw new Error('Um PGN com FEN exige o cabeçalho SetUp "1".')
+    }
+    loadFen(header.FEN)
+  }
   const study = toStudy(game, pgn, hasVariations)
   loadFen(study.root)
   return study
@@ -131,7 +136,12 @@ export function positionLabel(position: Chess) {
 }
 
 export function formatVariation(fen: string, uci: string[]): string {
-  const game = new Chess(fen)
+  let game: Chess
+  try {
+    game = new Chess(fen)
+  } catch {
+    return ''
+  }
   const san: string[] = []
   for (const move of uci) {
     try {

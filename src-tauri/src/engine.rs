@@ -1,20 +1,27 @@
-use cozy_chess::Board;
+use cozy_chess::{util::parse_uci_move, Board};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
-    io::{BufRead, BufReader, Read, Write},
+    io::{BufRead, BufReader, Write},
     path::Path,
     process::{Child, ChildStdin, Command, Stdio},
     sync::{
         atomic::{AtomicBool, Ordering},
         mpsc::{self, Receiver, RecvTimeoutError},
-        Arc, Condvar, Mutex,
+        Arc, Condvar, Mutex, MutexGuard,
     },
     thread,
     time::{Duration, Instant},
 };
 
 use crate::AppResult;
+
+const MAX_UCI_LINE_BYTES: usize = 16 * 1024;
+const MAX_HISTORY_MOVES: usize = 2048;
+
+fn lock_or_recover<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|poison| poison.into_inner())
+}
 
 #[derive(Default, Clone)]
 pub struct EngineSlot(Arc<(Mutex<Option<Arc<AtomicBool>>>, Condvar)>);
@@ -26,7 +33,7 @@ pub struct Lease {
 
 impl EngineSlot {
     pub fn reserve(&self) -> AppResult<Lease> {
-        let mut running = self.0 .0.lock().unwrap();
+        let mut running = lock_or_recover(&self.0 .0);
         if running.is_some() {
             return Err("Já existe uma análise em andamento.".into());
         }
@@ -39,7 +46,7 @@ impl EngineSlot {
     }
 
     pub fn cancel(&self) {
-        if let Some(flag) = self.0 .0.lock().unwrap().as_ref() {
+        if let Some(flag) = lock_or_recover(&self.0 .0).as_ref() {
             flag.store(true, Ordering::Relaxed);
         }
     }
@@ -47,13 +54,8 @@ impl EngineSlot {
     pub fn shutdown(&self) {
         self.cancel();
         let (running, finished) = &*self.0;
-        drop(
-            finished
-                .wait_timeout_while(running.lock().unwrap(), Duration::from_secs(2), |lease| {
-                    lease.is_some()
-                })
-                .unwrap(),
-        );
+        let guard = lock_or_recover(running);
+        let _ = finished.wait_timeout_while(guard, Duration::from_secs(2), |lease| lease.is_some());
     }
 }
 
@@ -66,7 +68,7 @@ impl Lease {
 impl Drop for Lease {
     fn drop(&mut self) {
         let (running, finished) = &*self.slot.0;
-        *running.lock().unwrap() = None;
+        *lock_or_recover(running) = None;
         finished.notify_all();
     }
 }
@@ -93,6 +95,20 @@ impl Options {
         }
         Ok(())
     }
+
+    fn effective_threads(self) -> u8 {
+        let available = thread::available_parallelism()
+            .map(|count| count.get().min(8) as u8)
+            .unwrap_or(1);
+        self.threads.min(available).max(1)
+    }
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PositionHistory {
+    pub root_fen: String,
+    pub moves: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -103,7 +119,7 @@ pub struct Analysis {
     lines: Vec<Line>,
 }
 
-#[derive(Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Line {
     rank: u8,
@@ -116,18 +132,84 @@ struct Line {
     wdl: Option<[u16; 3]>,
 }
 
-#[derive(Debug, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(tag = "kind", content = "value", rename_all = "lowercase")]
 enum Score {
     Cp(i32),
     Mate(i32),
 }
 
-#[derive(Debug, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
 enum Bound {
     Upper,
     Lower,
+}
+
+#[derive(Default)]
+struct MultiPvTracker {
+    by_depth: BTreeMap<u32, BTreeMap<u8, Line>>,
+}
+
+impl MultiPvTracker {
+    fn record(&mut self, info: Line) {
+        let depth_lines = self.by_depth.entry(info.depth).or_default();
+        if let Some(existing) = depth_lines.get(&info.rank) {
+            // Não substitui uma avaliação exata por uma janela parcial (lower/upperbound) na mesma profundidade.
+            if existing.bound.is_none() && info.bound.is_some() {
+                return;
+            }
+        }
+        depth_lines.insert(info.rank, info);
+    }
+
+    fn finalize(self, best_move: Option<&str>) -> Vec<Line> {
+        let max_ranks = self.by_depth.values().map(BTreeMap::len).max().unwrap_or(0);
+        if max_ranks == 0 {
+            return Vec::new();
+        }
+
+        let top_depth = self.by_depth.iter().next_back().map(|(depth, _)| *depth);
+        let best_complete = self
+            .by_depth
+            .iter()
+            .rev()
+            .find(|(_, lines)| lines.len() == max_ranks)
+            .map(|(depth, _)| *depth);
+
+        let chosen_depth = match (top_depth, best_complete) {
+            (Some(top), Some(complete)) if top != complete => {
+                let complete_matches_best = best_move.is_none_or(|best| {
+                    self.by_depth
+                        .get(&complete)
+                        .and_then(|lines| lines.get(&1))
+                        .and_then(|line| line.pv.first())
+                        .is_some_and(|first| first == best)
+                });
+                let top_matches_best = best_move.is_some_and(|best| {
+                    self.by_depth
+                        .get(&top)
+                        .and_then(|lines| lines.get(&1))
+                        .and_then(|line| line.pv.first())
+                        .is_some_and(|first| first == best)
+                });
+                // Prefere a profundidade mais alta com todas as variantes quando o melhor lance coincide.
+                if complete_matches_best || !top_matches_best {
+                    complete
+                } else {
+                    top
+                }
+            }
+            (Some(top), _) => top,
+            (None, _) => return Vec::new(),
+        };
+
+        self.by_depth
+            .into_iter()
+            .find(|(depth, _)| *depth == chosen_depth)
+            .map(|(_, lines)| lines.into_values().collect())
+            .unwrap_or_default()
+    }
 }
 
 pub fn check_executable(executable: &str) -> AppResult<()> {
@@ -142,7 +224,7 @@ pub fn check_executable(executable: &str) -> AppResult<()> {
     Ok(())
 }
 
-fn validate_fen(fen: &str) -> AppResult<()> {
+fn validate_fen(fen: &str) -> AppResult<Board> {
     let fields: Vec<_> = fen.split(' ').collect();
     let valid_counter = |value: &str| {
         !value.is_empty()
@@ -166,8 +248,36 @@ fn validate_fen(fen: &str) -> AppResult<()> {
     // são enviados ao Stockfish para preservar a regra dos cinquenta lances.
     let board_fen = format!("{} 0 1", fields[..4].join(" "));
     Board::from_fen(&board_fen, false)
-        .map(|_| ())
         .map_err(|_| "A posição FEN não é válida no xadrez clássico.".into())
+}
+
+fn build_position_command(fen: &str, history: Option<&PositionHistory>) -> AppResult<String> {
+    let target_board = validate_fen(fen)?;
+    let Some(history) = history.filter(|history| !history.moves.is_empty()) else {
+        return Ok(format!("position fen {fen}"));
+    };
+    if history.moves.len() > MAX_HISTORY_MOVES {
+        return Err("O histórico de lances excede o limite de análise.".into());
+    }
+    let mut board = validate_fen(&history.root_fen)?;
+    for uci in &history.moves {
+        if !matches!(uci.len(), 4 | 5) || !uci.is_ascii() {
+            return Err("Lance inválido no histórico enviado à engine.".into());
+        }
+        let next =
+            parse_uci_move(&board, uci).map_err(|_| "Lance inválido no histórico da engine.")?;
+        board
+            .try_play(next)
+            .map_err(|_| "Lance ilegal no histórico enviado à engine.")?;
+    }
+    if board != target_board {
+        return Err("O histórico informado não corresponde à posição atual.".into());
+    }
+    Ok(format!(
+        "position fen {} moves {}",
+        history.root_fen,
+        history.moves.join(" ")
+    ))
 }
 
 struct Process {
@@ -196,18 +306,37 @@ impl Process {
         let (sender, lines) = mpsc::sync_channel(64);
         thread::spawn(move || {
             let mut reader = BufReader::new(stdout);
+            let mut buffer = Vec::new();
             loop {
-                let mut line = Vec::new();
-                match (&mut reader).take(16 * 1024).read_until(b'\n', &mut line) {
-                    Ok(size) if size > 0 && line.last() == Some(&b'\n') => {
-                        if sender
-                            .send(String::from_utf8_lossy(&line).trim().to_owned())
-                            .is_err()
-                        {
-                            break;
+                buffer.clear();
+                let mut oversized = false;
+                loop {
+                    let available = match reader.fill_buf() {
+                        Ok([]) => return,
+                        Ok(slice) => slice,
+                        Err(_) => return,
+                    };
+                    let newline = available.iter().position(|byte| *byte == b'\n');
+                    let take = newline.map_or(available.len(), |index| index + 1);
+                    if !oversized {
+                        if buffer.len() + take <= MAX_UCI_LINE_BYTES {
+                            buffer.extend_from_slice(&available[..take]);
+                        } else {
+                            oversized = true;
+                            buffer.clear();
                         }
                     }
-                    _ => break,
+                    reader.consume(take);
+                    if newline.is_some() {
+                        break;
+                    }
+                }
+                if !oversized
+                    && sender
+                        .send(String::from_utf8_lossy(&buffer).trim().to_owned())
+                        .is_err()
+                {
+                    break;
                 }
             }
         });
@@ -220,7 +349,19 @@ impl Process {
 
     fn send(&mut self, command: &str) -> AppResult<()> {
         writeln!(self.input, "{command}")
+            .and_then(|()| self.input.flush())
             .map_err(|error| format!("Não foi possível enviar um comando à engine: {error}"))
+    }
+
+    fn quit_gracefully(&mut self) {
+        let _ = self.send("quit");
+        let deadline = Instant::now() + Duration::from_millis(150);
+        while Instant::now() < deadline {
+            if matches!(self.child.try_wait(), Ok(Some(_))) {
+                return;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
     }
 
     fn read(&self, deadline: Instant, cancelled: &AtomicBool) -> AppResult<String> {
@@ -248,9 +389,11 @@ impl Process {
 
 impl Drop for Process {
     fn drop(&mut self) {
-        // Também encerra engines que ignoram stop/quit.
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        if !matches!(self.child.try_wait(), Ok(Some(_))) {
+            // Também encerra engines que ignoram stop/quit.
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+        }
     }
 }
 
@@ -258,10 +401,11 @@ pub fn analyze(
     executable: &str,
     fen: &str,
     options: Options,
+    history: Option<&PositionHistory>,
     cancelled: &AtomicBool,
 ) -> AppResult<Analysis> {
     check_executable(executable)?;
-    validate_fen(fen)?;
+    let position_cmd = build_position_command(fen, history)?;
     options.validate()?;
     if cancelled.load(Ordering::Relaxed) {
         return Err("Análise cancelada.".into());
@@ -290,7 +434,7 @@ pub fn analyze(
     }
 
     for (name, value) in [
-        ("Threads", options.threads.to_string()),
+        ("Threads", options.effective_threads().to_string()),
         ("Hash", options.hash_mb.to_string()),
         ("MultiPV", options.multi_pv.to_string()),
         ("UCI_ShowWDL", "true".to_owned()),
@@ -304,18 +448,19 @@ pub fn analyze(
     let ready_deadline = Instant::now() + Duration::from_secs(10);
     while process.read(ready_deadline, cancelled)? != "readyok" {}
 
-    process.send(&format!("position fen {fen}"))?;
+    process.send(&position_cmd)?;
     process.send(&format!(
         "go depth {} movetime {}",
         options.depth, options.time_ms
     ))?;
     let deadline = Instant::now() + Duration::from_millis(u64::from(options.time_ms) + 2_000);
-    let mut lines = BTreeMap::new();
+    let mut tracker = MultiPvTracker::default();
     loop {
         let line = match process.read(deadline, cancelled) {
             Ok(line) => line,
             Err(error) => {
                 let _ = process.send("stop");
+                process.quit_gracefully();
                 return Err(error);
             }
         };
@@ -325,26 +470,16 @@ pub fn analyze(
                 .next()
                 .filter(|value| !matches!(*value, "(none)" | "0000"))
                 .map(str::to_owned);
-            let depth = lines.get(&1).map(|line: &Line| line.depth);
-            // Evita comparar variantes de iterações diferentes se o tempo acabar no meio.
-            let same_depth = lines
-                .into_values()
-                .filter(|line| Some(line.depth) == depth)
-                .collect();
-            let _ = process.send("quit");
+            let lines = tracker.finalize(best_move.as_deref());
+            process.quit_gracefully();
             return Ok(Analysis {
                 engine,
                 best_move,
-                lines: same_depth,
+                lines,
             });
         }
         if let Some(info) = parse_info(&line).filter(|info| info.rank <= options.multi_pv) {
-            if lines
-                .get(&info.rank)
-                .is_none_or(|previous| info.depth >= previous.depth)
-            {
-                lines.insert(info.rank, info);
-            }
+            tracker.record(info);
         }
     }
 }
@@ -356,6 +491,7 @@ fn parse_info(line: &str) -> Option<Line> {
     }
     let position = |key| words.iter().position(|word| *word == key);
     let token = |key| words.get(position(key)? + 1).copied();
+    let depth: u32 = token("depth")?.parse().ok()?;
     let start = position("score")?;
     let value = words.get(start + 2)?.parse().ok()?;
     let score = match *words.get(start + 1)? {
@@ -368,10 +504,21 @@ fn parse_info(line: &str) -> Option<Line> {
         Some("upperbound") => Some(Bound::Upper),
         _ => None,
     };
-    let pv = words.get(position("pv")? + 1..)?;
-    if pv.is_empty() {
-        return None;
-    }
+    let pv = match position("pv") {
+        Some(index) => {
+            let moves = words.get(index + 1..)?;
+            if moves.is_empty() {
+                return None;
+            }
+            moves.iter().map(|word| (*word).to_owned()).collect()
+        }
+        None if matches!(score, Score::Mate(0))
+            || (depth == 0 && matches!(score, Score::Cp(0))) =>
+        {
+            Vec::new()
+        }
+        None => return None,
+    };
     let wdl = position("wdl").and_then(|index| {
         Some([
             words.get(index + 1)?.parse().ok()?,
@@ -384,10 +531,10 @@ fn parse_info(line: &str) -> Option<Line> {
     })?;
     Some(Line {
         rank,
-        depth: token("depth")?.parse().ok()?,
+        depth,
         score,
         bound,
-        pv: pv.iter().map(|word| (*word).to_owned()).collect(),
+        pv,
         nodes: token("nodes").and_then(|value| value.parse().ok()),
         nps: token("nps").and_then(|value| value.parse().ok()),
         wdl,
@@ -409,7 +556,26 @@ mod tests {
     }
 
     #[test]
-    fn parses_mate_and_centipawn_scores_with_optional_fields() {
+    fn validates_position_history_and_builds_moves_command() {
+        let after_e4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1";
+        let history = PositionHistory {
+            root_fen: START.into(),
+            moves: vec!["e2e4".into()],
+        };
+        assert_eq!(
+            build_position_command(after_e4, Some(&history)).unwrap(),
+            format!("position fen {START} moves e2e4")
+        );
+        assert!(build_position_command(START, Some(&history)).is_err());
+        let illegal = PositionHistory {
+            root_fen: START.into(),
+            moves: vec!["e2e5".into()],
+        };
+        assert!(build_position_command(after_e4, Some(&illegal)).is_err());
+    }
+
+    #[test]
+    fn parses_mate_centipawn_and_terminal_positions_without_pv() {
         assert_eq!(
             parse_info("info depth 12 multipv 2 score cp -42 upperbound wdl 100 500 400 nodes 1234 nps 5678 pv d7d5 e2e4").unwrap(),
             Line { depth: 12, rank: 2, score: Score::Cp(-42), bound: Some(Bound::Upper), pv: vec!["d7d5".into(), "e2e4".into()], nodes: Some(1234), nps: Some(5678), wdl: Some([100, 500, 400]) },
@@ -420,7 +586,55 @@ mod tests {
                 .score,
             Score::Mate(-3)
         );
+        assert_eq!(
+            parse_info("info depth 0 score mate 0").unwrap(),
+            Line {
+                rank: 1,
+                depth: 0,
+                score: Score::Mate(0),
+                bound: None,
+                pv: Vec::new(),
+                nodes: None,
+                nps: None,
+                wdl: None,
+            }
+        );
+        assert_eq!(
+            parse_info("info depth 0 score cp 0").unwrap().score,
+            Score::Cp(0)
+        );
+        assert!(parse_info("info depth 10 score cp 20").is_none());
         assert!(parse_info("info string depth 2 score cp 22 pv h2h4").is_none());
+    }
+
+    #[test]
+    fn preserves_complete_multipv_snapshot_and_exact_scores() {
+        let mut tracker = MultiPvTracker::default();
+        tracker.record(parse_info("info depth 17 multipv 1 score cp 30 pv e2e4").unwrap());
+        tracker.record(parse_info("info depth 17 multipv 2 score cp 25 pv d2d4").unwrap());
+        tracker.record(parse_info("info depth 17 multipv 3 score cp 15 pv g1f3").unwrap());
+        // Bound na mesma profundidade não sobrescreve avaliação exata.
+        tracker
+            .record(parse_info("info depth 17 multipv 1 score cp 90 lowerbound pv e2e4").unwrap());
+        // Profundidade 18 interrompida após apenas a primeira variante (mesmo bestmove).
+        tracker.record(parse_info("info depth 18 multipv 1 score cp 34 pv e2e4").unwrap());
+
+        let finalized = tracker.finalize(Some("e2e4"));
+        assert_eq!(finalized.len(), 3);
+        assert_eq!(finalized[0].depth, 17);
+        assert_eq!(finalized[0].score, Score::Cp(30));
+        assert_eq!(finalized[0].bound, None);
+        assert_eq!(finalized[2].pv, vec!["g1f3"]);
+
+        // Quando a profundidade mais alta muda o bestmove, respeita a nova linha principal.
+        let mut changed = MultiPvTracker::default();
+        changed.record(parse_info("info depth 17 multipv 1 score cp 30 pv e2e4").unwrap());
+        changed.record(parse_info("info depth 17 multipv 2 score cp 25 pv d2d4").unwrap());
+        changed.record(parse_info("info depth 18 multipv 1 score cp 150 pv c2c4").unwrap());
+        let finalized_changed = changed.finalize(Some("c2c4"));
+        assert_eq!(finalized_changed.len(), 1);
+        assert_eq!(finalized_changed[0].depth, 18);
+        assert_eq!(finalized_changed[0].pv, vec!["c2c4"]);
     }
 
     #[test]
@@ -449,14 +663,30 @@ mod tests {
             threads: 1,
             hash_mb: 16,
         };
-        let result = analyze(&executable, START, options, &AtomicBool::new(false)).unwrap();
+        let result = analyze(&executable, START, options, None, &AtomicBool::new(false)).unwrap();
         assert!(result.engine.starts_with("Stockfish"));
         assert_eq!(result.lines.len(), 2);
         assert_eq!(result.best_move.as_ref(), result.lines[0].pv.first());
         assert!(result.lines[0].wdl.is_some());
+
+        let after_e4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1";
+        let history = PositionHistory {
+            root_fen: START.into(),
+            moves: vec!["e2e4".into()],
+        };
+        let with_history = analyze(
+            &executable,
+            after_e4,
+            options,
+            Some(&history),
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        assert_eq!(with_history.lines.len(), 2);
+
         let cancelled = AtomicBool::new(true);
         assert!(
-            matches!(analyze(&executable, START, options, &cancelled), Err(message) if message == "Análise cancelada.")
+            matches!(analyze(&executable, START, options, None, &cancelled), Err(message) if message == "Análise cancelada.")
         );
     }
 }

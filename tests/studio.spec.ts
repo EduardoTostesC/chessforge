@@ -53,3 +53,52 @@ test('exporta PGN e navega pela visão geral e pela aparência', async ({ page }
   await page.getByRole('button', { name: 'Análise de partidas', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Tabuleiro de análise' })).toBeVisible()
 })
+
+test('cancela análise automaticamente ao mudar de posição sem exibir erro e mantém tema desbloqueado', async ({ page }) => {
+  const consoleErrors: string[] = []
+  page.on('console', (msg) => { if (msg.type() === 'error') consoleErrors.push(msg.text()) })
+
+  await page.addInitScript(() => {
+    let rejectPending: ((reason?: unknown) => void) | null = null
+    let cancelledCount = 0
+    Object.assign(window, {
+      isTauri: true,
+      __TAURI_INTERNALS__: {
+        invoke: async (command: string) => {
+          if (command === 'load_local') {
+            return { settings: { theme: 'dark', enginePath: 'C:\\stockfish.exe' }, workspace: null }
+          }
+          if (command === 'save_settings') return null
+          if (command === 'analyze_position') {
+            return new Promise((_resolve, reject) => { rejectPending = reject })
+          }
+          if (command === 'cancel_analysis') {
+            cancelledCount++
+            rejectPending?.('Análise cancelada.')
+            rejectPending = null
+            return null
+          }
+          throw new Error(command)
+        },
+      },
+      __getCancelledCount: () => cancelledCount,
+    })
+  })
+
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Analisar posição' }).click()
+  await expect(page.getByRole('button', { name: 'Cancelar análise' })).toBeVisible()
+  // Tema continua acessível em Configurações mesmo durante análise.
+  await page.getByRole('button', { name: 'Configurações', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Claro', exact: true })).toBeEnabled()
+  await page.getByRole('button', { name: 'Claro', exact: true }).click()
+  await expect(page.locator('.app')).toHaveAttribute('data-theme', 'light')
+  // Voltar e jogar um lance cancela a análise anterior sem erro vermelho.
+  await page.getByRole('button', { name: 'Análise de partidas', exact: true }).click()
+  await page.locator('[data-square=e2]').click()
+  await page.locator('[data-square=e4]').click()
+  await expect(page.getByRole('button', { name: 'Analisar posição' })).toBeVisible()
+  await expect(page.locator('.engine-panel .error')).toHaveCount(0)
+  expect(await page.evaluate(() => (window as unknown as { __getCancelledCount: () => number }).__getCancelledCount())).toBe(1)
+  expect(consoleErrors).toEqual([])
+})

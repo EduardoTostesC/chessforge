@@ -2,7 +2,7 @@ use cozy_chess::{util::parse_uci_move, Board};
 use rusqlite::{params, CachedStatement, OptionalExtension, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::path::Path;
+use std::{collections::HashSet, path::Path};
 
 use crate::{
     persistence::{connect, db_error, MAX_PGN_BYTES},
@@ -211,16 +211,50 @@ pub(crate) struct SourceGame {
     pub eco: Option<String>,
 }
 
+pub(crate) struct RemoteImportCounts {
+    pub(crate) inserted: usize,
+    pub(crate) duplicates: usize,
+    pub(crate) rejected: usize,
+}
+
+pub(crate) fn existing_source_ids(
+    path: &Path,
+    platform: &str,
+    external_ids: &[String],
+) -> AppResult<HashSet<String>> {
+    let mut found = HashSet::new();
+    if external_ids.is_empty() {
+        return Ok(found);
+    }
+    let db = connect(path)?;
+    let mut stmt = db
+        .prepare_cached("SELECT 1 FROM game_sources WHERE platform = ?1 AND external_id = ?2")
+        .map_err(db_error)?;
+    for external_id in external_ids {
+        let seen = stmt
+            .query_row(params![platform, external_id], |_| Ok(()))
+            .optional()
+            .map_err(db_error)?
+            .is_some();
+        if seen {
+            found.insert(external_id.clone());
+        }
+    }
+    Ok(found)
+}
+
 pub(crate) fn import_remote(
     path: &Path,
     platform: &str,
     games: Vec<(GameInput, SourceGame)>,
-) -> AppResult<ImportCounts> {
+) -> AppResult<RemoteImportCounts> {
     let mut db = connect(path)?;
     let transaction = db
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(db_error)?;
     let mut inserted = 0;
+    let mut duplicates = 0;
+    let mut rejected = 0;
     {
         let mut statement = transaction.prepare_cached(INSERT_GAME).map_err(db_error)?;
         for (game, source) in &games {
@@ -234,10 +268,18 @@ pub(crate) fn import_remote(
                 .map_err(db_error)?
                 .is_some();
             if seen {
+                duplicates += 1;
                 continue;
             }
-            let key = fingerprint(game)?;
-            inserted += insert_game(&mut statement, game, &key)?;
+            let Ok(key) = fingerprint(game) else {
+                rejected += 1;
+                continue;
+            };
+            let added = insert_game(&mut statement, game, &key)?;
+            inserted += added;
+            if added == 0 {
+                duplicates += 1;
+            }
             let id: i64 = transaction
                 .query_row(
                     "SELECT id FROM games WHERE fingerprint = ?1",
@@ -253,9 +295,10 @@ pub(crate) fn import_remote(
         }
     }
     transaction.commit().map_err(db_error)?;
-    Ok(ImportCounts {
+    Ok(RemoteImportCounts {
         inserted,
-        duplicates: games.len() - inserted,
+        duplicates,
+        rejected,
     })
 }
 
@@ -265,24 +308,50 @@ pub fn list(path: &Path, query: GameQuery) -> AppResult<GamePage> {
         return Err("O texto da busca é longo demais.".into());
     }
     let db = connect(path)?;
-    // Mantém a variante com filtro aproveitável pelo índice (result, id).
-    let sql = if query.result.is_some() {
-        "SELECT id, white, black, event, played_on, result, ply_count,
-         (SELECT group_concat(DISTINCT platform) FROM game_sources WHERE game_id = games.id) FROM games
-         WHERE id < ?1 AND instr(search_text, ?2) > 0 AND result = ?4 ORDER BY id DESC LIMIT ?3"
-    } else {
-        "SELECT id, white, black, event, played_on, result, ply_count,
-         (SELECT group_concat(DISTINCT platform) FROM game_sources WHERE game_id = games.id) FROM games
-         WHERE id < ?1 AND instr(search_text, ?2) > 0 ORDER BY id DESC LIMIT ?3"
+    // Evita varredura desnecessária em search_text quando a busca está vazia, aproveitando o índice (result, id).
+    let (sql, values): (&str, Vec<rusqlite::types::Value>) = match (query.result, search.is_empty())
+    {
+        (Some(result), true) => (
+            "SELECT id, white, black, event, played_on, result, ply_count,
+             (SELECT group_concat(DISTINCT platform) FROM game_sources WHERE game_id = games.id) FROM games
+             WHERE result = ?1 AND id < ?2 ORDER BY id DESC LIMIT ?3",
+            vec![
+                result.as_str().to_string().into(),
+                query.before_id.unwrap_or(i64::MAX).into(),
+                ((PAGE_SIZE + 1) as i64).into(),
+            ],
+        ),
+        (None, true) => (
+            "SELECT id, white, black, event, played_on, result, ply_count,
+             (SELECT group_concat(DISTINCT platform) FROM game_sources WHERE game_id = games.id) FROM games
+             WHERE id < ?1 ORDER BY id DESC LIMIT ?2",
+            vec![
+                query.before_id.unwrap_or(i64::MAX).into(),
+                ((PAGE_SIZE + 1) as i64).into(),
+            ],
+        ),
+        (Some(result), false) => (
+            "SELECT id, white, black, event, played_on, result, ply_count,
+             (SELECT group_concat(DISTINCT platform) FROM game_sources WHERE game_id = games.id) FROM games
+             WHERE result = ?1 AND id < ?2 AND instr(search_text, ?3) > 0 ORDER BY id DESC LIMIT ?4",
+            vec![
+                result.as_str().to_string().into(),
+                query.before_id.unwrap_or(i64::MAX).into(),
+                search.into(),
+                ((PAGE_SIZE + 1) as i64).into(),
+            ],
+        ),
+        (None, false) => (
+            "SELECT id, white, black, event, played_on, result, ply_count,
+             (SELECT group_concat(DISTINCT platform) FROM game_sources WHERE game_id = games.id) FROM games
+             WHERE id < ?1 AND instr(search_text, ?2) > 0 ORDER BY id DESC LIMIT ?3",
+            vec![
+                query.before_id.unwrap_or(i64::MAX).into(),
+                search.into(),
+                ((PAGE_SIZE + 1) as i64).into(),
+            ],
+        ),
     };
-    let mut values: Vec<rusqlite::types::Value> = vec![
-        query.before_id.unwrap_or(i64::MAX).into(),
-        search.into(),
-        ((PAGE_SIZE + 1) as i64).into(),
-    ];
-    if let Some(result) = query.result {
-        values.push(result.as_str().to_string().into());
-    }
     let mut stmt = db.prepare(sql).map_err(db_error)?;
     let mut games = stmt
         .query_map(rusqlite::params_from_iter(values), |row| {
@@ -367,10 +436,32 @@ mod tests {
         import(&db, vec![game(1)]).unwrap();
         let attached =
             import_remote(&db, "lichess", vec![(game(1), supplied("Ab1234Cd"))]).unwrap();
-        assert_eq!((attached.inserted, attached.duplicates), (0, 1));
+        assert_eq!(
+            (attached.inserted, attached.duplicates, attached.rejected),
+            (0, 1, 0)
+        );
         let replayed =
             import_remote(&db, "lichess", vec![(game(2), supplied("Ab1234Cd"))]).unwrap();
-        assert_eq!((replayed.inserted, replayed.duplicates), (0, 1));
+        assert_eq!(
+            (replayed.inserted, replayed.duplicates, replayed.rejected),
+            (0, 1, 0)
+        );
+        let known =
+            existing_source_ids(&db, "lichess", &["Ab1234Cd".into(), "Novo9999".into()]).unwrap();
+        assert!(known.contains("Ab1234Cd"));
+        assert!(!known.contains("Novo9999"));
+        let mut bad = game(3);
+        bad.moves[0] = "e2e5".into();
+        let mixed = import_remote(
+            &db,
+            "lichess",
+            vec![(bad, supplied("Bad00001")), (game(4), supplied("Good0001"))],
+        )
+        .unwrap();
+        assert_eq!(
+            (mixed.inserted, mixed.duplicates, mixed.rejected),
+            (1, 0, 1)
+        );
         assert!(import_remote(&db, "other", vec![(game(2), supplied("Ab1234Cd"))]).is_err());
         let page = list(
             &db,
@@ -381,13 +472,15 @@ mod tests {
             },
         )
         .unwrap();
-        assert_eq!(page.games.len(), 1);
-        assert_eq!(page.games[0].sources, ["lichess"]);
+        assert_eq!(page.games.len(), 2);
+        assert_eq!(page.games[1].sources, ["lichess"]);
         let rating: u32 = connect(&db)
             .unwrap()
-            .query_row("SELECT white_rating FROM game_sources", [], |row| {
-                row.get(0)
-            })
+            .query_row(
+                "SELECT white_rating FROM game_sources WHERE external_id = 'Ab1234Cd'",
+                [],
+                |row| row.get(0),
+            )
             .unwrap();
         assert_eq!(rating, 1700);
     }
