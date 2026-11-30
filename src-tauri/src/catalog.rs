@@ -5,12 +5,13 @@ use sha2::{Digest, Sha256};
 use std::{collections::HashSet, path::Path};
 
 use crate::{
-    persistence::{connect, db_error, MAX_PGN_BYTES},
+    persistence::{connect, db_error, fold_search_text, MAX_PGN_BYTES},
     AppResult,
 };
 
 const PAGE_SIZE: usize = 30;
 const MAX_BATCH_BYTES: usize = 1024 * 1024;
+const MAX_SEARCH_TOKENS: usize = 6;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -25,6 +26,14 @@ pub struct GameInput {
     played_on: String,
     round: String,
     pub(crate) result: GameResult,
+    #[serde(default)]
+    eco: String,
+    #[serde(default)]
+    white_elo: Option<u32>,
+    #[serde(default)]
+    black_elo: Option<u32>,
+    #[serde(default)]
+    time_control: String,
 }
 
 #[derive(Clone, Copy, Deserialize, Serialize)]
@@ -50,6 +59,14 @@ impl GameResult {
     }
 }
 
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SourceFilter {
+    Pgn,
+    Chesscom,
+    Lichess,
+}
+
 #[derive(Serialize)]
 pub struct ImportCounts {
     pub(crate) inserted: usize,
@@ -67,6 +84,11 @@ pub struct GameSummary {
     result: String,
     ply_count: u32,
     sources: Vec<String>,
+    eco: String,
+    white_rating: Option<u32>,
+    black_rating: Option<u32>,
+    modality: Option<String>,
+    time_control: String,
 }
 
 #[derive(Deserialize)]
@@ -75,6 +97,8 @@ pub struct GameQuery {
     before_id: Option<i64>,
     search: String,
     result: Option<GameResult>,
+    #[serde(default)]
+    source: Option<SourceFilter>,
 }
 
 #[derive(Serialize)]
@@ -82,6 +106,39 @@ pub struct GameQuery {
 pub struct GamePage {
     games: Vec<GameSummary>,
     next_cursor: Option<i64>,
+    total_count: usize,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StudioOverview {
+    total_games: usize,
+    local_pgn_games: usize,
+    chesscom_games: usize,
+    lichess_games: usize,
+    recent_games: Vec<GameSummary>,
+}
+
+fn sanitize_eco(input: &str) -> String {
+    let trimmed = input.trim();
+    let bytes = trimmed.as_bytes();
+    if bytes.len() == 3
+        && (b'A'..=b'E').contains(&bytes[0])
+        && bytes[1..].iter().all(u8::is_ascii_digit)
+    {
+        trimmed.to_owned()
+    } else {
+        String::new()
+    }
+}
+
+fn sanitize_time_control(input: &str) -> String {
+    let trimmed = input.trim();
+    if trimmed.len() <= 48 && !trimmed.chars().any(char::is_control) {
+        trimmed.to_owned()
+    } else {
+        String::new()
+    }
 }
 
 fn fingerprint(game: &GameInput) -> AppResult<[u8; 32]> {
@@ -144,8 +201,8 @@ fn fingerprint(game: &GameInput) -> AppResult<[u8; 32]> {
     Ok(hash.finalize().into())
 }
 
-const INSERT_GAME: &str = "INSERT INTO games (fingerprint, white, black, event, site, played_on, round, result, search_text, initial_fen, ply_count, pgn)
-    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+const INSERT_GAME: &str = "INSERT INTO games (fingerprint, white, black, event, site, played_on, round, result, search_text, search_folded, initial_fen, ply_count, pgn, eco, white_elo, black_elo, time_control)
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)
     ON CONFLICT(fingerprint) DO NOTHING";
 
 fn insert_game(
@@ -153,7 +210,13 @@ fn insert_game(
     game: &GameInput,
     key: &[u8; 32],
 ) -> AppResult<usize> {
+    let eco = sanitize_eco(&game.eco);
+    let time_control = sanitize_time_control(&game.time_control);
     let search_text = format!("{}\n{}\n{}", game.white, game.black, game.event).to_lowercase();
+    let search_folded = fold_search_text(&format!(
+        "{} {} {} {}",
+        game.white, game.black, game.event, eco
+    ));
     statement
         .execute(params![
             key.as_slice(),
@@ -165,9 +228,14 @@ fn insert_game(
             game.round,
             game.result.as_str(),
             search_text,
+            search_folded,
             game.initial_fen,
             game.moves.len() as u32,
             game.pgn,
+            eco,
+            game.white_elo,
+            game.black_elo,
+            time_control,
         ])
         .map_err(db_error)
 }
@@ -292,6 +360,26 @@ pub(crate) fn import_remote(
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
                 params![platform, source.external_id, id, source.played_at_ms, source.white_rating, source.black_rating, source.modality, source.time_control, source.rated, source.eco],
             ).map_err(db_error)?;
+            // Enriquece o registro local caso o PGN não trouxesse ECO/ratings/tempo mas a API sim.
+            if let Some(eco) = source
+                .eco
+                .as_deref()
+                .map(sanitize_eco)
+                .filter(|e| !e.is_empty())
+            {
+                let folded = fold_search_text(&format!(
+                    "{} {} {} {}",
+                    game.white, game.black, game.event, eco
+                ));
+                transaction
+                    .execute(
+                        "UPDATE games SET eco = CASE WHEN eco = '' THEN ?1 ELSE eco END,
+                                          search_folded = CASE WHEN eco = '' THEN ?2 ELSE search_folded END
+                         WHERE id = ?3",
+                        params![eco, folded, id],
+                    )
+                    .map_err(db_error)?;
+            }
         }
     }
     transaction.commit().map_err(db_error)?;
@@ -302,74 +390,118 @@ pub(crate) fn import_remote(
     })
 }
 
+const SUMMARY_SELECT: &str = "SELECT g.id, g.white, g.black, g.event, g.played_on, g.result, g.ply_count,
+    (SELECT group_concat(DISTINCT platform) FROM game_sources WHERE game_id = g.id),
+    CASE WHEN g.eco != '' THEN g.eco ELSE COALESCE((SELECT eco FROM game_sources WHERE game_id = g.id AND eco IS NOT NULL AND eco != '' LIMIT 1), '') END,
+    COALESCE((SELECT white_rating FROM game_sources WHERE game_id = g.id AND white_rating IS NOT NULL LIMIT 1), g.white_elo),
+    COALESCE((SELECT black_rating FROM game_sources WHERE game_id = g.id AND black_rating IS NOT NULL LIMIT 1), g.black_elo),
+    (SELECT modality FROM game_sources WHERE game_id = g.id AND modality IS NOT NULL AND modality != '' LIMIT 1),
+    CASE WHEN g.time_control != '' THEN g.time_control ELSE COALESCE((SELECT time_control FROM game_sources WHERE game_id = g.id AND time_control IS NOT NULL LIMIT 1), '') END
+    FROM games g";
+
+fn map_summary_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<GameSummary> {
+    Ok(GameSummary {
+        id: row.get(0)?,
+        white: row.get(1)?,
+        black: row.get(2)?,
+        event: row.get(3)?,
+        played_on: row.get(4)?,
+        result: row.get(5)?,
+        ply_count: row.get(6)?,
+        sources: row
+            .get::<_, Option<String>>(7)?
+            .map_or_else(Vec::new, |source| {
+                source.split(',').map(str::to_owned).collect()
+            }),
+        eco: row.get(8)?,
+        white_rating: row.get(9)?,
+        black_rating: row.get(10)?,
+        modality: row.get(11)?,
+        time_control: row.get(12)?,
+    })
+}
+
 pub fn list(path: &Path, query: GameQuery) -> AppResult<GamePage> {
-    let search = query.search.trim().to_lowercase();
-    if search.len() > 512 {
+    let folded_search = fold_search_text(query.search.trim());
+    if folded_search.len() > 512 {
         return Err("O texto da busca é longo demais.".into());
     }
+    let tokens: Vec<String> = folded_search
+        .split_whitespace()
+        .take(MAX_SEARCH_TOKENS)
+        .map(str::to_owned)
+        .collect();
+
     let db = connect(path)?;
-    // Evita varredura desnecessária em search_text quando a busca está vazia, aproveitando o índice (result, id).
-    let (sql, values): (&str, Vec<rusqlite::types::Value>) = match (query.result, search.is_empty())
-    {
-        (Some(result), true) => (
-            "SELECT id, white, black, event, played_on, result, ply_count,
-             (SELECT group_concat(DISTINCT platform) FROM game_sources WHERE game_id = games.id) FROM games
-             WHERE result = ?1 AND id < ?2 ORDER BY id DESC LIMIT ?3",
-            vec![
-                result.as_str().to_string().into(),
-                query.before_id.unwrap_or(i64::MAX).into(),
-                ((PAGE_SIZE + 1) as i64).into(),
-            ],
-        ),
-        (None, true) => (
-            "SELECT id, white, black, event, played_on, result, ply_count,
-             (SELECT group_concat(DISTINCT platform) FROM game_sources WHERE game_id = games.id) FROM games
-             WHERE id < ?1 ORDER BY id DESC LIMIT ?2",
-            vec![
-                query.before_id.unwrap_or(i64::MAX).into(),
-                ((PAGE_SIZE + 1) as i64).into(),
-            ],
-        ),
-        (Some(result), false) => (
-            "SELECT id, white, black, event, played_on, result, ply_count,
-             (SELECT group_concat(DISTINCT platform) FROM game_sources WHERE game_id = games.id) FROM games
-             WHERE result = ?1 AND id < ?2 AND instr(search_text, ?3) > 0 ORDER BY id DESC LIMIT ?4",
-            vec![
-                result.as_str().to_string().into(),
-                query.before_id.unwrap_or(i64::MAX).into(),
-                search.into(),
-                ((PAGE_SIZE + 1) as i64).into(),
-            ],
-        ),
-        (None, false) => (
-            "SELECT id, white, black, event, played_on, result, ply_count,
-             (SELECT group_concat(DISTINCT platform) FROM game_sources WHERE game_id = games.id) FROM games
-             WHERE id < ?1 AND instr(search_text, ?2) > 0 ORDER BY id DESC LIMIT ?3",
-            vec![
-                query.before_id.unwrap_or(i64::MAX).into(),
-                search.into(),
-                ((PAGE_SIZE + 1) as i64).into(),
-            ],
-        ),
+    let mut where_parts: Vec<String> = Vec::new();
+    let mut filter_values: Vec<rusqlite::types::Value> = Vec::new();
+
+    if let Some(result) = query.result {
+        filter_values.push(result.as_str().to_string().into());
+        where_parts.push(format!("g.result = ?{}", filter_values.len()));
+    }
+    match query.source {
+        Some(SourceFilter::Pgn) => {
+            where_parts
+                .push("NOT EXISTS (SELECT 1 FROM game_sources gs WHERE gs.game_id = g.id)".into());
+        }
+        Some(SourceFilter::Chesscom) => {
+            where_parts.push(
+                "EXISTS (SELECT 1 FROM game_sources gs WHERE gs.game_id = g.id AND gs.platform = 'chesscom')"
+                    .into(),
+            );
+        }
+        Some(SourceFilter::Lichess) => {
+            where_parts.push(
+                "EXISTS (SELECT 1 FROM game_sources gs WHERE gs.game_id = g.id AND gs.platform = 'lichess')"
+                    .into(),
+            );
+        }
+        None => {}
+    }
+    for token in tokens {
+        filter_values.push(token.into());
+        where_parts.push(format!(
+            "instr(g.search_folded, ?{}) > 0",
+            filter_values.len()
+        ));
+    }
+
+    let filter_clause = if where_parts.is_empty() {
+        String::new()
+    } else {
+        format!(" WHERE {}", where_parts.join(" AND "))
     };
-    let mut stmt = db.prepare(sql).map_err(db_error)?;
+
+    let count_sql = format!("SELECT count(*) FROM games g{filter_clause}");
+    let total_count: usize = db
+        .query_row(
+            &count_sql,
+            rusqlite::params_from_iter(filter_values.clone()),
+            |row| row.get::<_, i64>(0),
+        )
+        .map_err(db_error)?
+        .max(0) as usize;
+
+    let mut page_values = filter_values;
+    page_values.push(query.before_id.unwrap_or(i64::MAX).into());
+    let before_param = page_values.len();
+    page_values.push(((PAGE_SIZE + 1) as i64).into());
+    let limit_param = page_values.len();
+
+    let page_where = if where_parts.is_empty() {
+        format!(" WHERE g.id < ?{before_param}")
+    } else {
+        format!(
+            " WHERE {} AND g.id < ?{before_param}",
+            where_parts.join(" AND ")
+        )
+    };
+    let list_sql = format!("{SUMMARY_SELECT}{page_where} ORDER BY g.id DESC LIMIT ?{limit_param}");
+
+    let mut stmt = db.prepare(&list_sql).map_err(db_error)?;
     let mut games = stmt
-        .query_map(rusqlite::params_from_iter(values), |row| {
-            Ok(GameSummary {
-                id: row.get(0)?,
-                white: row.get(1)?,
-                black: row.get(2)?,
-                event: row.get(3)?,
-                played_on: row.get(4)?,
-                result: row.get(5)?,
-                ply_count: row.get(6)?,
-                sources: row
-                    .get::<_, Option<String>>(7)?
-                    .map_or_else(Vec::new, |source| {
-                        source.split(',').map(str::to_owned).collect()
-                    }),
-            })
-        })
+        .query_map(rusqlite::params_from_iter(page_values), map_summary_row)
         .map_err(db_error)?
         .collect::<Result<Vec<_>, _>>()
         .map_err(db_error)?;
@@ -379,7 +511,11 @@ pub fn list(path: &Path, query: GameQuery) -> AppResult<GamePage> {
     } else {
         None
     };
-    Ok(GamePage { games, next_cursor })
+    Ok(GamePage {
+        games,
+        next_cursor,
+        total_count,
+    })
 }
 
 pub fn game_pgn(path: &Path, id: i64) -> AppResult<String> {
@@ -390,6 +526,60 @@ pub fn game_pgn(path: &Path, id: i64) -> AppResult<String> {
         .optional()
         .map_err(db_error)?
         .ok_or_else(|| "Partida indisponível no catálogo.".into())
+}
+
+pub fn delete_game(path: &Path, id: i64) -> AppResult<()> {
+    let deleted = connect(path)?
+        .execute("DELETE FROM games WHERE id = ?1", [id])
+        .map_err(db_error)?;
+    if deleted == 0 {
+        return Err("Partida não encontrada no catálogo.".into());
+    }
+    Ok(())
+}
+
+pub fn overview(path: &Path) -> AppResult<StudioOverview> {
+    let db = connect(path)?;
+    let total_games: i64 = db
+        .query_row("SELECT count(*) FROM games", [], |row| row.get(0))
+        .map_err(db_error)?;
+    let chesscom_games: i64 = db
+        .query_row(
+            "SELECT count(DISTINCT game_id) FROM game_sources WHERE platform = 'chesscom'",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(db_error)?;
+    let lichess_games: i64 = db
+        .query_row(
+            "SELECT count(DISTINCT game_id) FROM game_sources WHERE platform = 'lichess'",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(db_error)?;
+    let local_pgn_games: i64 = db
+        .query_row(
+            "SELECT count(*) FROM games g WHERE NOT EXISTS (SELECT 1 FROM game_sources gs WHERE gs.game_id = g.id)",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(db_error)?;
+
+    let recent_sql = format!("{SUMMARY_SELECT} ORDER BY g.id DESC LIMIT 5");
+    let mut stmt = db.prepare(&recent_sql).map_err(db_error)?;
+    let recent_games = stmt
+        .query_map([], map_summary_row)
+        .map_err(db_error)?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(db_error)?;
+
+    Ok(StudioOverview {
+        total_games: total_games.max(0) as usize,
+        local_pgn_games: local_pgn_games.max(0) as usize,
+        chesscom_games: chesscom_games.max(0) as usize,
+        lichess_games: lichess_games.max(0) as usize,
+        recent_games,
+    })
 }
 
 #[cfg(test)]
@@ -408,6 +598,10 @@ mod tests {
             played_on: "2026.11.27".into(),
             round: round.to_string(),
             result: GameResult::White,
+            eco: "C20".into(),
+            white_elo: Some(1780),
+            black_elo: Some(1755),
+            time_control: "600+0".into(),
         }
     }
 
@@ -431,6 +625,8 @@ mod tests {
         let supplied = |id: &str| SourceGame {
             external_id: id.into(),
             white_rating: Some(1700),
+            modality: Some("rapid".into()),
+            eco: Some("C50".into()),
             ..Default::default()
         };
         import(&db, vec![game(1)]).unwrap();
@@ -468,25 +664,20 @@ mod tests {
             GameQuery {
                 search: String::new(),
                 result: None,
+                source: Some(SourceFilter::Lichess),
                 before_id: None,
             },
         )
         .unwrap();
+        assert_eq!(page.total_count, 2);
         assert_eq!(page.games.len(), 2);
         assert_eq!(page.games[1].sources, ["lichess"]);
-        let rating: u32 = connect(&db)
-            .unwrap()
-            .query_row(
-                "SELECT white_rating FROM game_sources WHERE external_id = 'Ab1234Cd'",
-                [],
-                |row| row.get(0),
-            )
-            .unwrap();
-        assert_eq!(rating, 1700);
+        assert_eq!(page.games[1].white_rating, Some(1700));
+        assert_eq!(page.games[1].modality.as_deref(), Some("rapid"));
     }
 
     #[test]
-    fn lists_filtered_pages_by_cursor_and_rejects_illegal_batches_atomically() {
+    fn lists_filtered_pages_by_cursor_supports_accent_free_multi_token_search_and_delete() {
         let dir = tempfile::tempdir().unwrap();
         let db = dir.path().join("catalog.sqlite");
         let mut illegal = game(0);
@@ -500,19 +691,33 @@ mod tests {
         black_win.result = GameResult::Black;
         import(&db, vec![black_win]).unwrap();
 
+        // Busca sem acentos e multi-palavra: "alvaro taca c20" encontra "Álvaro" / "Taça de Inverno" / "C20".
         let query = |before_id| GameQuery {
             before_id,
-            search: "ÁLVARO".into(),
+            search: "alvaro taca c20".into(),
             result: Some(GameResult::White),
+            source: Some(SourceFilter::Pgn),
         };
         let first = list(&db, query(None)).unwrap();
+        assert_eq!(first.total_count, 32);
         assert_eq!(first.games.len(), 30);
         assert_eq!(first.games[0].id, 32);
+        assert_eq!(first.games[0].eco, "C20");
+        assert_eq!(first.games[0].white_rating, Some(1780));
         let next = list(&db, query(first.next_cursor)).unwrap();
         assert_eq!(
             next.games.iter().map(|game| game.id).collect::<Vec<_>>(),
             [2, 1]
         );
         assert!(next.next_cursor.is_none());
+
+        // Exclusão e resumo de visão geral.
+        delete_game(&db, 33).unwrap();
+        assert!(delete_game(&db, 9999).is_err());
+        let summary = overview(&db).unwrap();
+        assert_eq!(summary.total_games, 32);
+        assert_eq!(summary.local_pgn_games, 32);
+        assert_eq!(summary.chesscom_games, 0);
+        assert_eq!(summary.recent_games.len(), 5);
     }
 }

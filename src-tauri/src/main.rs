@@ -65,6 +65,18 @@ async fn load_catalog_game(app: AppHandle, id: i64) -> AppResult<String> {
 }
 
 #[tauri::command]
+async fn delete_catalog_game(app: AppHandle, id: i64) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || catalog::delete_game(&path, id)).await
+}
+
+#[tauri::command]
+async fn load_studio_overview(app: AppHandle) -> AppResult<catalog::StudioOverview> {
+    let path = database(&app)?;
+    background(move || catalog::overview(&path)).await
+}
+
+#[tauri::command]
 async fn sync_public_games(
     app: AppHandle,
     state: State<'_, online::SyncState>,
@@ -143,6 +155,8 @@ fn main() {
             import_catalog_games,
             list_catalog_games,
             load_catalog_game,
+            delete_catalog_game,
+            load_studio_overview,
             sync_public_games,
             validate_sync_batch,
             cancel_public_sync,

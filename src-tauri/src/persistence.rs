@@ -20,8 +20,37 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/001_initial.sql"),
     include_str!("../migrations/002_games.sql"),
     include_str!("../migrations/003_online_sync.sql"),
+    include_str!("../migrations/004_catalog_metadata.sql"),
 ];
 pub const MAX_PGN_BYTES: usize = 256 * 1024;
+
+/// Normaliza texto latino removendo diacríticos comuns e convertendo para minúsculas,
+/// permitindo busca tolerante a acentos em português e nomes internacionais.
+pub(crate) fn fold_search_text(input: &str) -> String {
+    let mut folded = String::with_capacity(input.len());
+    for ch in input.chars().flat_map(char::to_lowercase) {
+        let mapped = match ch {
+            'á' | 'à' | 'â' | 'ã' | 'ä' | 'å' | 'ā' | 'ă' | 'ą' => 'a',
+            'é' | 'è' | 'ê' | 'ë' | 'ē' | 'ĕ' | 'ė' | 'ę' | 'ě' => 'e',
+            'í' | 'ì' | 'î' | 'ï' | 'ĩ' | 'ī' | 'ĭ' | 'į' | 'ı' => 'i',
+            'ó' | 'ò' | 'ô' | 'õ' | 'ö' | 'ø' | 'ō' | 'ŏ' | 'ő' => 'o',
+            'ú' | 'ù' | 'û' | 'ü' | 'ũ' | 'ū' | 'ŭ' | 'ů' | 'ű' | 'ų' => 'u',
+            'ç' | 'ć' | 'ĉ' | 'ċ' | 'č' => 'c',
+            'ñ' | 'ń' | 'ņ' | 'ň' => 'n',
+            'ý' | 'ÿ' | 'ŷ' => 'y',
+            'ś' | 'ŝ' | 'ş' | 'š' => 's',
+            'ź' | 'ż' | 'ž' => 'z',
+            'ł' => 'l',
+            'đ' | 'ð' => 'd',
+            'ğ' => 'g',
+            'ř' => 'r',
+            'ť' => 't',
+            _ => ch,
+        };
+        folded.push(mapped);
+    }
+    folded
+}
 
 #[derive(Debug, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -113,13 +142,62 @@ fn migrate(connection: &mut Connection) -> AppResult<()> {
     if !(0..=schema_version).contains(&previous) {
         return Err("A versão do banco é incompatível com este ChessForge.".into());
     }
-    for migration in &MIGRATIONS[previous as usize..] {
+    for (offset, migration) in MIGRATIONS[previous as usize..].iter().enumerate() {
         transaction.execute_batch(migration).map_err(db_error)?;
+        let applied_version = previous + (offset as i64) + 1;
+        if applied_version == 4 {
+            backfill_catalog_v4(&transaction)?;
+        }
     }
     transaction
         .pragma_update(None, "user_version", schema_version)
         .map_err(db_error)?;
     transaction.commit().map_err(db_error)
+}
+
+fn backfill_catalog_v4(transaction: &rusqlite::Transaction<'_>) -> AppResult<()> {
+    // Aproveita metadados já sincronizados em game_sources quando existentes.
+    transaction
+        .execute_batch(
+            "UPDATE games
+             SET eco = COALESCE((SELECT eco FROM game_sources WHERE game_id = games.id AND eco IS NOT NULL AND eco != '' LIMIT 1), eco),
+                 white_elo = COALESCE(white_elo, (SELECT white_rating FROM game_sources WHERE game_id = games.id AND white_rating IS NOT NULL LIMIT 1)),
+                 black_elo = COALESCE(black_elo, (SELECT black_rating FROM game_sources WHERE game_id = games.id AND black_rating IS NOT NULL LIMIT 1)),
+                 time_control = CASE
+                   WHEN time_control = '' THEN COALESCE((SELECT time_control FROM game_sources WHERE game_id = games.id AND time_control IS NOT NULL LIMIT 1), '')
+                   ELSE time_control
+                 END;",
+        )
+        .map_err(db_error)?;
+
+    let mut rows: Vec<(i64, String, String, String, String)> = Vec::new();
+    {
+        let mut stmt = transaction
+            .prepare("SELECT id, white, black, event, eco FROM games")
+            .map_err(db_error)?;
+        let iter = stmt
+            .query_map([], |row| {
+                Ok((
+                    row.get(0)?,
+                    row.get(1)?,
+                    row.get(2)?,
+                    row.get(3)?,
+                    row.get(4)?,
+                ))
+            })
+            .map_err(db_error)?;
+        for entry in iter {
+            rows.push(entry.map_err(db_error)?);
+        }
+    }
+    let mut update = transaction
+        .prepare("UPDATE games SET search_folded = ?1 WHERE id = ?2")
+        .map_err(db_error)?;
+    for (id, white, black, event, eco) in rows {
+        let folded = fold_search_text(&format!("{white} {black} {event} {eco}"));
+        update.execute(params![folded, id]).map_err(db_error)?;
+    }
+    Ok(())
 }
 
 fn read_settings(connection: &Connection) -> AppResult<Settings> {
@@ -216,7 +294,7 @@ mod tests {
                 theme: Theme::Dark
             }
         );
-        db.pragma_update(None, "user_version", 4).unwrap();
+        db.pragma_update(None, "user_version", 5).unwrap();
         assert!(migrate(&mut db).is_err());
     }
 
@@ -284,6 +362,36 @@ mod tests {
         let version: i64 = db
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 3);
+        assert_eq!(version, 4);
+    }
+
+    #[test]
+    fn upgrades_v3_and_backfills_folded_search_and_metadata() {
+        let mut db = Connection::open_in_memory().unwrap();
+        for migration in &MIGRATIONS[..3] {
+            db.execute_batch(migration).unwrap();
+        }
+        db.pragma_update(None, "user_version", 3).unwrap();
+        db.execute_batch(
+            "INSERT INTO games (id, fingerprint, white, black, event, site, played_on, round, result, search_text, initial_fen, ply_count, pgn)
+             VALUES (7, zeroblob(32), 'Álvaro', 'José', 'Taça Clássica', '', '2026.11.20', '', '1-0', 'álvaro\njosé\ntaça clássica', '', 2, '1. e4 e5 1-0');
+             INSERT INTO game_sources (platform, external_id, game_id, white_rating, black_rating, time_control, eco)
+             VALUES ('lichess', 'Ab1234Cd', 7, 1850, 1820, '600+0', 'C20');",
+        )
+        .unwrap();
+        migrate(&mut db).unwrap();
+        let (eco, white_elo, folded): (String, Option<u32>, String) = db
+            .query_row(
+                "SELECT eco, white_elo, search_folded FROM games WHERE id = 7",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(eco, "C20");
+        assert_eq!(white_elo, Some(1850));
+        assert!(folded.contains("alvaro"));
+        assert!(folded.contains("jose"));
+        assert!(folded.contains("taca"));
+        assert!(folded.contains("c20"));
     }
 }
