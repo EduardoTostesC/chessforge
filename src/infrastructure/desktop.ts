@@ -1,6 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-dialog'
-import type { GameInput, GamePage, GameQuery, ImportCounts } from '../domain/catalog'
+import type { GameInput, GamePage, GameQuery, ImportCounts, StudioOverview } from '../domain/catalog'
 
 export type Settings = { enginePath: string | null; theme: 'dark' | 'light' }
 export type Workspace = { pgn: string; cursor: number; flipped: boolean }
@@ -38,6 +38,8 @@ export const desktop = {
   importCatalogGames: (games: GameInput[]) => invoke<ImportCounts>('import_catalog_games', { games }),
   listCatalogGames: (query: GameQuery) => invoke<GamePage>('list_catalog_games', { query }),
   loadCatalogGame: (id: number) => invoke<string>('load_catalog_game', { id }),
+  deleteCatalogGame: (id: number) => invoke<void>('delete_catalog_game', { id }),
+  loadStudioOverview: () => invoke<StudioOverview>('load_studio_overview'),
   saveSettings: (settings: Settings) => invoke<void>('save_settings', { settings }),
   analyze: (fen: string, options: EngineOptions, history?: PositionHistory) =>
     invoke<Analysis>('analyze_position', history?.moves.length ? { fen, options, history } : { fen, options }),

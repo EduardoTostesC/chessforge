@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { catalogGame } from './catalog'
+import { catalogGame, formatModality, formatTimeControl } from './catalog'
 import { MAX_PGN_BYTES } from './chess'
 import { pgnRecords } from './pgn-stream'
 
@@ -56,4 +56,14 @@ it('mede o limite em bytes UTF-8, separa stubs sem lances e recupera após aspas
   const recovered = await records(brokenTag, 5)
   expect(recovered).toHaveLength(2)
   expect(catalogGame(recovered[1]!.pgn)).toMatchObject({ event: 'Recuperada', moves: ['c2c4', 'e7e5'] })
+})
+
+it('extrai ECO, ratings e controle de tempo do PGN e formata ritmo para leitura enxadrística', () => {
+  const parsed = catalogGame('[White "Caruana"][Black "Nepo"][WhiteElo "2803"][BlackElo "2758"][ECO "C88"][TimeControl "7200+30"]\n\n1. e4 e5 1/2-1/2')
+  expect(parsed).toMatchObject({ eco: 'C88', whiteElo: 2803, blackElo: 2758, timeControl: '7200+30' })
+  expect(formatTimeControl('600+0')).toBe('10+0')
+  expect(formatTimeControl('300+2')).toBe('5+2')
+  expect(formatTimeControl('1/259200')).toBe('3 dias/lance')
+  expect(formatModality('rapid')).toBe('Rápidas')
+  expect(formatModality('classical')).toBe('Clássicas')
 })

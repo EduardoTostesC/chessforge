@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDownUp, ArrowRight, Check, ChevronRight, CircleHelp, Clipboard, Crosshair, Database, FileUp, RotateCcw, Save, X } from 'lucide-react'
+import { ArrowDownUp, Check, ChevronRight, CircleHelp, Clipboard, Crosshair, FileUp, RotateCcw, Save, X } from 'lucide-react'
 import type { Square } from 'chess.js'
 import { Board } from './components/Board'
 import { EnginePanel, profiles, type Profile } from './components/EnginePanel'
@@ -8,6 +8,7 @@ import { GameCatalog } from './components/GameCatalog'
 import { MoveHistory, type ExplorationState } from './components/MoveHistory'
 import { NotationDialog } from './components/NotationDialog'
 import { OnlineSync } from './components/OnlineSync'
+import { OverviewView } from './components/OverviewView'
 import { PlayerStrip } from './components/PlayerStrip'
 import { SettingsView } from './components/SettingsView'
 import { Sidebar, type View } from './components/Sidebar'
@@ -39,6 +40,7 @@ function headerRating(value?: string): string | undefined {
 export function App() {
   const [view, setView] = useState<View>('analysis')
   const [onlineRevision, setOnlineRevision] = useState(0)
+  const [catalogRevision, setCatalogRevision] = useState(0)
   const [collapsed, setCollapsed] = useState(false)
   const [settings, setSettings] = useState(defaultSettings)
   const [loading, setLoading] = useState(desktopAvailable)
@@ -436,23 +438,34 @@ export function App() {
             </p>
           </div>
         </div>}
-        {view === 'overview' && <div className="settings-grid">
-          <section className="panel">
-            <header className="panel-heading"><div className="panel-title"><span className="panel-symbol"><Database size={19} /></span>
-              <div><h2>Estudo salvo</h2><p>Armazenamento local</p></div></div></header>
-            <div className="panel-body settings-body"><p className="muted">{saved
-              ? `Sessão salva após o meio-lance ${saved.cursor}.`
-              : desktopAvailable ? 'Nenhum estudo salvo neste computador.' : 'A prévia do navegador mantém a sessão até que você feche ou recarregue a página.'}</p>
-              <button className="control accent" onClick={() => navigate('analysis')}>Abrir análise <ArrowRight size={16} /></button>
-            </div>
-          </section>
-        </div>}
+        {view === 'overview' && (
+          <OverviewView
+            active={view === 'overview'}
+            revision={onlineRevision + catalogRevision}
+            study={study}
+            cursor={cursor}
+            saved={saved}
+            settings={settings}
+            onNavigate={navigate}
+            onOpenNotation={() => { navigate('analysis'); setShowNotation(true) }}
+            onOpenGame={(pgn) => {
+              const game = importStudy(pgn, 'pgn')
+              updateStudy(game, 0)
+              navigate('analysis')
+            }}
+          />
+        )}
         <div hidden={view !== 'catalog'}>
-          <GameCatalog active={view === 'catalog'} onlineRevision={onlineRevision} onOpen={(pgn) => {
-            const game = importStudy(pgn, 'pgn')
-            updateStudy(game, 0)
-            navigate('analysis')
-          }} />
+          <GameCatalog
+            active={view === 'catalog'}
+            onlineRevision={onlineRevision}
+            onCatalogChange={() => setCatalogRevision((value) => value + 1)}
+            onOpen={(pgn) => {
+              const game = importStudy(pgn, 'pgn')
+              updateStudy(game, 0)
+              navigate('analysis')
+            }}
+          />
         </div>
         <div hidden={view !== 'integrations'}>
           <OnlineSync onCatalog={() => navigate('catalog')} onRefresh={() => setOnlineRevision((revision) => revision + 1)} />
