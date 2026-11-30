@@ -52,12 +52,13 @@ Sem impor servidor central ou criação de conta:
 
 ---
 
-## Pré-requisitos técnicos antes de iniciar a Fase 7
+## Pré-requisitos técnicos antes de iniciar a Fase 7 *(auditados na `0.4.1`)*
 
-1. **Desacoplar `src/infrastructure/desktop.ts` em `platform.ts`** (detectando capacidades por plataforma: diálogo nativo, engine externa vs. embarcada, SQLite nativo).
-2. **Migrar `Board.tsx` para Pointer Events** (melhora também notebooks com tela sensível ao toque no Windows!).
-3. **Avaliar migração de `reqwest` (`native-tls` → `rustls` ou seleção condicional por alvo `cfg(target_os)`)** para simplificar cross-compilation no Android NDK.
-4. **Configurar toolchain mobile** (`rustup target add aarch64-linux-android armv7-linux-androideabi aarch64-apple-ios`, Android SDK/NDK, e macOS/Xcode para build iOS).
+1. **Estrutura Tauri 2 Mobile em `src-tauri/`:** a separação inicial `src-tauri/src/lib.rs` + `main.rs` já foi introduzida na `0.4.1`; ainda faltam `#[cfg_attr(mobile, tauri::mobile_entry_point)]`, `[lib] crate-type = ["staticlib", "cdylib", "rlib"]`, ícones PNG/mipmaps Android e revisão da CSP (`connect-src` para o esquema Android WebView).
+2. **Desacoplar `src/infrastructure/desktop.ts` em `platform.ts`** e condicionar a exigência `.exe` de `engine::check_executable` via `#[cfg(windows)]` (detectando capacidades por plataforma: diálogo nativo, salvamento nativo em substituição a `<a download>` de `blob:` no Android WebView, engine externa vs. embarcada).
+3. **Migrar `Board.tsx` de HTML5 Drag-and-Drop para Pointer Events** (melhora também notebooks com tela sensível ao toque no Windows!).
+4. **Migrar `reqwest` no alvo mobile de `native-tls` para `rustls` (ou seleção condicional por `cfg(target_os)`)** para evitar cross-compilation de OpenSSL no Android NDK, e reduzir o pico de memória do download mensal do Chess.com (atualmente até 64 MiB JSON em RAM) via streaming/deserialização incremental.
+5. **Configurar toolchain mobile** (`rustup target add aarch64-linux-android armv7-linux-androideabi aarch64-apple-ios`, Android SDK/NDK, e macOS/Xcode para build iOS).
 
 ---
 

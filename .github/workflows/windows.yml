@@ -9,7 +9,8 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  verify-and-compile:
+    name: Verificar, testar e compilar binário Windows x64
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
@@ -21,12 +22,26 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal --component rustfmt --component clippy
           rustup default stable
+      - name: Cache Cargo e cargo-audit
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/cargo-audit.exe
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            src-tauri/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
       - run: npm ci
       - run: npm audit --audit-level=low
       - name: Auditoria RustSec
         run: |
-          cargo install cargo-audit --locked --version 0.23.0
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path "$HOME\.cargo\bin\cargo-audit.exe")) {
+            cargo install cargo-audit --locked --version 0.23.0
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
           cargo audit --file src-tauri/Cargo.lock
       - run: npm run build
       - run: npm test
@@ -35,13 +50,79 @@ jobs:
       - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
       - run: cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
-      - run: npm run tauri -- build --bundles nsis
-      - uses: actions/upload-artifact@v4
+      - name: Compilar binário Windows (sem empacotamento NSIS)
+        run: npm run tauri -- build --no-bundle
+      - name: Gerar checksums do binário de diagnóstico
+        run: |
+          $hash = (Get-FileHash -LiteralPath "src-tauri\target\release\chessforge.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  chessforge.exe" | Set-Content -Encoding ascii "src-tauri\target\release\SHA256SUMS-binary.txt"
+      - name: Publicar artefato de diagnóstico do binário (não é instalador final)
+        uses: actions/upload-artifact@v4
         with:
-          name: ChessForge-Windows-x64
+          name: ChessForge-Windows-x64-binary-diagnostic
           if-no-files-found: error
           path: |
             src-tauri/target/release/chessforge.exe
+            src-tauri/target/release/SHA256SUMS-binary.txt
+            THIRD_PARTY_LICENSES.md
+            licenses/
+
+  package-nsis:
+    name: Empacotar instalador NSIS Windows x64
+    needs: verify-and-compile
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Baixar binário compilado pelo job de verificação
+        uses: actions/download-artifact@v4
+        with:
+          name: ChessForge-Windows-x64-binary-diagnostic
+          path: .ci-binary-artifact
+      - name: Verificar integridade e posicionar binário recebido
+        run: |
+          $exeSource = ".ci-binary-artifact\src-tauri\target\release\chessforge.exe"
+          $sumSource = ".ci-binary-artifact\src-tauri\target\release\SHA256SUMS-binary.txt"
+          $expected = ((Get-Content -LiteralPath $sumSource -TotalCount 1) -split '\s+')[0].ToLowerInvariant()
+          $actual = (Get-FileHash -LiteralPath $exeSource -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) {
+            throw "SHA-256 divergente para chessforge.exe: esperado $expected, obtido $actual."
+          }
+          New-Item -ItemType Directory -Force -Path "src-tauri\target\release" | Out-Null
+          Copy-Item -LiteralPath $exeSource -Destination "src-tauri\target\release\chessforge.exe" -Force
+      - name: Cache verificado das ferramentas NSIS do Tauri
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/AppData/Local/tauri/NSIS-3.13
+            ~/AppData/Local/tauri/NSIS-plugins/nsis_tauri_utils-0.6.1
+          key: ${{ runner.os }}-tauri-nsis-3.13-utils-0.6.1-ba63dffc-83aede92
+      - name: Preparar e validar criptograficamente ferramentas NSIS
+        run: pwsh -NoProfile -File scripts/prepare-nsis-tools.ps1
+      - name: Gerar instalador NSIS
+        run: |
+          $env:NSIS_PATH = Join-Path $env:LOCALAPPDATA "tauri\NSIS-3.13"
+          npm run tauri -- bundle --bundles nsis
+      - name: Gerar checksums do instalador NSIS
+        run: |
+          $installers = Get-ChildItem -Path "src-tauri\target\release\bundle\nsis\*.exe"
+          if (-not $installers) { throw "Nenhum instalador NSIS foi gerado." }
+          $lines = foreach ($file in $installers) {
+            $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($file.Name)"
+          }
+          $lines | Set-Content -Encoding ascii "src-tauri\target\release\bundle\nsis\SHA256SUMS-nsis.txt"
+      - name: Publicar instalador NSIS Windows x64
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChessForge-Windows-x64-nsis-installer
+          if-no-files-found: error
+          path: |
             src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/nsis/SHA256SUMS-nsis.txt
             THIRD_PARTY_LICENSES.md
             licenses/

@@ -38,7 +38,7 @@ export type GameQuery = {
   result: GameResult | null
   source?: SourceFilter | null
 }
-export type GamePage = { games: GameSummary[]; nextCursor: number | null; totalCount?: number }
+export type GamePage = { games: GameSummary[]; nextCursor: number | null; totalCount: number }
 export type ImportCounts = { inserted: number; duplicates: number }
 export type StudioOverview = {
   totalGames: number
@@ -134,6 +134,6 @@ export function catalogGame(pgn: string): GameInput {
     eco: parseEco(tag('ECO')),
     whiteElo: parseElo(tag('WhiteElo')),
     blackElo: parseElo(tag('BlackElo')),
-    timeControl: tc.length <= 48 ? tc : '',
+    timeControl: new TextEncoder().encode(tc).length <= 48 ? tc : '',
   }
 }

@@ -1,12 +1,14 @@
-use cozy_chess::{util::parse_uci_move, Board};
+use cozy_chess::util::parse_uci_move;
 use rusqlite::{params, CachedStatement, OptionalExtension, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{collections::HashSet, path::Path};
 
 use crate::{
+    engine::validate_fen,
     persistence::{
-        connect, db_error, fold_search_text, sanitize_eco, sanitize_time_control, MAX_PGN_BYTES,
+        connect, db_error, fold_search_text, pgn_tag_value, sanitize_eco, sanitize_time_control,
+        MAX_PGN_BYTES,
     },
     AppResult,
 };
@@ -71,54 +73,91 @@ pub enum SourceFilter {
 
 #[derive(Serialize)]
 pub struct ImportCounts {
-    pub(crate) inserted: usize,
-    pub(crate) duplicates: usize,
+    pub inserted: usize,
+    pub duplicates: usize,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GameSummary {
-    id: i64,
-    white: String,
-    black: String,
-    event: String,
-    played_on: String,
-    result: String,
-    ply_count: u32,
-    sources: Vec<String>,
-    eco: String,
-    white_rating: Option<u32>,
-    black_rating: Option<u32>,
-    modality: Option<String>,
-    time_control: String,
+    pub id: i64,
+    pub white: String,
+    pub black: String,
+    pub event: String,
+    pub played_on: String,
+    pub result: String,
+    pub ply_count: u32,
+    pub sources: Vec<String>,
+    pub eco: String,
+    pub white_rating: Option<u32>,
+    pub black_rating: Option<u32>,
+    pub modality: Option<String>,
+    pub time_control: String,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GameQuery {
-    before_id: Option<i64>,
-    search: String,
-    result: Option<GameResult>,
+    pub before_id: Option<i64>,
+    pub search: String,
+    pub result: Option<GameResult>,
     #[serde(default)]
-    source: Option<SourceFilter>,
+    pub source: Option<SourceFilter>,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GamePage {
-    games: Vec<GameSummary>,
-    next_cursor: Option<i64>,
-    total_count: usize,
+    pub games: Vec<GameSummary>,
+    pub next_cursor: Option<i64>,
+    pub total_count: usize,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StudioOverview {
-    total_games: usize,
-    local_pgn_games: usize,
-    chesscom_games: usize,
-    lichess_games: usize,
-    recent_games: Vec<GameSummary>,
+    pub total_games: usize,
+    pub local_pgn_games: usize,
+    pub chesscom_games: usize,
+    pub lichess_games: usize,
+    pub recent_games: Vec<GameSummary>,
+}
+
+fn valid_optional_elo(elo: Option<u32>) -> bool {
+    elo.is_none_or(|value| (10..=4000).contains(&value))
+}
+
+fn sanitize_optional_elo(elo: Option<u32>) -> Option<u32> {
+    elo.filter(|value| (10..=4000).contains(value))
+}
+
+fn normalize_header_token(value: &str) -> String {
+    value
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
+}
+
+fn disambiguator_tag(pgn: &str, tag: &str) -> Option<String> {
+    pgn_tag_value(pgn, tag)
+        .map(|value| normalize_header_token(&value))
+        .filter(|value| !value.is_empty() && value != "?" && value != "-")
+}
+
+fn remote_disambiguated_fingerprint(
+    platform: &str,
+    external_id: &str,
+    base_key: &[u8; 32],
+) -> [u8; 32] {
+    let mut hash = Sha256::new();
+    hash.update(b"chessforge-remote-game-v2");
+    hash.update((platform.len() as u32).to_le_bytes());
+    hash.update(platform.as_bytes());
+    hash.update((external_id.len() as u32).to_le_bytes());
+    hash.update(external_id.as_bytes());
+    hash.update(base_key);
+    hash.finalize().into()
 }
 
 fn fingerprint(game: &GameInput) -> AppResult<[u8; 32]> {
@@ -135,6 +174,8 @@ fn fingerprint(game: &GameInput) -> AppResult<[u8; 32]> {
         || game.initial_fen.len() > 128
         || game.moves.is_empty()
         || game.moves.len() > 2048
+        || !valid_optional_elo(game.white_elo)
+        || !valid_optional_elo(game.black_elo)
         || headers
             .iter()
             .any(|tag| tag.len() > 2048 || tag.chars().any(char::is_control))
@@ -142,13 +183,10 @@ fn fingerprint(game: &GameInput) -> AppResult<[u8; 32]> {
         return Err("Uma partida excede os limites de importação.".into());
     }
 
+    let mut board = validate_fen(&game.initial_fen)
+        .map_err(|_| "Posição inicial inválida no catálogo.".to_string())?;
     let fields: Vec<_> = game.initial_fen.split(' ').collect();
-    if fields.len() != 6 {
-        return Err("Posição inicial inválida no catálogo.".into());
-    }
     let root = fields[..4].join(" ");
-    let mut board = Board::from_fen(&format!("{root} 0 1"), false)
-        .map_err(|_| "Posição inicial inválida no catálogo.")?;
     for uci in &game.moves {
         if !matches!(uci.len(), 4 | 5) || !uci.is_ascii() {
             return Err("Lance inválido no catálogo.".into());
@@ -167,16 +205,25 @@ fn fingerprint(game: &GameInput) -> AppResult<[u8; 32]> {
     };
     field(&root);
     for header in headers {
-        let normalized = header
-            .split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ")
-            .to_lowercase();
+        let normalized = normalize_header_token(header);
         field(&normalized);
     }
     field(game.result.as_str());
     for uci in &game.moves {
         field(uci);
+    }
+    // Inclui identificadores temporais/links presentes no PGN para distinguir partidas
+    // legitimamente diferentes no mesmo dia com sequência idêntica de lances.
+    let disambiguators: Vec<(&str, String)> = ["UTCTime", "StartTime", "Link"]
+        .into_iter()
+        .filter_map(|tag| disambiguator_tag(&game.pgn, tag).map(|value| (tag, value)))
+        .collect();
+    if !disambiguators.is_empty() {
+        field("chessforge-disambiguators-v1");
+        for (tag, value) in disambiguators {
+            field(tag);
+            field(&value);
+        }
     }
     Ok(hash.finalize().into())
 }
@@ -248,7 +295,7 @@ pub fn import(path: &Path, games: Vec<GameInput>) -> AppResult<ImportCounts> {
 }
 
 #[derive(Default)]
-pub(crate) struct SourceGame {
+pub struct SourceGame {
     pub external_id: String,
     pub played_at_ms: Option<i64>,
     pub white_rating: Option<u32>,
@@ -259,39 +306,60 @@ pub(crate) struct SourceGame {
     pub eco: Option<String>,
 }
 
-pub(crate) struct RemoteImportCounts {
-    pub(crate) inserted: usize,
-    pub(crate) duplicates: usize,
-    pub(crate) rejected: usize,
+pub struct RemoteImportCounts {
+    pub inserted: usize,
+    pub duplicates: usize,
+    pub skipped: usize,
+    pub rejected: usize,
 }
 
-pub(crate) fn existing_source_ids(
+#[derive(Default)]
+pub struct KnownSources {
+    pub active: HashSet<String>,
+    pub deleted: HashSet<String>,
+}
+
+pub fn existing_source_ids(
     path: &Path,
     platform: &str,
     external_ids: &[String],
-) -> AppResult<HashSet<String>> {
-    let mut found = HashSet::new();
+) -> AppResult<KnownSources> {
+    let mut found = KnownSources::default();
     if external_ids.is_empty() {
         return Ok(found);
     }
     let db = connect(path)?;
-    let mut stmt = db
+    let mut active_stmt = db
         .prepare_cached("SELECT 1 FROM game_sources WHERE platform = ?1 AND external_id = ?2")
         .map_err(db_error)?;
+    let mut deleted_stmt = db
+        .prepare_cached(
+            "SELECT 1 FROM deleted_game_sources WHERE platform = ?1 AND external_id = ?2",
+        )
+        .map_err(db_error)?;
     for external_id in external_ids {
-        let seen = stmt
+        let seen = active_stmt
             .query_row(params![platform, external_id], |_| Ok(()))
             .optional()
             .map_err(db_error)?
             .is_some();
         if seen {
-            found.insert(external_id.clone());
+            found.active.insert(external_id.clone());
+            continue;
+        }
+        let tombstoned = deleted_stmt
+            .query_row(params![platform, external_id], |_| Ok(()))
+            .optional()
+            .map_err(db_error)?
+            .is_some();
+        if tombstoned {
+            found.deleted.insert(external_id.clone());
         }
     }
     Ok(found)
 }
 
-pub(crate) fn import_remote(
+pub fn import_remote(
     path: &Path,
     platform: &str,
     games: Vec<(GameInput, SourceGame)>,
@@ -302,6 +370,7 @@ pub(crate) fn import_remote(
         .map_err(db_error)?;
     let mut inserted = 0;
     let mut duplicates = 0;
+    let mut skipped = 0;
     let mut rejected = 0;
     {
         let mut statement = transaction.prepare_cached(INSERT_GAME).map_err(db_error)?;
@@ -319,26 +388,66 @@ pub(crate) fn import_remote(
                 duplicates += 1;
                 continue;
             }
+            let tombstoned = transaction
+                .query_row(
+                    "SELECT 1 FROM deleted_game_sources WHERE platform = ?1 AND external_id = ?2",
+                    params![platform, source.external_id],
+                    |_| Ok(()),
+                )
+                .optional()
+                .map_err(db_error)?
+                .is_some();
+            if tombstoned {
+                skipped += 1;
+                continue;
+            }
             let Ok(key) = fingerprint(game) else {
                 rejected += 1;
                 continue;
             };
-            let added = insert_game(&mut statement, game, &key)?;
+            let white_rating = sanitize_optional_elo(source.white_rating);
+            let black_rating = sanitize_optional_elo(source.black_rating);
+            let mut effective_key = key;
+            let mut added = insert_game(&mut statement, game, &effective_key)?;
+            let mut id: i64 = transaction
+                .query_row(
+                    "SELECT id FROM games WHERE fingerprint = ?1",
+                    [effective_key.as_slice()],
+                    |row| row.get(0),
+                )
+                .map_err(db_error)?;
+            if added == 0 {
+                // Jamais colapsa dois external_ids distintos da mesma plataforma no mesmo game_id.
+                let same_platform_conflict = transaction
+                    .query_row(
+                        "SELECT 1 FROM game_sources WHERE game_id = ?1 AND platform = ?2 LIMIT 1",
+                        params![id, platform],
+                        |_| Ok(()),
+                    )
+                    .optional()
+                    .map_err(db_error)?
+                    .is_some();
+                if same_platform_conflict {
+                    effective_key =
+                        remote_disambiguated_fingerprint(platform, &source.external_id, &key);
+                    added = insert_game(&mut statement, game, &effective_key)?;
+                    id = transaction
+                        .query_row(
+                            "SELECT id FROM games WHERE fingerprint = ?1",
+                            [effective_key.as_slice()],
+                            |row| row.get(0),
+                        )
+                        .map_err(db_error)?;
+                }
+            }
             inserted += added;
             if added == 0 {
                 duplicates += 1;
             }
-            let id: i64 = transaction
-                .query_row(
-                    "SELECT id FROM games WHERE fingerprint = ?1",
-                    [key.as_slice()],
-                    |row| row.get(0),
-                )
-                .map_err(db_error)?;
             transaction.execute(
                 "INSERT INTO game_sources (platform, external_id, game_id, played_at_ms, white_rating, black_rating, modality, time_control, rated, eco)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
-                params![platform, source.external_id, id, source.played_at_ms, source.white_rating, source.black_rating, source.modality, source.time_control, source.rated, source.eco],
+                params![platform, source.external_id, id, source.played_at_ms, white_rating, black_rating, source.modality, source.time_control, source.rated, source.eco],
             ).map_err(db_error)?;
             // Enriquece o registro local existente com metadados sanitizados da API quando ausentes.
             let src_eco = source
@@ -381,8 +490,8 @@ pub(crate) fn import_remote(
             } else {
                 stored_eco.clone()
             };
-            let next_w_elo = stored_w_elo.or(source.white_rating);
-            let next_b_elo = stored_b_elo.or(source.black_rating);
+            let next_w_elo = stored_w_elo.or(white_rating);
+            let next_b_elo = stored_b_elo.or(black_rating);
             let next_tc = if stored_tc.is_empty() {
                 src_tc.unwrap_or_default()
             } else {
@@ -411,6 +520,7 @@ pub(crate) fn import_remote(
     Ok(RemoteImportCounts {
         inserted,
         duplicates,
+        skipped,
         rejected,
     })
 }
@@ -418,10 +528,10 @@ pub(crate) fn import_remote(
 const SUMMARY_SELECT: &str = "SELECT g.id, g.white, g.black, g.event, g.played_on, g.result, g.ply_count,
     (SELECT group_concat(DISTINCT platform) FROM game_sources WHERE game_id = g.id),
     g.eco,
-    COALESCE((SELECT white_rating FROM game_sources WHERE game_id = g.id AND white_rating IS NOT NULL LIMIT 1), g.white_elo),
-    COALESCE((SELECT black_rating FROM game_sources WHERE game_id = g.id AND black_rating IS NOT NULL LIMIT 1), g.black_elo),
-    (SELECT modality FROM game_sources WHERE game_id = g.id AND modality IS NOT NULL AND modality != '' LIMIT 1),
-    CASE WHEN g.time_control != '' THEN g.time_control ELSE COALESCE((SELECT time_control FROM game_sources WHERE game_id = g.id AND time_control IS NOT NULL LIMIT 1), '') END
+    COALESCE((SELECT white_rating FROM game_sources WHERE game_id = g.id AND white_rating IS NOT NULL ORDER BY platform, external_id LIMIT 1), g.white_elo),
+    COALESCE((SELECT black_rating FROM game_sources WHERE game_id = g.id AND black_rating IS NOT NULL ORDER BY platform, external_id LIMIT 1), g.black_elo),
+    (SELECT modality FROM game_sources WHERE game_id = g.id AND modality IS NOT NULL AND modality != '' ORDER BY platform, external_id LIMIT 1),
+    CASE WHEN g.time_control != '' THEN g.time_control ELSE COALESCE((SELECT time_control FROM game_sources WHERE game_id = g.id AND time_control IS NOT NULL ORDER BY platform, external_id LIMIT 1), '') END
     FROM games g";
 
 fn map_summary_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<GameSummary> {
@@ -447,7 +557,11 @@ fn map_summary_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<GameSummary> {
 }
 
 pub fn list(path: &Path, query: GameQuery) -> AppResult<GamePage> {
-    let folded_search = fold_search_text(query.search.trim());
+    let raw_search = query.search.trim();
+    if raw_search.len() > 1024 {
+        return Err("O texto da busca é longo demais.".into());
+    }
+    let folded_search = fold_search_text(raw_search);
     if folded_search.len() > 512 {
         return Err("O texto da busca é longo demais.".into());
     }
@@ -560,13 +674,24 @@ pub fn game_pgn(path: &Path, id: i64) -> AppResult<String> {
 }
 
 pub fn delete_game(path: &Path, id: i64) -> AppResult<()> {
-    let deleted = connect(path)?
+    let mut db = connect(path)?;
+    let transaction = db
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(db_error)?;
+    transaction
+        .execute(
+            "INSERT OR IGNORE INTO deleted_game_sources (platform, external_id)
+             SELECT platform, external_id FROM game_sources WHERE game_id = ?1",
+            [id],
+        )
+        .map_err(db_error)?;
+    let deleted = transaction
         .execute("DELETE FROM games WHERE id = ?1", [id])
         .map_err(db_error)?;
     if deleted == 0 {
         return Err("Partida não encontrada no catálogo.".into());
     }
-    Ok(())
+    transaction.commit().map_err(db_error)
 }
 
 pub fn overview(path: &Path) -> AppResult<StudioOverview> {
@@ -622,6 +747,7 @@ pub fn overview(path: &Path) -> AppResult<StudioOverview> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cozy_chess::Board;
 
     fn game(round: usize) -> GameInput {
         GameInput {
@@ -681,8 +807,9 @@ mod tests {
         );
         let known =
             existing_source_ids(&db, "lichess", &["Ab1234Cd".into(), "Novo9999".into()]).unwrap();
-        assert!(known.contains("Ab1234Cd"));
-        assert!(!known.contains("Novo9999"));
+        assert!(known.active.contains("Ab1234Cd"));
+        assert!(!known.active.contains("Novo9999"));
+        assert!(known.deleted.is_empty());
         let mut bad = game(3);
         bad.moves[0] = "e2e5".into();
         let mixed = import_remote(

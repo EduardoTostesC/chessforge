@@ -5,7 +5,11 @@ use reqwest::{
 use serde::Deserialize;
 use time::OffsetDateTime;
 
-use crate::{catalog::SourceGame, AppResult};
+use crate::{
+    catalog::SourceGame,
+    persistence::{pgn_tag_value, sanitize_eco},
+    AppResult,
+};
 
 use super::{
     http::{self, Transport},
@@ -17,6 +21,8 @@ const CHESSCOM: &str = "https://api.chess.com/pub/player";
 const LICHESS: &str = "https://lichess.org/api/games/user";
 const LICHESS_FIRST: i64 = 1_356_998_400_070;
 const OVERLAP_MS: i64 = 7 * 24 * 60 * 60 * 1_000;
+const MAX_LICHESS_STREAM_BYTES: usize = 128 * 1024 * 1024;
+const MAX_LICHESS_STREAM_LINES: usize = 50_000;
 
 #[derive(Deserialize)]
 struct Archives {
@@ -85,7 +91,10 @@ fn chess_id(input: &str) -> Option<String> {
     {
         return None;
     }
-    let parts: Vec<_> = url.path_segments()?.collect();
+    let parts: Vec<_> = url
+        .path_segments()?
+        .filter(|segment| !segment.is_empty())
+        .collect();
     let (kind, id) = match parts.as_slice() {
         ["game", kind @ ("live" | "daily"), id] => (*kind, *id),
         ["live", "game", id] => ("live", *id),
@@ -97,14 +106,9 @@ fn chess_id(input: &str) -> Option<String> {
 }
 
 fn pgn_eco(pgn: &str) -> Option<String> {
-    pgn.lines().find_map(|line| {
-        let code = line.strip_prefix("[ECO \"")?.strip_suffix("\"]")?;
-        let bytes = code.as_bytes();
-        (bytes.len() == 3
-            && (b'A'..=b'E').contains(&bytes[0])
-            && bytes[1..].iter().all(u8::is_ascii_digit))
-        .then(|| code.to_owned())
-    })
+    let raw = pgn_tag_value(pgn, "ECO")?;
+    let eco = sanitize_eco(&raw);
+    (!eco.is_empty()).then_some(eco)
 }
 
 pub(super) async fn chesscom(
@@ -287,7 +291,15 @@ fn lichess_row(line: &[u8]) -> AppResult<LichessRow> {
     let time_control = game
         .clock
         .map(|clock| format!("{}+{}", clock.initial, clock.increment))
-        .or_else(|| game.days_per_turn.map(|days| format!("{days} dias/lance")));
+        .or_else(|| {
+            game.days_per_turn.map(|days| {
+                if days == 1 {
+                    "1 dia/lance".to_owned()
+                } else {
+                    format!("{days} dias/lance")
+                }
+            })
+        });
     let source = SourceGame {
         external_id: game.id,
         played_at_ms: Some(game.created_at),
@@ -361,12 +373,20 @@ pub(super) async fn lichess(
     }
     let mut batch = Batch::default();
     let mut line = Vec::new();
+    let mut total_bytes: usize = 0;
+    let mut total_lines: usize = 0;
     const MAX_LINE: usize = 1024 * 1024;
     while let Some(chunk) = job
         .interrupt(response.chunk())
         .await?
         .map_err(|_| "O fluxo de partidas do Lichess foi interrompido.")?
     {
+        total_bytes = total_bytes.saturating_add(chunk.len());
+        if total_bytes > MAX_LICHESS_STREAM_BYTES {
+            return Err(
+                "O fluxo do Lichess excedeu o limite de 128 MiB em uma única sincronização.".into(),
+            );
+        }
         for part in chunk.split_inclusive(|byte| *byte == b'\n') {
             job.check_cancel()?;
             if line.len() + part.len() > MAX_LINE {
@@ -374,6 +394,13 @@ pub(super) async fn lichess(
             }
             line.extend_from_slice(part);
             if part.last() == Some(&b'\n') {
+                total_lines += 1;
+                if total_lines > MAX_LICHESS_STREAM_LINES {
+                    return Err(
+                        "O fluxo do Lichess excedeu o limite de 50.000 registros em uma única sincronização."
+                            .into(),
+                    );
+                }
                 save_line(job, &mut batch, &line).await?;
                 line.clear();
             }

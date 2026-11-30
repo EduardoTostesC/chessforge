@@ -308,19 +308,21 @@ impl Job {
             return self.progress();
         }
 
-        // Pré-filtra identidades remotas já salvas para evitar trabalho redundante no Web Worker.
+        // Pré-filtra identidades remotas já salvas ou excluídas (tombstones) antes do Web Worker.
         let platform = self.platform.key();
         let ids: Vec<String> = records
             .iter()
             .map(|row| row.source.external_id.clone())
             .collect();
-        let existing = self
+        let known = self
             .local(move |path| catalog::existing_source_ids(&path, platform, &ids))
             .await?;
         let mut unseen = Vec::with_capacity(records.len());
         for record in records {
-            if existing.contains(&record.source.external_id) {
+            if known.active.contains(&record.source.external_id) {
                 self.counts.duplicates += 1;
+            } else if known.deleted.contains(&record.source.external_id) {
+                self.counts.skipped += 1;
             } else {
                 unseen.push(record);
             }
@@ -373,6 +375,7 @@ impl Job {
                 .await?;
             self.counts.inserted += counts.inserted;
             self.counts.duplicates += counts.duplicates;
+            self.counts.skipped += counts.skipped;
             self.counts.rejected += counts.rejected;
         }
         self.progress()

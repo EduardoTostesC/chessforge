@@ -181,6 +181,7 @@ export function GameCatalog({
             {job
               ? (
                 <button
+                  type="button"
                   className="control"
                   disabled={cancellingImport}
                   onClick={() => {
@@ -285,7 +286,7 @@ export function GameCatalog({
         {listError ? (
           <div className="panel-body">
             <p className="error" role="alert">{listError}</p>
-            <button className="control" onClick={() => setRevision((value) => value + 1)}>Recarregar partidas</button>
+            <button type="button" className="control" onClick={() => setRevision((value) => value + 1)}>Recarregar partidas</button>
           </div>
         ) : !page ? (
           <p className="panel-body muted" role="status">Carregando partidas…</p>
@@ -352,6 +353,7 @@ export function GameCatalog({
                       <td>
                         <div className="row catalog-row-actions">
                           <button
+                            type="button"
                             className="control compact"
                             disabled={opening !== null || deleting !== null}
                             onClick={() => open(game.id)}
@@ -401,11 +403,11 @@ export function GameCatalog({
         )}
         {page && (cursors.length > 1 || page.nextCursor !== null) && (
           <footer className="catalog-pagination">
-            <button className="control" disabled={cursors.length <= 1} onClick={() => { setConfirmDelete(null); setCursors((value) => value.slice(0, -1)) }}>
+            <button type="button" className="control" disabled={cursors.length <= 1} onClick={() => { setConfirmDelete(null); setCursors((value) => value.slice(0, -1)) }}>
               <ChevronLeft size={16} /> Anterior
             </button>
             <span>Página {cursors.length}</span>
-            <button className="control" disabled={page.nextCursor === null} onClick={() => { setConfirmDelete(null); setCursors((value) => [...value, page.nextCursor]) }}>
+            <button type="button" className="control" disabled={page.nextCursor === null} onClick={() => { setConfirmDelete(null); setCursors((value) => [...value, page.nextCursor]) }}>
               Próxima <ChevronRight size={16} />
             </button>
           </footer>

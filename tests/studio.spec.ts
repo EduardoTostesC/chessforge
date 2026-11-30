@@ -164,3 +164,62 @@ test('permite explorar variantes no meio da partida, indica captura en passant, 
   await page.locator('[data-square=e5]').click()
   await expect(page.locator('[data-square=d6] .target.capture')).toBeVisible()
 })
+
+test('bloqueia atalhos por trás do modal de promoção, protege PGN ao clicar em PV e salva estudo', async ({ page }) => {
+  await page.addInitScript(() => {
+    let savedWorkspace: { pgn: string; cursor: number; flipped: boolean } | null = null
+    Object.assign(window, {
+      isTauri: true,
+      __TAURI_INTERNALS__: {
+        invoke: async (command: string, payload?: unknown) => {
+          if (command === 'load_local') {
+            return { settings: { theme: 'dark', enginePath: 'C:\\stockfish.exe' }, workspace: savedWorkspace }
+          }
+          if (command === 'save_workspace') {
+            savedWorkspace = (payload as { workspace: { pgn: string; cursor: number; flipped: boolean } }).workspace
+            return null
+          }
+          if (command === 'analyze_position') {
+            return {
+              engine: 'Stockfish 19',
+              bestMove: 'd7d5',
+              lines: [
+                { rank: 1, depth: 14, score: { kind: 'cp', value: 15 }, bound: null, pv: ['d7d5'], nodes: 5000, nps: 400000, wdl: null },
+              ],
+            }
+          }
+          return null
+        },
+      },
+      __getSavedWorkspace: () => savedWorkspace,
+    })
+  })
+
+  await page.goto('/')
+  // Estudo aberto no último lance: clicar na PV abre exploração sem mutar o PGN salvo.
+  await page.locator('[data-square=e2]').click()
+  await page.locator('[data-square=e4]').click()
+  await page.getByRole('button', { name: 'Salvar estudo' }).click()
+  await expect(page.getByRole('button', { name: 'Estudo salvo' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Analisar posição' }).click()
+  await page.locator('.pv-button').first().click()
+  await expect(page.getByText('Linha de exploração', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Voltar à linha principal' }).click()
+  await expect(page.getByRole('button', { name: 'Estudo salvo' })).toBeVisible()
+
+  // Modal de promoção bloqueia atalhos globais (ArrowLeft e Shift+F) por trás do diálogo.
+  await page.getByRole('button', { name: 'PGN / FEN' }).click()
+  await page.getByRole('button', { name: 'FEN', exact: true }).click()
+  await page.getByLabel('Texto FEN').fill('4k3/P7/8/8/8/8/8/4K3 w - - 0 1')
+  await page.getByRole('button', { name: 'Importar FEN' }).click()
+  await page.locator('[data-square=a7]').click()
+  await page.locator('[data-square=a8]').click()
+  await expect(page.getByRole('dialog', { name: 'Escolha da promoção' })).toBeVisible()
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Shift+F')
+  await expect(page.getByRole('dialog', { name: 'Escolha da promoção' })).toBeVisible()
+  await expect(page.locator('.board .square').first()).toHaveAttribute('data-square', 'a8')
+  await page.getByRole('button', { name: 'Dama' }).click()
+  await expect(page.getByText('a8=Q')).toBeVisible()
+})

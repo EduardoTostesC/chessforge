@@ -63,6 +63,7 @@ export function Board({ position, flipped, editable, lastMove, engineArrow, prev
   const [userArrows, setUserArrows] = useState<{ from: Square; to: Square }[]>([])
   const rightDragOrigin = useRef<Square | null>(null)
   const boardRef = useRef<HTMLDivElement>(null)
+  const promoDialogRef = useRef<HTMLElement>(null)
 
   const selected = selection?.position === position && editable ? selection.square : undefined
   const pending = promotion?.position === position && editable ? promotion : undefined
@@ -205,7 +206,10 @@ export function Board({ position, flipped, editable, lastMove, engineArrow, prev
               data-square={square}
               tabIndex={square === focus ? 0 : -1}
               draggable={draggable}
-              aria-label={piece ? `${square}, ${name[piece.type]}, ${piece.color === 'w' ? 'brancas' : 'pretas'}` : square}
+              aria-label={[
+                piece ? `${square}, ${name[piece.type]}, ${piece.color === 'w' ? 'brancas' : 'pretas'}` : square,
+                isCapture ? 'captura possível' : targets.has(square) ? 'destino legal' : '',
+              ].filter(Boolean).join(', ')}
               aria-pressed={selected === square}
               aria-disabled={!editable}
               className={[
@@ -263,11 +267,32 @@ export function Board({ position, flipped, editable, lastMove, engineArrow, prev
           onClick={(event) => { if (event.target === event.currentTarget) closePromotion() }}
         >
           <section
+            ref={promoDialogRef}
             className="promotion"
             role="dialog"
             aria-modal="true"
             aria-label="Escolha da promoção"
-            onKeyDown={(event) => { if (event.key === 'Escape') closePromotion() }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault()
+                event.stopPropagation()
+                closePromotion()
+                return
+              }
+              if (event.key === 'Tab') {
+                const buttons = promoDialogRef.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')
+                if (!buttons?.length) return
+                const first = buttons[0]!
+                const last = buttons[buttons.length - 1]!
+                if (event.shiftKey && document.activeElement === first) {
+                  event.preventDefault()
+                  last.focus()
+                } else if (!event.shiftKey && document.activeElement === last) {
+                  event.preventDefault()
+                  first.focus()
+                }
+              }
+            }}
           >
             <h3>Promover peão</h3>
             <div className="promotion-options">
@@ -278,8 +303,12 @@ export function Board({ position, flipped, editable, lastMove, engineArrow, prev
                   key={piece}
                   autoFocus={piece === 'q'}
                   onClick={() => {
+                    const targetSquare = pending.to
                     onMove(pending.from, pending.to, piece)
                     setPromotion(undefined)
+                    window.requestAnimationFrame(() => {
+                      boardRef.current?.querySelector<HTMLButtonElement>(`[data-square="${targetSquare}"]`)?.focus()
+                    })
                   }}
                 >
                   <ChessPiece type={piece} color={promotionColor} className="promotion-piece" />

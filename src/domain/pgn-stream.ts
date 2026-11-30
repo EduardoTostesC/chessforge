@@ -12,6 +12,8 @@ function utf8Bytes(char: string): number {
 export async function* pgnRecords(chunks: AsyncIterable<string>) {
   let game = ''
   let bytes = 0
+  let pendingSpace = ''
+  let pendingSpaceBytes = 0
   let truncated = false
   let mode: 'text' | 'tag' | 'brace' | 'line' = 'text'
   let quoted = false
@@ -24,6 +26,7 @@ export async function* pgnRecords(chunks: AsyncIterable<string>) {
   let sawBlankAfterTag = false
   let lineStart = true
   let lineHadContent = false
+  let prevWasCr = false
 
   function finishToken() {
     if (!token) return
@@ -36,6 +39,8 @@ export async function* pgnRecords(chunks: AsyncIterable<string>) {
     const record = { pgn: game.trim(), truncated }
     game = ''
     bytes = 0
+    pendingSpace = ''
+    pendingSpaceBytes = 0
     truncated = false
     mode = 'text'
     quoted = false
@@ -52,10 +57,12 @@ export async function* pgnRecords(chunks: AsyncIterable<string>) {
 
   for await (const chunk of chunks) {
     for (const char of chunk) {
-      const isNewline = char === '\n' || char === '\r'
+      const isCr = char === '\r'
+      const isLf = char === '\n'
+      const isNewline = isCr || isLf
       const ignoredLine = lineStart && char === '%'
       if (isNewline) {
-        if (char === '\n') {
+        if (!(isLf && prevWasCr)) {
           if (!lineHadContent && hasTags && !movetext && mode === 'text') {
             sawBlankAfterTag = true
           }
@@ -66,6 +73,7 @@ export async function* pgnRecords(chunks: AsyncIterable<string>) {
         if (!/\s/.test(char)) lineHadContent = true
         lineStart = false
       }
+      prevWasCr = isCr
 
       if (mode === 'tag') {
         if (isNewline) {
@@ -107,13 +115,32 @@ export async function* pgnRecords(chunks: AsyncIterable<string>) {
         }
       }
 
-      if (!truncated && (game || !/\s/.test(char))) {
-        const size = utf8Bytes(char)
-        if (bytes + size > MAX_PGN_BYTES) {
-          truncated = true
-        } else {
-          game += char
-          bytes += size
+      // Espaços finais após o término da partida não contam contra MAX_PGN_BYTES até surgir conteúdo real.
+      if (!truncated) {
+        if (!/\s/.test(char)) {
+          const size = utf8Bytes(char)
+          if (bytes + pendingSpaceBytes + size > MAX_PGN_BYTES) {
+            truncated = true
+            pendingSpace = ''
+            pendingSpaceBytes = 0
+          } else {
+            if (pendingSpace) {
+              game += pendingSpace
+              bytes += pendingSpaceBytes
+              pendingSpace = ''
+              pendingSpaceBytes = 0
+            }
+            game += char
+            bytes += size
+          }
+        } else if (game) {
+          const size = utf8Bytes(char)
+          if (bytes + pendingSpaceBytes + size <= MAX_PGN_BYTES) {
+            pendingSpace += char
+            pendingSpaceBytes += size
+          } else {
+            pendingSpaceBytes += size
+          }
         }
       }
     }

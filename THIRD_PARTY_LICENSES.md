@@ -1,23 +1,40 @@
 # Licenças de terceiros
 
-| Dependência | Licença |
-| --- | --- |
-| Tauri, API e plugin de diálogo | MIT ou Apache-2.0 |
-| React e React DOM | MIT |
-| chess.js | BSD-2-Clause |
-| cozy-chess | MIT |
-| rusqlite | MIT |
-| SQLite | Domínio público |
-| Reqwest, native-tls e httpdate | MIT ou Apache-2.0 |
-| Serde e Serde JSON | MIT ou Apache-2.0 |
-| Tokio | MIT |
-| sha2 | MIT ou Apache-2.0 |
-| time | MIT ou Apache-2.0 |
-| Lucide | ISC, com componentes sujeitos à licença MIT conforme avisos do projeto |
-| Instrument Sans e Geist Mono | SIL Open Font License 1.1 |
-| Vite, Tailwind CSS e Vitest | MIT |
-| TypeScript e Playwright | Apache-2.0 |
+> **Pendência jurídica do código-fonte próprio do ChessForge:** na baseline `0.4.1`, ainda não há arquivo `LICENSE` na raiz do repositório nem campo `license` declarado em `package.json` ou `src-tauri/Cargo.toml`. A definição da licença do projeto próprio permanece pendente de escolha expressa pelo proprietário do repositório antes de distribuição pública.
 
-Os avisos das fontes, dos componentes do frontend e das bibliotecas usadas diretamente no transporte HTTPS constam em [licenses](licenses/). As peças Staunton SVG (`src/components/ChessPiece.tsx`) são autorais do projeto. Os arquivos de trava registram dependências diretas e transitivas. O inventário completo de avisos transitivos do aplicativo nativo permanece pendente para a distribuição pública.
+## Dependências diretas
 
-O Stockfish é usado como executável separado sob GPLv3. O instalador atual não inclui a engine. Se a engine vier a ser distribuída, os avisos e os meios de obter o código-fonte correspondente do binário exato deverão acompanhar a entrega. [Stockfish](https://github.com/official-stockfish/Stockfish) · [Uso e redistribuição](https://official-stockfish.github.io/docs/stockfish-wiki/Developers.html)
+| Dependência | Camada | Licença |
+| --- | --- | --- |
+| Tauri (`tauri`, `@tauri-apps/api`, `@tauri-apps/cli`, `tauri-plugin-dialog`) | Runtime / Build | MIT ou Apache-2.0 |
+| React e React DOM | Runtime Web | MIT |
+| chess.js | Runtime Web | BSD-2-Clause |
+| Lucide (`lucide-react`) | Runtime Web | ISC (com componentes sujeitos à MIT conforme avisos do projeto) |
+| Instrument Sans e Geist Mono (`@fontsource-variable/*`) | Runtime Web | SIL Open Font License 1.1 |
+| cozy-chess | Runtime Rust | MIT |
+| rusqlite | Runtime Rust | MIT |
+| SQLite (embutido via `libsqlite3-sys`) | Runtime Rust | Domínio público |
+| reqwest, native-tls e httpdate | Runtime Rust | MIT ou Apache-2.0 |
+| serde e serde_json | Runtime Rust | MIT ou Apache-2.0 |
+| tokio | Runtime Rust | MIT |
+| sha2 | Runtime Rust | MIT ou Apache-2.0 |
+| time | Runtime Rust | MIT ou Apache-2.0 |
+| Vite, Tailwind CSS (`@tailwindcss/vite`) e Vitest | Build / Testes | MIT |
+| TypeScript e Playwright | Build / Testes | Apache-2.0 |
+
+## Licenças transitivas de runtime relevantes (alvo `x86_64-pc-windows-msvc`)
+
+Auditoria realizada via `cargo metadata --locked` e `package-lock.json` (468 crates Rust e 135 pacotes npm, **0 dependências GPL/AGPL**):
+
+| Dependência transitiva | Origem no grafo | Licença | Aviso incluído em `licenses/` |
+| --- | --- | --- | --- |
+| `option-ext` (`0.2.0`) | `tauri → dirs → dirs-sys` (runtime) | **MPL-2.0** (copyleft fraco por arquivo) | `option-ext-LICENSE.txt` |
+| Família `icu_*` (`icu_normalizer`, `icu_collections`, `icu_locale_core`, `icu_properties`, `icu_provider`, `litemap`, `potential_utf`, `tinystr`, `writeable`, `yoke`, `zerofrom`, `zerotrie`, `zerovec`) | `reqwest`/`tauri → url → idna` (runtime) | **Unicode-3.0** | `icu_normalizer-LICENSE.txt` |
+| `foldhash` (`0.2.0`) | `hashbrown` (runtime) | **Zlib** | `foldhash-LICENSE.txt` |
+| `lightningcss` (`1.33.0`) | `@tailwindcss/vite` (apenas build/dev) | MPL-2.0 | Não distribuído no binário |
+
+Os avisos completos de todas as dependências diretas de runtime e das dependências transitivas com obrigações específicas acima estão empacotados em [licenses](licenses/) e incluídos no instalador NSIS (`tauri.conf.json`). As peças Staunton SVG (`src/components/ChessPiece.tsx`) são autorais do projeto. Os arquivos de trava (`package-lock.json` e `src-tauri/Cargo.lock`) registram todas as dependências diretas e transitivas.
+
+## Stockfish (executável externo)
+
+O Stockfish é usado exclusivamente como executável externo sob **GPLv3**, instalado separadamente pelo usuário. O instalador atual não inclui a engine. Se o Stockfish vier a ser distribuído junto ao aplicativo (Windows ou Mobile), os avisos, o texto da GPLv3 e os meios de obter o código-fonte correspondente do binário exato deverão acompanhar a entrega. [Stockfish](https://github.com/official-stockfish/Stockfish) · [Uso e redistribuição](https://official-stockfish.github.io/docs/stockfish-wiki/Developers.html)

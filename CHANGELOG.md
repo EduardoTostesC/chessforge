@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 0.4.1 *(Candidata de estabilização e auditoria)*
+
+- **CI e empacotamento NSIS:** atualização para `@tauri-apps/cli@2.13.0` (`NSIS-3.13` + `nsis_tauri_utils-0.6.1` com SHA-256), script `scripts/prepare-nsis-tools.ps1` com retentativas e dupla validação criptográfica SHA-256/SHA-1, e separação de `.github/workflows/windows.yml` em dois jobs (`verify-and-compile` com binário diagnóstico + `package-nsis` com instalador NSIS e checksums).
+- **Deduplicação e tombstones (SQLite v5):** migração `005_sync_tombstones.sql` (`deleted_game_sources`) impedindo ressurreição de partidas excluídas em novas sincronizações (preservando reimportação manual PGN), desambiguadores PGN (`UTCTime`, `StartTime`, `Link`) e invariante em `import_remote` evitando colapso de partidas distintas da mesma plataforma no mesmo `game_id`.
+- **Confiabilidade da engine e shutdown:** Windows Job Object (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`) impedindo `stockfish.exe` órfão, drenagem do canal `stdout` no `quit_gracefully()`, encerramento gracioso em falhas de handshake, guarda single-shot no shutdown (`src-tauri/src/lib.rs`), limites de opções/profundidades UCI, validação sintática de PVs e cancelamento automático ao sair da aba Análise.
+- **Preservação de PGN, acessibilidade e UX:** scanner PGN dedicado para variantes e anotações (`NAGs`, `;`, `%`), `NotationDialog` em UTF-8 estrito (`fatal: true`), correções no `pgn-stream` (whitespace final e CR-only), auto-scroll do `MoveHistory` corrigido, focus trap/retorno de foco e bloqueio de atalhos no modal de promoção, `Shift+F`, clique em PV sempre em modo de exploração, contraste AA (`5,55:1`) nas coordenadas escuras e fallback `100vh` para `chrome107`.
+- **Segurança, testes nativos e licenças:** validação IPC reforçada em Rust (`initial_fen`, `elo`, `workspace`), limites totais no stream NDJSON do Lichess, atualização `sha2 0.11.2 → 0.11.3` (0 crates yanked), nova suíte de testes de integração nativa real (`src-tauri/tests/native_integration.rs`), inventário completo de licenças de runtime em `licenses/` e relatório formal [AUDIT_REPORT.md](AUDIT_REPORT.md).
+
 ## 0.4.0
 
 - Mesa de análise elevada para uso enxadrístico: peças Staunton vetoriais SVG (removendo a dependência de glifos Noto), barra de avaliação vertical, faixas de jogadores com peças capturadas e saldo material, seta do melhor lance/preview no tabuleiro, marcações e setas táticas com botão direito e barra visual WDL.

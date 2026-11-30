@@ -53,7 +53,7 @@ export function OnlineSync({ onCatalog, onRefresh }: { onCatalog: () => void; on
       <div className="panel-title"><span className="panel-symbol"><CloudDownload size={19} /></span>
         <div><h2>Partidas públicas</h2><p>Importe partidas concluídas de xadrez clássico usando o nome de usuário.</p></div>
       </div>
-      <button className="control" onClick={onCatalog}>Banco de partidas <ArrowRight size={15} /></button>
+      <button type="button" className="control" onClick={onCatalog}>Banco de partidas <ArrowRight size={15} /></button>
     </header>
     {!desktopAvailable ? <p className="panel-body muted">A sincronização está disponível no aplicativo para Windows.</p> : <>
       <form className="panel-body sync-form" noValidate onSubmit={start}>

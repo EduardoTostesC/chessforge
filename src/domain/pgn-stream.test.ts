@@ -67,3 +67,20 @@ it('extrai ECO, ratings e controle de tempo do PGN e formata ritmo para leitura 
   expect(formatModality('rapid')).toBe('Rápidas')
   expect(formatModality('classical')).toBe('Clássicas')
 })
+
+it('não marca truncamento por espaços finais após o limite e aceita quebras CR-only', async () => {
+  const prefix = '1. e4 {'
+  const suffix = '} *'
+  const filler = 'a'.repeat(MAX_PGN_BYTES - prefix.length - suffix.length)
+  const exactMax = `${prefix}${filler}${suffix}`
+  expect(new TextEncoder().encode(exactMax).length).toBe(MAX_PGN_BYTES)
+  const nearLimit = await records(`${exactMax}\n\n1. d4 *`, 4096)
+  expect(nearLimit).toHaveLength(2)
+  expect(nearLimit[0]?.truncated).toBe(false)
+  expect(nearLimit[0]?.pgn.length).toBe(MAX_PGN_BYTES)
+  expect(catalogGame(nearLimit[1]!.pgn).moves).toEqual(['d2d4'])
+
+  const crOnly = await records('[Event "Stub"]\r\r[Event "Real"]\r\r1. e4 e5 1-0', 5)
+  expect(crOnly).toHaveLength(2)
+  expect(catalogGame(crOnly[1]!.pgn).event).toBe('Real')
+})

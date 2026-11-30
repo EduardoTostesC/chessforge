@@ -18,6 +18,112 @@ use crate::AppResult;
 
 const MAX_UCI_LINE_BYTES: usize = 16 * 1024;
 const MAX_HISTORY_MOVES: usize = 2048;
+const MAX_UCI_OPTIONS: usize = 128;
+const MAX_TRACKED_DEPTHS: usize = 128;
+
+#[cfg(windows)]
+mod win_job {
+    use std::ffi::c_void;
+    use std::os::windows::io::AsRawHandle;
+    use std::process::Child;
+
+    type Handle = *mut c_void;
+    const JOB_OBJECT_EXTENDED_LIMIT_INFORMATION_CLASS: u32 = 9;
+    const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: u32 = 0x0000_2000;
+
+    #[repr(C)]
+    #[derive(Default)]
+    struct IoCounters {
+        read_operation_count: u64,
+        write_operation_count: u64,
+        other_operation_count: u64,
+        read_transfer_count: u64,
+        write_transfer_count: u64,
+        other_transfer_count: u64,
+    }
+
+    #[repr(C)]
+    #[derive(Default)]
+    struct JobObjectBasicLimitInformation {
+        per_process_user_time_limit: i64,
+        per_job_user_time_limit: i64,
+        limit_flags: u32,
+        minimum_working_set_size: usize,
+        maximum_working_set_size: usize,
+        active_process_limit: u32,
+        affinity: usize,
+        priority_class: u32,
+        scheduling_class: u32,
+    }
+
+    #[repr(C)]
+    #[derive(Default)]
+    struct JobObjectExtendedLimitInformation {
+        basic_limit_information: JobObjectBasicLimitInformation,
+        io_info: IoCounters,
+        process_memory_limit: usize,
+        job_memory_limit: usize,
+        peak_process_memory_used: usize,
+        peak_job_memory_used: usize,
+    }
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn CreateJobObjectW(attributes: *mut c_void, name: *const u16) -> Handle;
+        fn SetInformationJobObject(
+            job: Handle,
+            info_class: u32,
+            info: *const c_void,
+            info_len: u32,
+        ) -> i32;
+        fn AssignProcessToJobObject(job: Handle, process: Handle) -> i32;
+        fn CloseHandle(handle: Handle) -> i32;
+    }
+
+    pub(super) struct JobGuard(Handle);
+
+    // O handle do Job Object do Windows é seguro para transferência entre threads.
+    unsafe impl Send for JobGuard {}
+
+    impl JobGuard {
+        /// Associa o processo filho a um Job Object com `KILL_ON_JOB_CLOSE` para impedir
+        /// processos órfãos do Stockfish caso o aplicativo encerre abruptamente.
+        pub(super) fn attach(child: &Child) -> Option<Self> {
+            unsafe {
+                let job = CreateJobObjectW(std::ptr::null_mut(), std::ptr::null());
+                if job.is_null() {
+                    return None;
+                }
+                let mut info = JobObjectExtendedLimitInformation::default();
+                info.basic_limit_information.limit_flags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+                let configured = SetInformationJobObject(
+                    job,
+                    JOB_OBJECT_EXTENDED_LIMIT_INFORMATION_CLASS,
+                    (&raw const info).cast::<c_void>(),
+                    std::mem::size_of::<JobObjectExtendedLimitInformation>() as u32,
+                );
+                if configured == 0 {
+                    CloseHandle(job);
+                    return None;
+                }
+                let assigned = AssignProcessToJobObject(job, child.as_raw_handle().cast());
+                if assigned == 0 {
+                    CloseHandle(job);
+                    return None;
+                }
+                Some(Self(job))
+            }
+        }
+    }
+
+    impl Drop for JobGuard {
+        fn drop(&mut self) {
+            unsafe {
+                CloseHandle(self.0);
+            }
+        }
+    }
+}
 
 fn lock_or_recover<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|poison| poison.into_inner())
@@ -153,6 +259,14 @@ struct MultiPvTracker {
 
 impl MultiPvTracker {
     fn record(&mut self, info: Line) {
+        if !self.by_depth.contains_key(&info.depth) && self.by_depth.len() >= MAX_TRACKED_DEPTHS {
+            if let Some(oldest) = self.by_depth.keys().next().copied() {
+                if info.depth <= oldest {
+                    return;
+                }
+                self.by_depth.remove(&oldest);
+            }
+        }
         let depth_lines = self.by_depth.entry(info.depth).or_default();
         if let Some(existing) = depth_lines.get(&info.rank) {
             // Não substitui uma avaliação exata por uma janela parcial (lower/upperbound) na mesma profundidade.
@@ -224,7 +338,7 @@ pub fn check_executable(executable: &str) -> AppResult<()> {
     Ok(())
 }
 
-fn validate_fen(fen: &str) -> AppResult<Board> {
+pub(crate) fn validate_fen(fen: &str) -> AppResult<Board> {
     let fields: Vec<_> = fen.split(' ').collect();
     let valid_counter = |value: &str| {
         !value.is_empty()
@@ -290,6 +404,8 @@ struct Process {
     child: Child,
     input: ChildStdin,
     lines: Receiver<String>,
+    #[cfg(windows)]
+    _job: Option<win_job::JobGuard>,
 }
 
 impl Process {
@@ -307,6 +423,8 @@ impl Process {
         let mut child = command
             .spawn()
             .map_err(|error| format!("Não foi possível abrir a engine: {error}"))?;
+        #[cfg(windows)]
+        let job = win_job::JobGuard::attach(&child);
         let input = child.stdin.take().expect("stdin configurado como pipe");
         let stdout = child.stdout.take().expect("stdout configurado como pipe");
         let (sender, lines) = mpsc::sync_channel(64);
@@ -350,6 +468,8 @@ impl Process {
             child,
             input,
             lines,
+            #[cfg(windows)]
+            _job: job,
         })
     }
 
@@ -363,6 +483,8 @@ impl Process {
         let _ = self.send("quit");
         let deadline = Instant::now() + Duration::from_millis(150);
         while Instant::now() < deadline {
+            // Drena linhas pendentes no canal para evitar bloqueio de stdout da engine durante o encerramento.
+            while self.lines.try_recv().is_ok() {}
             if matches!(self.child.try_wait(), Ok(Some(_))) {
                 return;
             }
@@ -418,6 +540,20 @@ pub fn analyze(
     }
 
     let mut process = Process::start(executable)?;
+    let outcome = run_uci_session(&mut process, &position_cmd, options, cancelled);
+    if outcome.is_err() {
+        let _ = process.send("stop");
+    }
+    process.quit_gracefully();
+    outcome
+}
+
+fn run_uci_session(
+    process: &mut Process,
+    position_cmd: &str,
+    options: Options,
+    cancelled: &AtomicBool,
+) -> AppResult<Analysis> {
     process.send("uci")?;
     let startup_deadline = Instant::now() + Duration::from_secs(10);
     let mut engine = "Engine UCI".to_owned();
@@ -431,11 +567,13 @@ pub fn analyze(
         if let Some(name) = line.strip_prefix("id name ") {
             engine = name.to_owned();
         }
-        if let Some(option) = line
-            .strip_prefix("option name ")
-            .and_then(|value| value.split_once(" type "))
-        {
-            supported.push(option.0.to_owned());
+        if supported.len() < MAX_UCI_OPTIONS {
+            if let Some(option) = line
+                .strip_prefix("option name ")
+                .and_then(|value| value.split_once(" type "))
+            {
+                supported.push(option.0.to_owned());
+            }
         }
     }
 
@@ -454,7 +592,7 @@ pub fn analyze(
     let ready_deadline = Instant::now() + Duration::from_secs(10);
     while process.read(ready_deadline, cancelled)? != "readyok" {}
 
-    process.send(&position_cmd)?;
+    process.send(position_cmd)?;
     process.send(&format!(
         "go depth {} movetime {}",
         options.depth, options.time_ms
@@ -462,22 +600,14 @@ pub fn analyze(
     let deadline = Instant::now() + Duration::from_millis(u64::from(options.time_ms) + 2_000);
     let mut tracker = MultiPvTracker::default();
     loop {
-        let line = match process.read(deadline, cancelled) {
-            Ok(line) => line,
-            Err(error) => {
-                let _ = process.send("stop");
-                process.quit_gracefully();
-                return Err(error);
-            }
-        };
+        let line = process.read(deadline, cancelled)?;
         if let Some(best_move) = line.strip_prefix("bestmove ") {
             let best_move = best_move
                 .split_whitespace()
                 .next()
-                .filter(|value| !matches!(*value, "(none)" | "0000"))
+                .filter(|value| is_valid_uci_move(value))
                 .map(str::to_owned);
             let lines = tracker.finalize(best_move.as_deref());
-            process.quit_gracefully();
             return Ok(Analysis {
                 engine,
                 best_move,
@@ -488,6 +618,16 @@ pub fn analyze(
             tracker.record(info);
         }
     }
+}
+
+fn is_valid_uci_move(word: &str) -> bool {
+    let bytes = word.as_bytes();
+    matches!(bytes.len(), 4 | 5)
+        && (b'a'..=b'h').contains(&bytes[0])
+        && (b'1'..=b'8').contains(&bytes[1])
+        && (b'a'..=b'h').contains(&bytes[2])
+        && (b'1'..=b'8').contains(&bytes[3])
+        && (bytes.len() == 4 || matches!(bytes[4], b'q' | b'r' | b'b' | b'n'))
 }
 
 fn parse_info(line: &str) -> Option<Line> {
@@ -512,11 +652,16 @@ fn parse_info(line: &str) -> Option<Line> {
     };
     let pv = match position("pv") {
         Some(index) => {
-            let moves = words.get(index + 1..)?;
+            let moves: Vec<String> = words
+                .get(index + 1..)?
+                .iter()
+                .take_while(|word| is_valid_uci_move(word))
+                .map(|word| (*word).to_owned())
+                .collect();
             if moves.is_empty() {
                 return None;
             }
-            moves.iter().map(|word| (*word).to_owned()).collect()
+            moves
         }
         None if matches!(score, Score::Mate(0))
             || (depth == 0 && matches!(score, Score::Cp(0))) =>

@@ -21,6 +21,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/002_games.sql"),
     include_str!("../migrations/003_online_sync.sql"),
     include_str!("../migrations/004_catalog_metadata.sql"),
+    include_str!("../migrations/005_sync_tombstones.sql"),
 ];
 pub const MAX_PGN_BYTES: usize = 256 * 1024;
 
@@ -32,6 +33,21 @@ pub(crate) fn fold_search_text(input: &str) -> String {
         if ('\u{0300}'..='\u{036f}').contains(&ch) {
             continue;
         }
+        match ch {
+            'ß' => {
+                folded.push_str("ss");
+                continue;
+            }
+            'æ' => {
+                folded.push_str("ae");
+                continue;
+            }
+            'œ' => {
+                folded.push_str("oe");
+                continue;
+            }
+            _ => {}
+        }
         let mapped = match ch {
             'á' | 'à' | 'â' | 'ã' | 'ä' | 'å' | 'ā' | 'ă' | 'ą' => 'a',
             'é' | 'è' | 'ê' | 'ë' | 'ē' | 'ĕ' | 'ė' | 'ę' | 'ě' => 'e',
@@ -41,13 +57,14 @@ pub(crate) fn fold_search_text(input: &str) -> String {
             'ç' | 'ć' | 'ĉ' | 'ċ' | 'č' => 'c',
             'ñ' | 'ń' | 'ņ' | 'ň' => 'n',
             'ý' | 'ÿ' | 'ŷ' => 'y',
-            'ś' | 'ŝ' | 'ş' | 'š' => 's',
+            'ś' | 'ŝ' | 'ş' | 'š' | 'ș' => 's',
             'ź' | 'ż' | 'ž' => 'z',
-            'ł' => 'l',
-            'đ' | 'ð' => 'd',
-            'ğ' => 'g',
-            'ř' => 'r',
-            'ť' => 't',
+            'ł' | 'ļ' | 'ĺ' | 'ľ' => 'l',
+            'đ' | 'ð' | 'ď' => 'd',
+            'ğ' | 'ģ' => 'g',
+            'ķ' => 'k',
+            'ř' | 'ŕ' | 'ŗ' => 'r',
+            'ť' | 'ţ' | 'ț' => 't',
             _ => ch,
         };
         folded.push(mapped);
@@ -90,12 +107,57 @@ pub(crate) fn parse_elo(input: &str) -> Option<u32> {
     trimmed.parse::<u32>().ok().filter(|&elo| elo <= 4000)
 }
 
-fn pgn_tag_value<'a>(pgn: &'a str, tag: &str) -> Option<&'a str> {
-    let prefix = format!("[{tag} \"");
-    pgn.lines().find_map(|line| {
-        let trimmed = line.trim();
-        trimmed.strip_prefix(&prefix)?.strip_suffix("\"]")
-    })
+/// Extrai o valor de um cabeçalho PGN (inclusive quando há múltiplas tags na mesma linha),
+/// interrompendo ao atingir o movetext.
+pub(crate) fn pgn_tag_value(pgn: &str, tag: &str) -> Option<String> {
+    let mut rest = pgn.trim_start_matches('\u{feff}');
+    loop {
+        rest = rest.trim_start();
+        if !rest.starts_with('[') {
+            return None;
+        }
+        let after_bracket = rest[1..].trim_start();
+        let name_end = after_bracket
+            .find(|ch: char| ch.is_ascii_whitespace() || ch == '"' || ch == ']')
+            .unwrap_or(after_bracket.len());
+        let name = &after_bracket[..name_end];
+        let after_name = after_bracket[name_end..].trim_start();
+        if !after_name.starts_with('"') {
+            return None;
+        }
+        let bytes = after_name.as_bytes();
+        let mut index = 1;
+        let mut value = String::new();
+        let mut escaped = false;
+        let mut closed_quote = false;
+        while index < bytes.len() {
+            let ch = after_name[index..].chars().next()?;
+            index += ch.len_utf8();
+            if ch == '\n' || ch == '\r' {
+                return None;
+            }
+            if escaped {
+                value.push(ch);
+                escaped = false;
+            } else if ch == '\\' {
+                escaped = true;
+            } else if ch == '"' {
+                closed_quote = true;
+                break;
+            } else {
+                value.push(ch);
+            }
+        }
+        if !closed_quote {
+            return None;
+        }
+        let after_quote = after_name[index..].trim_start();
+        let after_close = after_quote.strip_prefix(']')?;
+        if name == tag {
+            return Some(value);
+        }
+        rest = after_close;
+    }
 }
 
 #[derive(Debug, Deserialize, Serialize, PartialEq)]
@@ -123,8 +185,8 @@ pub struct Workspace {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LocalData {
-    settings: Settings,
-    workspace: Option<Workspace>,
+    pub settings: Settings,
+    pub workspace: Option<Workspace>,
 }
 
 pub(crate) fn db_error(error: rusqlite::Error) -> String {
@@ -277,16 +339,21 @@ fn backfill_catalog_v4(transaction: &rusqlite::Transaction<'_>) -> AppResult<()>
             .filter(|value| !value.is_empty())
             .or_else(|| {
                 pgn_tag_value(&row.pgn, "ECO")
+                    .as_deref()
                     .map(sanitize_eco)
                     .filter(|value| !value.is_empty())
             })
             .unwrap_or_default();
-        let white_elo = row
-            .src_white_elo
-            .or_else(|| pgn_tag_value(&row.pgn, "WhiteElo").and_then(parse_elo));
-        let black_elo = row
-            .src_black_elo
-            .or_else(|| pgn_tag_value(&row.pgn, "BlackElo").and_then(parse_elo));
+        let white_elo = row.src_white_elo.or_else(|| {
+            pgn_tag_value(&row.pgn, "WhiteElo")
+                .as_deref()
+                .and_then(parse_elo)
+        });
+        let black_elo = row.src_black_elo.or_else(|| {
+            pgn_tag_value(&row.pgn, "BlackElo")
+                .as_deref()
+                .and_then(parse_elo)
+        });
         let time_control = row
             .src_time_control
             .as_deref()
@@ -294,6 +361,7 @@ fn backfill_catalog_v4(transaction: &rusqlite::Transaction<'_>) -> AppResult<()>
             .filter(|value| !value.is_empty())
             .or_else(|| {
                 pgn_tag_value(&row.pgn, "TimeControl")
+                    .as_deref()
                     .map(sanitize_time_control)
                     .filter(|value| !value.is_empty())
             })
@@ -380,6 +448,13 @@ pub fn save_workspace(path: &Path, workspace: &Workspace) -> AppResult<()> {
     if workspace.pgn.len() > MAX_PGN_BYTES || workspace.pgn.trim().is_empty() {
         return Err("A sessão precisa conter um PGN de até 256 KiB.".into());
     }
+    if workspace
+        .pgn
+        .chars()
+        .any(|ch| ch.is_control() && !matches!(ch, '\n' | '\r' | '\t'))
+    {
+        return Err("O PGN da sessão contém caracteres de controle inválidos.".into());
+    }
     if workspace.cursor > 10_000 {
         return Err("O cursor da sessão excede o limite suportado.".into());
     }
@@ -410,7 +485,8 @@ mod tests {
                 theme: Theme::Dark
             }
         );
-        db.pragma_update(None, "user_version", 5).unwrap();
+        db.pragma_update(None, "user_version", (MIGRATIONS.len() + 1) as i64)
+            .unwrap();
         assert!(migrate(&mut db).is_err());
     }
 
@@ -478,7 +554,7 @@ mod tests {
         let version: i64 = db
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 4);
+        assert_eq!(version, MIGRATIONS.len() as i64);
     }
 
     #[test]

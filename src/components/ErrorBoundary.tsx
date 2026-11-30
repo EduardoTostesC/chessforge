@@ -15,8 +15,9 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
 
   render() {
     if (this.state.error) {
+      const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'
       return (
-        <div className="app" data-theme="dark">
+        <div className="app" data-theme={theme}>
           <main className="error-fallback">
             <section className="panel">
               <header className="panel-heading">

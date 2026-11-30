@@ -78,7 +78,7 @@ impl Transport {
                         drop(response);
                         job.local(move |path| storage::block_until(&path, platform, until))
                             .await?;
-                        if attempt == 2 {
+                        if attempt >= 1 {
                             return Err(format!(
                                 "{} limitou as requisições. Tente novamente após {seconds} s.",
                                 job.platform.name()

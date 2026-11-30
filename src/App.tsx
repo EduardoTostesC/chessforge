@@ -29,7 +29,8 @@ const content = {
 function headerRating(value?: string): string | undefined {
   if (!value) return undefined
   const trimmed = value.trim()
-  return /^\d{3,4}$/.test(trimmed) ? trimmed : undefined
+  if (!/^\d{2,4}$/.test(trimmed)) return undefined
+  return Number(trimmed) <= 4000 ? trimmed : undefined
 }
 
 export function App() {
@@ -96,6 +97,10 @@ export function App() {
   }, [fen, profile])
 
   useEffect(() => {
+    document.documentElement.dataset.theme = settings.theme
+  }, [settings.theme])
+
+  useEffect(() => {
     if (!desktopAvailable) return
     let active = true
     desktop.load().then(({ settings, workspace }) => {
@@ -103,10 +108,11 @@ export function App() {
       setSettings(settings)
       if (workspace) {
         const parsed = importStudy(workspace.pgn, 'pgn')
+        const clampedCursor = Math.min(workspace.cursor, parsed.moves.length)
         setStudy(parsed)
-        setCursor(Math.min(workspace.cursor, parsed.moves.length))
+        setCursor(clampedCursor)
         setFlipped(workspace.flipped)
-        setSaved(workspace)
+        setSaved({ ...workspace, cursor: clampedCursor })
       }
     }).catch((error) => {
       if (active) setLoadError(describeError(error))
@@ -171,8 +177,15 @@ export function App() {
   useEffect(() => {
     if (view !== 'analysis' || showNotation || showReset) return
     function keyboard(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
-      if (event.target instanceof HTMLElement && event.target.closest('input,textarea,select,dialog,[contenteditable]')) return
+      if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
+      const target = event.target instanceof HTMLElement ? event.target : null
+      if (target?.closest('input,textarea,select,dialog,[role="dialog"],[contenteditable]')) return
+      const isFlipKey = event.key === 'f' || event.key === 'F'
+      if (event.shiftKey && !isFlipKey) return
+      if (target?.closest('.board, .sidebar') && (event.key === 'Home' || event.key === 'End' || event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+        return
+      }
       if (event.key === 'ArrowLeft') {
         event.preventDefault()
         if (exploration) {
@@ -202,7 +215,7 @@ export function App() {
         } else {
           setCursor(study.moves.length)
         }
-      } else if (event.key === 'f' || event.key === 'F') {
+      } else if (isFlipKey) {
         event.preventDefault()
         setFlipped((value) => !value)
       }
@@ -212,6 +225,9 @@ export function App() {
   }, [view, study.moves.length, showNotation, showReset, exploration])
 
   function navigate(next: View) {
+    if (next !== 'analysis' && statusRef.current !== 'idle') {
+      stopAnalysis(false)
+    }
     setView(next)
     setMessage(null)
   }
@@ -229,8 +245,8 @@ export function App() {
     if (!editable) return
     try {
       const finishedGame = Boolean(study.headers.Result && study.headers.Result !== '*' && study.headers.Result !== '?')
-      // Na extremidade da linha principal em estudo aberto (sem variantes), acrescenta diretamente ao PGN.
-      if (!forceExploration && !exploration && cursor === study.moves.length && !study.hasVariations && !finishedGame) {
+      // Na extremidade da linha principal em estudo aberto sem variantes/anotações preservadas, acrescenta ao PGN.
+      if (!forceExploration && !exploration && cursor === study.moves.length && !study.preserveOriginal && !finishedGame) {
         const next = appendMove(study, from, to, promotion)
         updateStudy(next, next.moves.length)
         return
@@ -261,8 +277,8 @@ export function App() {
     const parsed = parseUciArrow(uci)
     if (!parsed) return
     const promo = uci.length === 5 ? (uci[4] as Promotion) : undefined
-    const finishedGame = Boolean(study.headers.Result && study.headers.Result !== '*' && study.headers.Result !== '?')
-    play(parsed.from, parsed.to, promo, finishedGame)
+    // Testar uma variante sugerida pela engine sempre usa linha de exploração sem mutar o PGN aberto.
+    play(parsed.from, parsed.to, promo, true)
   }
 
   function importNotation(value: string, format: Format) {
@@ -334,9 +350,10 @@ export function App() {
         <header className="page-heading">
           <div><h1>{content[view].title}</h1><p>{content[view].description}</p></div>
           {view === 'analysis' && <div className="row wrap page-actions">
-            <button className="control" disabled={loading} onClick={() => setShowNotation(true)}><FileUp size={17} /> PGN / FEN</button>
+            <button type="button" className="control" disabled={loading} onClick={() => setShowNotation(true)}><FileUp size={17} /> PGN / FEN</button>
             {desktopAvailable && (
               <button
+                type="button"
                 className="control"
                 disabled={loading || saving || isSaved || Boolean(exploration)}
                 title={exploration ? 'A linha de exploração é temporária. Volte à linha principal para salvar o estudo.' : undefined}
@@ -410,14 +427,14 @@ export function App() {
             </div>
             <footer className="board-actions">
               <div className="row">
-                <button className="control subtle" onClick={() => setFlipped(!flipped)} disabled={loading} title="Inverter tabuleiro (F)">
+                <button type="button" className="control subtle" onClick={() => setFlipped(!flipped)} disabled={loading} title="Inverter tabuleiro (F)">
                   <ArrowDownUp size={16} /> Inverter
                 </button>
-                <button className="control subtle" onClick={copyFen} disabled={loading}>
+                <button type="button" className="control subtle" onClick={copyFen} disabled={loading}>
                   <Clipboard size={15} /> Copiar FEN
                 </button>
               </div>
-              <button className="icon-button" title="Novo tabuleiro" aria-label="Novo tabuleiro" disabled={loading}
+              <button type="button" className="icon-button" title="Novo tabuleiro" aria-label="Novo tabuleiro" disabled={loading}
                 onClick={() => setShowReset(true)}><RotateCcw size={17} /></button>
             </footer>
           </section>
@@ -456,9 +473,9 @@ export function App() {
               <CircleHelp size={16} />
               {exploration
                 ? 'Você está em uma linha de exploração temporária. O PGN principal permanece intacto.'
-                : study.hasVariations
-                  ? 'Este PGN contém variantes (preservadas na exportação). Mova peças para explorar linhas temporárias.'
-                  : 'Atalhos: ←/→ navegam, Home/End vão ao início/fim, F inverte, botão direito marca casas e setas.'}
+                : study.preserveOriginal
+                  ? 'Este PGN contém variantes ou anotações preservadas na exportação. Mova peças para explorar linhas temporárias.'
+                  : 'Atalhos: ←/→ navegam, Home/End ou ↑/↓ vão ao início/fim, F inverte, botão direito marca casas e setas.'}
             </p>
           </div>
         </div>}
@@ -517,8 +534,8 @@ function ResetDialog({ onClose, onReset }: { onClose: () => void; onReset: () =>
   return <dialog ref={dialog} className="notation-dialog reset-dialog" onCancel={onClose}>
     <header className="panel-heading"><div><h2>Novo tabuleiro</h2><p>A partida aberta será substituída pela posição inicial.</p></div></header>
     <footer className="dialog-actions">
-      <button className="control" onClick={onClose}>Cancelar</button>
-      <button className="control accent" onClick={onReset}>Reiniciar tabuleiro</button>
+      <button type="button" className="control" onClick={onClose}>Cancelar</button>
+      <button type="button" className="control accent" onClick={onReset}>Reiniciar tabuleiro</button>
     </footer>
   </dialog>
 }

@@ -27,7 +27,7 @@
   --accent-text: #d6ed83;
   --danger: #ffad9f;
   --board-light: #d6d6bb;
-  --board-dark: #707d5e;
+  --board-dark: #5f6d4d;
   --mono: "Geist Mono Variable", monospace;
   --sidebar-width: 226px;
   min-height: 100vh;
@@ -147,7 +147,13 @@ main { max-width: 1380px; padding: 22px clamp(18px, 3vw, 42px) 26px; margin-inli
 .feedback { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; font-size: 13px; }
 .feedback-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .compact-icon { width: 26px; height: 26px; }
-.studio-grid { display: grid; grid-template-columns: minmax(0, min(61%, max(440px, calc(100dvh - 190px)))) minmax(0, 1fr); align-items: start; gap: 18px; }
+.studio-grid {
+  display: grid;
+  grid-template-columns: minmax(0, min(61%, max(440px, calc(100vh - 190px)))) minmax(0, 1fr);
+  grid-template-columns: minmax(0, min(61%, max(440px, calc(100dvh - 190px)))) minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+}
 .inspector { display: grid; align-items: start; min-width: 0; gap: 16px; }
 .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr)); align-items: start; gap: 20px; }
 .panel { min-width: 0; border: 1px solid var(--line); background: var(--panel); border-radius: 13px; overflow: hidden; }
@@ -196,7 +202,14 @@ main { max-width: 1380px; padding: 22px clamp(18px, 3vw, 42px) 26px; margin-inli
 select { display: block; min-height: 34px; }
 select:disabled { opacity: .55; }
 .board-content { padding: 10px 16px 2px; }
-.board-stage { width: 100%; max-width: clamp(356px, calc(100dvh - 332px), 584px); margin-inline: auto; display: grid; gap: 6px; }
+.board-stage {
+  width: 100%;
+  max-width: clamp(356px, calc(100vh - 332px), 584px);
+  max-width: clamp(356px, calc(100dvh - 332px), 584px);
+  margin-inline: auto;
+  display: grid;
+  gap: 6px;
+}
 .board-strip-offset { padding-left: 40px; }
 .board-row { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; align-items: stretch; }
 .board-frame { width: 100%; position: relative; }
@@ -226,7 +239,7 @@ select:disabled { opacity: .55; }
 }
 .square[draggable="true"] { cursor: grab; }
 .square[draggable="true"]:active { cursor: grabbing; }
-.square.dark-square { background: var(--board-dark); color: #f6f4e4; }
+.square.dark-square { background: var(--board-dark); color: #ffffff; }
 .square.last { background: #c1cc77; color: #242e1c; }
 .square.dark-square.last { background: #9fae5b; color: #1f2818; }
 .square.selected { box-shadow: inset 0 0 0 3px #31421d; }
@@ -234,7 +247,7 @@ select:disabled { opacity: .55; }
 .square.marked::after { content: ""; position: absolute; inset: 0; background: rgba(235, 165, 62, 0.28); box-shadow: inset 0 0 0 3px rgba(235, 165, 62, 0.9); pointer-events: none; z-index: 1; }
 .square:focus-visible { outline: 3px solid #fff3aa; outline-offset: -3px; z-index: 3; }
 .square[aria-disabled="true"] { cursor: default; }
-.coord { pointer-events: none; position: absolute; font: 700 clamp(8px, 1.95cqw, 11px) var(--mono); z-index: 1; opacity: .9; }
+.coord { pointer-events: none; position: absolute; font: 700 clamp(8px, 1.95cqw, 11px) var(--mono); z-index: 1; opacity: 1; }
 .coord.rank { top: 3px; left: 4px; }
 .coord.file { right: 4px; bottom: 2px; }
 .piece { position: relative; display: grid; place-items: center; width: 87%; height: 87%; z-index: 1; }
@@ -341,7 +354,7 @@ select:disabled { opacity: .55; }
 .exploration-move.current { background: var(--panel); color: var(--accent-text); font-weight: 700; box-shadow: 0 0 0 1px var(--line); }
 .history-empty { padding: 18px 16px; font-size: 13px; color: var(--muted); }
 .history-actions { display: flex; justify-content: center; gap: 7px; padding: 7px 12px; border-top: 1px solid var(--line); }
-.moves { max-height: 236px; overflow: auto; font: 500 12px var(--mono); padding-block: 3px; scroll-padding-block: 6px; }
+.moves { position: relative; max-height: 236px; overflow: auto; font: 500 12px var(--mono); padding-block: 3px; scroll-padding-block: 6px; }
 .move-row { display: grid; grid-template-columns: 48px repeat(2, minmax(0, 1fr)); align-items: center; gap: 6px; padding: 2px 12px; }
 .move-row:nth-child(even) { background: var(--raised); }
 .move-row button { text-align: left; padding: 5px 7px; border-radius: 5px; }

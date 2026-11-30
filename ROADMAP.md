@@ -1,8 +1,8 @@
 # Roadmap — ChessForge
 
-Planejamento evolutivo do ChessForge: o que já foi entregue até a versão **0.4.0**, o que ainda falta em cada fase e a estratégia de expansão para **Mobile (Android e iOS)**.
+Planejamento evolutivo do ChessForge: o que já foi entregue até a baseline estabilizada **0.4.1**, o que ainda falta em cada fase e a estratégia de expansão para **Mobile (Android e iOS)**.
 
-Consulte [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) para o estado verificado da entrega atual e [MOBILE.md](MOBILE.md) para a arquitetura planejada da versão mobile.
+Consulte [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) para o estado verificado da entrega atual, [AUDIT_REPORT.md](AUDIT_REPORT.md) para a auditoria técnica da `0.4.1` e [MOBILE.md](MOBILE.md) para a arquitetura planejada da versão mobile.
 
 ---
 
@@ -29,17 +29,17 @@ Consulte [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) para o estado veri
 - [x] Tabuleiro clássico com peças Staunton vetoriais SVG, clique, arraste na casa inteira, promoção acessível, roque, *en passant* (com anel de captura), xeque-mate, empate, inversão (`F`) e destaque de último lance.
 - [x] Importação e exportação de PGN (exigindo `SetUp "1"` com `FEN`) e FEN, com cópia rápida e proteção por `ErrorBoundary`.
 - [x] Integração local com Stockfish via UCI, validação independente em Rust (`cozy-chess`), histórico completo de lances (`position fen ... moves ...`), perfis de busca, `MultiPvTracker`, posições terminais (`mate 0`/`cp 0`) e cancelamento.
-- [x] Workflow GitHub Actions Windows x64 (`.github/workflows/windows.yml`) e empacotamento NSIS.
-- [ ] Validação manual da instalação/desinstalação NSIS e WebView2 da `v0.4.0` em máquina Windows limpa.
+- [x] Workflow GitHub Actions Windows x64 (`.github/workflows/windows.yml`) separado em compilação e empacotamento NSIS com dupla validação criptográfica (`scripts/prepare-nsis-tools.ps1`).
+- [ ] Validação manual da instalação/desinstalação NSIS e WebView2 da `v0.4.1` em máquina Windows limpa.
 
 ### Fase 2 — Importação e análise *(Em andamento — foco do próximo marco `v0.5.0`)*
-- [x] Banco local de partidas (migrações v2–v4) com importação PGN em lotes via Web Worker, contagem exata em bytes UTF-8, recuperação de erros no stream e deduplicação SHA-256 preservando o PGN original.
-- [x] Sincronização pública incremental do Chess.com (cache mensal + `ETag`/`Last-Modified`) e Lichess (janela sobreposta de 7 dias + NDJSON), com pré-filtro de IDs antes do Web Worker, cooldown persistente para HTTP 429 e `SyncState::shutdown()`.
+- [x] Banco local de partidas (migrações v2–v5) com importação PGN em lotes via Web Worker, contagem exata em bytes UTF-8, recuperação de erros no stream, deduplicação SHA-256 segura para revanches no mesmo dia preservando o PGN original e tombstones (`deleted_game_sources`) contra ressurreição de partidas excluídas.
+- [x] Sincronização pública incremental do Chess.com (cache mensal + `ETag`/`Last-Modified`) e Lichess (janela sobreposta de 7 dias + NDJSON com limites de fluxo), com pré-filtro de IDs e tombstones antes do Web Worker, cooldown persistente para HTTP 429 e `SyncState::shutdown()`.
 - [x] Metadados de catálogo (ECO, ratings Elo, modalidade, controle de tempo) com backfill de PGNs locais e remotos, busca multi-termo sem acentos, filtros por origem/resultado, contagem total em snapshot transacional e exclusão em dois passos.
 - [x] Painel real de **Visão geral** com resumo do estudo, distribuição do banco por origem, status do Stockfish e 5 partidas recentes em um clique.
-- [x] Evoluções da mesa de análise: barra de avaliação vertical, faixas de jogadores com peças capturadas e saldo material, seta do melhor lance/preview, marcações e setas táticas com botão direito, barra visual WDL, PVs clicáveis, análise automática opcional e **Linha de exploração** temporária não destrutiva.
+- [x] Evoluções da mesa de análise: barra de avaliação vertical, faixas de jogadores com peças capturadas e saldo material, seta do melhor lance/preview, marcações e setas táticas com botão direito, barra visual WDL, PVs clicáveis em modo de exploração não destrutivo, análise automática opcional e **Linha de exploração** temporária não destrutiva.
 - [ ] **Engine Stockfish persistente + streaming via Tauri `Channel`:** eliminar o custo de abrir/fechar processo e recarregar NNUE a cada posição; reaproveitar tabela hash com `ucinewgame` e enviar atualizações graduais de profundidade/score/PV em tempo real.
-- [ ] **Análise lance a lance de partida completa:** fila em background cancelável e cache persistente de avaliações no SQLite (migração v5) registrando versão e parâmetros da engine.
+- [ ] **Análise lance a lance de partida completa:** fila em background cancelável e cache persistente de avaliações no SQLite (migração v6) registrando versão e parâmetros da engine.
 - [ ] **Gráfico de avaliação interativo:** curva clicável ao longo dos meios-lances destacando viradas críticas.
 - [ ] **Classificação de lances e métrica de precisão:** formalizar a fórmula em [ACCURACY_METRIC.md](ACCURACY_METRIC.md) (*Ótimo / Bom / Imprecisão / Erro / Capivarada*, tratando mates separadamente e documentando agregação e resultados incompletos).
 - [ ] **Comentários PGN e relógios (`[%clk ...]`):** exibir anotações e consumo de tempo por lance (já baixados do Lichess) na mesa de análise.
@@ -69,7 +69,7 @@ Consulte [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) para o estado veri
 - [ ] Suporte a múltiplas engines UCI configuráveis (comparação de avaliações e modo *jogar contra engines* com força ajustável).
 - [ ] Consulta local a tablebases Syzygy (finais com até 5–7 peças).
 - [ ] Preparação para torneios e análise de oponentes (relatório de repertório e tendências a partir do banco local).
-- [ ] Backup e restauração verificados do banco `chessforge.sqlite3` e política de tombstones opcional para exclusões sincronizadas.
+- [ ] Backup e restauração verificados do banco `chessforge.sqlite3` (tombstones para exclusões sincronizadas já entregues na `0.4.1`).
 - [ ] Assistência por IA opcional (opt-in explícito, preservando 100% do uso offline das rotinas principais).
 
 ### Fase 7 — Versão Mobile (Android e iOS) *(Nova fase planejada — detalhes em [MOBILE.md](MOBILE.md))*

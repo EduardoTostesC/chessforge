@@ -47,8 +47,10 @@ export function MoveHistory({
     const active = container.querySelector<HTMLButtonElement>('[aria-current="step"]')
     if (!active) return
     const pad = 6
-    const top = active.offsetTop
-    const bottom = top + active.offsetHeight
+    const containerRect = container.getBoundingClientRect()
+    const activeRect = active.getBoundingClientRect()
+    const top = activeRect.top - containerRect.top + container.scrollTop
+    const bottom = top + activeRect.height
     if (top < container.scrollTop + pad) {
       container.scrollTop = Math.max(0, top - pad)
     } else if (bottom > container.scrollTop + container.clientHeight - pad) {

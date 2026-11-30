@@ -30,7 +30,7 @@ test('valida o PGN recebido no worker, exibe sua origem e permite cancelar uma n
         unregisterCallback: (id: number) => callbacks.delete(id),
         invoke: async (command: string, payload: unknown) => {
           if (command === 'load_local') return { settings: { theme: 'dark', enginePath: null }, workspace: null }
-          if (command === 'list_catalog_games') return { games, nextCursor: null }
+          if (command === 'list_catalog_games') return { games, nextCursor: null, totalCount: games.length }
           if (command === 'sync_public_games') {
             const { request, updates } = payload as { request: SyncRequest; updates: { id: number } }
             if (request.platform !== 'lichess' || request.username !== 'alice') throw new Error('Conta inesperada')
