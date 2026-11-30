@@ -7,6 +7,7 @@
 - Banco de partidas com migração SQLite v4 (backfill automático de ECO, ratings e controle de tempo de `game_sources` e cabeçalhos PGN locais), busca multi-termo tolerante a acentos, filtro por origem, contagem total em snapshot transacional e exclusão segura em dois passos.
 - Nova tela de **Visão geral** com resumo real do estudo, totais do catálogo por origem, status do Stockfish e partidas recentes em um clique.
 - Endurecimento de engenharia: envio de histórico completo de lances UCI (`position fen ... moves ...`) validado por `cozy-chess`, agregador `MultiPvTracker` que preserva snapshots completos e pontuações exatas, suporte a posições terminais (`mate 0`/`cp 0`), encerramento gracioso da engine e `SyncState::shutdown()` ao fechar o app, pré-filtro de duplicatas online antes do Web Worker, correção de bugs no parser PGN streaming (bytes UTF-8, stubs sem lances e aspas abertas), `ErrorBoundary` e suíte Playwright rodando sobre o bundle de produção (`vite preview`).
+- Documentação revisada para publicação: `README.md` detalhado, `ROADMAP.md` expandido para 8 fases com diagnóstico do que já foi entregue e do que falta, e plano arquitetural dedicado para a versão Mobile (Android e iOS) em `MOBILE.md`.
 
 ## 0.3.0
 
