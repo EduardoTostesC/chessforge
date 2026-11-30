@@ -20,8 +20,83 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/001_initial.sql"),
     include_str!("../migrations/002_games.sql"),
     include_str!("../migrations/003_online_sync.sql"),
+    include_str!("../migrations/004_catalog_metadata.sql"),
 ];
 pub const MAX_PGN_BYTES: usize = 256 * 1024;
+
+/// Normaliza texto latino removendo diacríticos comuns (NFC e marcas combinantes NFD)
+/// e convertendo para minúsculas, permitindo busca tolerante a acentos.
+pub(crate) fn fold_search_text(input: &str) -> String {
+    let mut folded = String::with_capacity(input.len());
+    for ch in input.chars().flat_map(char::to_lowercase) {
+        if ('\u{0300}'..='\u{036f}').contains(&ch) {
+            continue;
+        }
+        let mapped = match ch {
+            'á' | 'à' | 'â' | 'ã' | 'ä' | 'å' | 'ā' | 'ă' | 'ą' => 'a',
+            'é' | 'è' | 'ê' | 'ë' | 'ē' | 'ĕ' | 'ė' | 'ę' | 'ě' => 'e',
+            'í' | 'ì' | 'î' | 'ï' | 'ĩ' | 'ī' | 'ĭ' | 'į' | 'ı' => 'i',
+            'ó' | 'ò' | 'ô' | 'õ' | 'ö' | 'ø' | 'ō' | 'ŏ' | 'ő' => 'o',
+            'ú' | 'ù' | 'û' | 'ü' | 'ũ' | 'ū' | 'ŭ' | 'ů' | 'ű' | 'ų' => 'u',
+            'ç' | 'ć' | 'ĉ' | 'ċ' | 'č' => 'c',
+            'ñ' | 'ń' | 'ņ' | 'ň' => 'n',
+            'ý' | 'ÿ' | 'ŷ' => 'y',
+            'ś' | 'ŝ' | 'ş' | 'š' => 's',
+            'ź' | 'ż' | 'ž' => 'z',
+            'ł' => 'l',
+            'đ' | 'ð' => 'd',
+            'ğ' => 'g',
+            'ř' => 'r',
+            'ť' => 't',
+            _ => ch,
+        };
+        folded.push(mapped);
+    }
+    folded
+}
+
+pub(crate) fn sanitize_eco(input: &str) -> String {
+    let trimmed = input.trim();
+    let bytes = trimmed.as_bytes();
+    if bytes.len() == 3
+        && (b'A'..=b'E').contains(&bytes[0])
+        && bytes[1..].iter().all(u8::is_ascii_digit)
+    {
+        trimmed.to_owned()
+    } else {
+        String::new()
+    }
+}
+
+pub(crate) fn sanitize_time_control(input: &str) -> String {
+    let trimmed = input.trim();
+    if !trimmed.is_empty()
+        && trimmed != "?"
+        && trimmed != "-"
+        && trimmed.len() <= 48
+        && !trimmed.chars().any(char::is_control)
+    {
+        trimmed.to_owned()
+    } else {
+        String::new()
+    }
+}
+
+pub(crate) fn parse_elo(input: &str) -> Option<u32> {
+    let trimmed = input.trim();
+    if !(2..=4).contains(&trimmed.len()) || !trimmed.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    trimmed.parse::<u32>().ok().filter(|&elo| elo <= 4000)
+}
+
+fn pgn_tag_value<'a>(pgn: &'a str, tag: &str) -> Option<&'a str> {
+    let prefix = format!("[{tag} \"");
+    pgn.lines().find_map(|line| {
+        let trimmed = line.trim();
+        trimmed.strip_prefix(&prefix)?.strip_suffix("\"]")
+    })
+}
 
 #[derive(Debug, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -58,13 +133,18 @@ pub(crate) fn db_error(error: rusqlite::Error) -> String {
 
 pub(crate) fn connect(path: &Path) -> AppResult<Connection> {
     let key = path.to_path_buf();
-    let already_ready = path.is_file()
+    let schema_version = MIGRATIONS.len() as i64;
+    let cached = path.is_file()
         && initialized_dbs()
             .lock()
             .unwrap_or_else(|poison| poison.into_inner())
             .contains(&key);
 
-    if !already_ready {
+    if !cached {
+        initialized_dbs()
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .remove(&key);
         if let Some(folder) = path.parent() {
             fs::create_dir_all(folder)
                 .map_err(|error| format!("Falha ao preparar a pasta de dados: {error}"))?;
@@ -76,11 +156,21 @@ pub(crate) fn connect(path: &Path) -> AppResult<Connection> {
         .busy_timeout(Duration::from_secs(5))
         .map_err(db_error)?;
 
-    if already_ready {
-        connection
-            .execute_batch("PRAGMA foreign_keys = ON; PRAGMA synchronous = NORMAL;")
+    if cached {
+        let version: i64 = connection
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
             .map_err(db_error)?;
-        return Ok(connection);
+        if version == schema_version {
+            connection
+                .execute_batch("PRAGMA foreign_keys = ON; PRAGMA synchronous = NORMAL;")
+                .map_err(db_error)?;
+            return Ok(connection);
+        }
+        // Banco substituído externamente ou versão alterada: remove do cache e prepara novamente.
+        initialized_dbs()
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .remove(&key);
     }
 
     connection
@@ -113,13 +203,117 @@ fn migrate(connection: &mut Connection) -> AppResult<()> {
     if !(0..=schema_version).contains(&previous) {
         return Err("A versão do banco é incompatível com este ChessForge.".into());
     }
-    for migration in &MIGRATIONS[previous as usize..] {
+    for (offset, migration) in MIGRATIONS[previous as usize..].iter().enumerate() {
         transaction.execute_batch(migration).map_err(db_error)?;
+        let applied_version = previous + (offset as i64) + 1;
+        if applied_version == 4 {
+            backfill_catalog_v4(&transaction)?;
+        }
     }
     transaction
         .pragma_update(None, "user_version", schema_version)
         .map_err(db_error)?;
     transaction.commit().map_err(db_error)
+}
+
+struct BackfillRow {
+    id: i64,
+    white: String,
+    black: String,
+    event: String,
+    pgn: String,
+    src_eco: Option<String>,
+    src_white_elo: Option<u32>,
+    src_black_elo: Option<u32>,
+    src_time_control: Option<String>,
+}
+
+fn backfill_catalog_v4(transaction: &rusqlite::Transaction<'_>) -> AppResult<()> {
+    let mut rows: Vec<BackfillRow> = Vec::new();
+    {
+        let mut stmt = transaction
+            .prepare(
+                "SELECT g.id, g.white, g.black, g.event, g.pgn,
+                 (SELECT eco FROM game_sources WHERE game_id = g.id AND eco IS NOT NULL AND eco != '' LIMIT 1),
+                 (SELECT white_rating FROM game_sources WHERE game_id = g.id AND white_rating IS NOT NULL LIMIT 1),
+                 (SELECT black_rating FROM game_sources WHERE game_id = g.id AND black_rating IS NOT NULL LIMIT 1),
+                 (SELECT time_control FROM game_sources WHERE game_id = g.id AND time_control IS NOT NULL AND time_control != '' LIMIT 1)
+                 FROM games g",
+            )
+            .map_err(db_error)?;
+        let iter = stmt
+            .query_map([], |row| {
+                Ok(BackfillRow {
+                    id: row.get(0)?,
+                    white: row.get(1)?,
+                    black: row.get(2)?,
+                    event: row.get(3)?,
+                    pgn: row.get(4)?,
+                    src_eco: row.get(5)?,
+                    src_white_elo: row.get(6)?,
+                    src_black_elo: row.get(7)?,
+                    src_time_control: row.get(8)?,
+                })
+            })
+            .map_err(db_error)?;
+        for entry in iter {
+            rows.push(entry.map_err(db_error)?);
+        }
+    }
+
+    let mut update = transaction
+        .prepare(
+            "UPDATE games
+             SET eco = ?1, white_elo = ?2, black_elo = ?3, time_control = ?4, search_folded = ?5
+             WHERE id = ?6",
+        )
+        .map_err(db_error)?;
+
+    for row in rows {
+        let eco = row
+            .src_eco
+            .as_deref()
+            .map(sanitize_eco)
+            .filter(|value| !value.is_empty())
+            .or_else(|| {
+                pgn_tag_value(&row.pgn, "ECO")
+                    .map(sanitize_eco)
+                    .filter(|value| !value.is_empty())
+            })
+            .unwrap_or_default();
+        let white_elo = row
+            .src_white_elo
+            .or_else(|| pgn_tag_value(&row.pgn, "WhiteElo").and_then(parse_elo));
+        let black_elo = row
+            .src_black_elo
+            .or_else(|| pgn_tag_value(&row.pgn, "BlackElo").and_then(parse_elo));
+        let time_control = row
+            .src_time_control
+            .as_deref()
+            .map(sanitize_time_control)
+            .filter(|value| !value.is_empty())
+            .or_else(|| {
+                pgn_tag_value(&row.pgn, "TimeControl")
+                    .map(sanitize_time_control)
+                    .filter(|value| !value.is_empty())
+            })
+            .unwrap_or_default();
+        let folded = fold_search_text(&format!(
+            "{} {} {} {}",
+            row.white, row.black, row.event, eco
+        ));
+        update
+            .execute(params![
+                eco,
+                white_elo,
+                black_elo,
+                time_control,
+                folded,
+                row.id
+            ])
+            .map_err(db_error)?;
+    }
+    Ok(())
 }
 
 fn read_settings(connection: &Connection) -> AppResult<Settings> {
@@ -216,7 +410,7 @@ mod tests {
                 theme: Theme::Dark
             }
         );
-        db.pragma_update(None, "user_version", 4).unwrap();
+        db.pragma_update(None, "user_version", 5).unwrap();
         assert!(migrate(&mut db).is_err());
     }
 
@@ -284,6 +478,70 @@ mod tests {
         let version: i64 = db
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 3);
+        assert_eq!(version, 4);
+    }
+
+    #[test]
+    fn upgrades_v3_and_backfills_folded_search_and_metadata() {
+        let mut db = Connection::open_in_memory().unwrap();
+        for migration in &MIGRATIONS[..3] {
+            db.execute_batch(migration).unwrap();
+        }
+        db.pragma_update(None, "user_version", 3).unwrap();
+        db.execute_batch(
+            "INSERT INTO games (id, fingerprint, white, black, event, site, played_on, round, result, search_text, initial_fen, ply_count, pgn)
+             VALUES (7, zeroblob(32), 'Álvaro', 'José', 'Taça Clássica', '', '2026.11.20', '', '1-0', 'álvaro\njosé\ntaça clássica', '', 2, '1. e4 e5 1-0');
+             INSERT INTO game_sources (platform, external_id, game_id, white_rating, black_rating, time_control, eco)
+             VALUES ('lichess', 'Ab1234Cd', 7, 1850, 1820, '600+0', 'C20');
+             INSERT INTO games (id, fingerprint, white, black, event, site, played_on, round, result, search_text, initial_fen, ply_count, pgn)
+             VALUES (8, randomblob(32), 'Caruana', 'Nepo', 'Candidatos', '', '2024.04.12', '', '1/2-1/2', 'caruana\nnepo\ncandidatos', '', 2, '[ECO \"C88\"]\n[WhiteElo \"2803\"]\n[BlackElo \"2758\"]\n[TimeControl \"7200+30\"]\n\n1. e4 e5 1/2-1/2');",
+        )
+        .unwrap();
+        migrate(&mut db).unwrap();
+        let (eco, white_elo, folded): (String, Option<u32>, String) = db
+            .query_row(
+                "SELECT eco, white_elo, search_folded FROM games WHERE id = 7",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(eco, "C20");
+        assert_eq!(white_elo, Some(1850));
+        assert!(folded.contains("alvaro"));
+        assert!(folded.contains("jose"));
+        assert!(folded.contains("taca"));
+        assert!(folded.contains("c20"));
+
+        // PGN local sem game_sources também recebe backfill de ECO, ratings e time_control.
+        let (local_eco, local_elo, local_tc, local_folded): (String, Option<u32>, String, String) =
+            db.query_row(
+                "SELECT eco, white_elo, time_control, search_folded FROM games WHERE id = 8",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )
+            .unwrap();
+        assert_eq!(local_eco, "C88");
+        assert_eq!(local_elo, Some(2803));
+        assert_eq!(local_tc, "7200+30");
+        assert!(local_folded.contains("c88"));
+    }
+
+    #[test]
+    fn revalidates_when_database_file_is_replaced_at_same_path() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("replaced.sqlite3");
+        load(&path).unwrap();
+        // Substitui o arquivo no mesmo caminho por um banco v1 antigo.
+        fs::remove_file(&path).unwrap();
+        {
+            let legacy = Connection::open(&path).unwrap();
+            legacy.execute_batch(MIGRATIONS[0]).unwrap();
+            legacy.pragma_update(None, "user_version", 1).unwrap();
+        }
+        let reloaded = connect(&path).unwrap();
+        let version: i64 = reloaded
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap();
+        assert_eq!(version, MIGRATIONS.len() as i64);
     }
 }

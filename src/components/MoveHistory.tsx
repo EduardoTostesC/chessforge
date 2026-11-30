@@ -6,6 +6,7 @@ import type { Study } from '../domain/chess'
 export type ExplorationState = {
   anchor: number
   moves: Move[]
+  index: number
 }
 
 export function MoveHistory({
@@ -13,6 +14,7 @@ export function MoveHistory({
   cursor,
   exploration,
   setCursor,
+  onStepExploration,
   onExitExploration,
   onUndoExploration,
 }: {
@@ -20,6 +22,7 @@ export function MoveHistory({
   cursor: number
   exploration: ExplorationState | null
   setCursor: (cursor: number) => void
+  onStepExploration: (index: number) => void
   onExitExploration: () => void
   onUndoExploration: () => void
 }) {
@@ -33,7 +36,7 @@ export function MoveHistory({
     row[move.color === 'w' ? 'white' : 'black'] = { san: move.san, ply: index + 1 }
   })
 
-  // Mantém o lance ativo sempre visível na caixa rolável ao navegar por teclado, botões ou importação.
+  // Rola apenas o container interno de lances (sem deslocar a viewport da janela).
   useEffect(() => {
     const container = listRef.current
     if (!container) return
@@ -42,7 +45,15 @@ export function MoveHistory({
       return
     }
     const active = container.querySelector<HTMLButtonElement>('[aria-current="step"]')
-    active?.scrollIntoView({ block: 'nearest' })
+    if (!active) return
+    const pad = 6
+    const top = active.offsetTop
+    const bottom = top + active.offsetHeight
+    if (top < container.scrollTop + pad) {
+      container.scrollTop = Math.max(0, top - pad)
+    } else if (bottom > container.scrollTop + container.clientHeight - pad) {
+      container.scrollTop = bottom - container.clientHeight + pad
+    }
   }, [cursor, study.pgn])
 
   const activePly = exploration ? exploration.anchor : cursor
@@ -52,14 +63,6 @@ export function MoveHistory({
     study.headers.Date && !/^\?{4}/.test(study.headers.Date) ? study.headers.Date : '',
     study.headers.Result && study.headers.Result !== '*' && study.headers.Result !== '?' ? study.headers.Result : '',
   ].filter(Boolean)
-
-  const explorationLine = exploration
-    ? exploration.moves.map((move, index) => {
-      const num = move.before.split(' ')[5]
-      if (move.color === 'w') return `${num}. ${move.san}`
-      return index === 0 ? `${num}... ${move.san}` : move.san
-    }).join(' ')
-    : ''
 
   const actions = [
     {
@@ -72,8 +75,12 @@ export function MoveHistory({
       icon: ChevronLeft,
       label: 'Lance anterior',
       onClick: () => {
-        if (exploration) onUndoExploration()
-        else setCursor(Math.max(0, cursor - 1))
+        if (exploration) {
+          if (exploration.index > 1) onStepExploration(exploration.index - 1)
+          else onExitExploration()
+        } else {
+          setCursor(Math.max(0, cursor - 1))
+        }
       },
       disabled: !exploration && cursor === 0,
     },
@@ -82,19 +89,21 @@ export function MoveHistory({
       label: 'Próximo lance',
       onClick: () => {
         if (exploration) {
-          onExitExploration()
-          setCursor(Math.min(study.moves.length, exploration.anchor + 1))
+          if (exploration.index < exploration.moves.length) onStepExploration(exploration.index + 1)
         } else {
           setCursor(Math.min(study.moves.length, cursor + 1))
         }
       },
-      disabled: !exploration && cursor === study.moves.length,
+      disabled: exploration ? exploration.index >= exploration.moves.length : cursor === study.moves.length,
     },
     {
       icon: ChevronsRight,
       label: 'Último lance',
-      onClick: () => { onExitExploration(); setCursor(study.moves.length) },
-      disabled: !exploration && cursor === study.moves.length,
+      onClick: () => {
+        if (exploration) onStepExploration(exploration.moves.length)
+        else setCursor(study.moves.length)
+      },
+      disabled: exploration ? exploration.index >= exploration.moves.length : cursor === study.moves.length,
     },
   ]
 
@@ -120,7 +129,7 @@ export function MoveHistory({
           <div className="exploration-head">
             <span className="exploration-label"><GitBranch size={14} /> Linha de exploração</span>
             <div className="row">
-              <button type="button" className="control subtle compact" onClick={onUndoExploration} title="Desfazer último lance explorado">
+              <button type="button" className="control subtle compact" onClick={onUndoExploration} title="Remover último lance explorado">
                 <Undo2 size={13} /> Desfazer
               </button>
               <button type="button" className="control compact" onClick={onExitExploration}>
@@ -128,7 +137,23 @@ export function MoveHistory({
               </button>
             </div>
           </div>
-          <p className="exploration-moves">{explorationLine}</p>
+          <div className="exploration-moves">
+            {exploration.moves.map((move, idx) => {
+              const num = move.before.split(' ')[5]
+              const prefix = move.color === 'w' ? `${num}. ` : idx === 0 ? `${num}... ` : ''
+              const step = idx + 1
+              return (
+                <button
+                  type="button"
+                  key={`${step}-${move.lan}`}
+                  className={`exploration-move ${exploration.index === step ? 'current' : ''}`}
+                  onClick={() => onStepExploration(step)}
+                >
+                  {prefix}{move.san}
+                </button>
+              )
+            })}
+          </div>
         </div>
       )}
       {rows.length ? (
