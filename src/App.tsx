@@ -15,6 +15,7 @@ import { Sidebar, type View } from './components/Sidebar'
 import { appendMove, importStudy, newStudy, parseUciArrow, positionAt, positionLabel, type Format, type Promotion } from './domain/chess'
 import { computeMaterial } from './domain/material'
 import { defaultSettings, describeError, desktop, desktopAvailable, type Analysis, type Settings, type Workspace } from './infrastructure/desktop'
+import { syncPublicGames } from './infrastructure/sync'
 import '@fontsource-variable/instrument-sans'
 import '@fontsource-variable/geist-mono'
 
@@ -128,6 +129,58 @@ export function App() {
     setEngineError('')
     setHoverArrow(null)
   }, [fen, profile, stopAnalysis])
+
+  const startupSyncRan = useRef(false)
+  const [startupSyncText, setStartupSyncText] = useState('')
+
+  useEffect(() => {
+    if (!desktopAvailable || loading || !settings.syncOnStartup || startupSyncRan.current) return
+    startupSyncRan.current = true
+    const controller = new AbortController()
+    let active = true
+    void (async () => {
+      try {
+        const profilesList = await desktop.listPlayerProfiles()
+        const autoAccounts = profilesList.flatMap((profile) => profile.accounts).filter((account) => account.autoSync)
+        if (!autoAccounts.length || !active) return
+        let totalInserted = 0
+        for (const account of autoAccounts) {
+          if (controller.signal.aborted || !active) break
+          setStartupSyncText(`Atualizando ${account.displayUsername || account.username} (${account.platform === 'chesscom' ? 'Chess.com' : 'Lichess'})…`)
+          try {
+            const report = await syncPublicGames(
+              {
+                platform: account.platform,
+                username: account.username,
+                fullHistory: false,
+                accountId: account.id,
+                mode: 'startup',
+              },
+              controller.signal,
+              (text) => { if (active) setStartupSyncText(text) },
+              () => {},
+            )
+            totalInserted += report.inserted
+          } catch {
+            // Falhas individuais na atualização automática ficam registradas em sync_runs.
+          }
+        }
+        if (active) {
+          setStartupSyncText('')
+          setOnlineRevision((revision) => revision + 1)
+          if (totalInserted > 0) {
+            setMessage({ text: `Atualização ao abrir concluída: ${totalInserted} ${totalInserted === 1 ? 'nova partida importada' : 'novas partidas importadas'}.` })
+          }
+        }
+      } catch {
+        if (active) setStartupSyncText('')
+      }
+    })()
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [loading, settings.syncOnStartup])
 
   const analyze = useCallback(async () => {
     const run = ++runToken.current
@@ -344,7 +397,7 @@ export function App() {
     <div className="main-column">
       <header className="topbar">
         <p className="breadcrumb"><span>Estúdio</span><ChevronRight size={13} /><strong>{content[view].title}</strong></p>
-        <span className="local-status"><span />{desktopAvailable ? 'Modo local' : 'Prévia no navegador'}</span>
+        <span className="local-status"><span />{startupSyncText || (desktopAvailable ? 'Modo local' : 'Prévia no navegador')}</span>
       </header>
       <main>
         <header className="page-heading">

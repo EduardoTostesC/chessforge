@@ -1,7 +1,9 @@
 pub mod catalog;
 pub mod engine;
+pub mod normalization;
 pub mod online;
 pub mod persistence;
+pub mod profiles;
 
 use std::{
     path::PathBuf,
@@ -78,6 +80,57 @@ async fn load_studio_overview(app: AppHandle) -> AppResult<catalog::StudioOvervi
 }
 
 #[tauri::command]
+async fn list_player_profiles(app: AppHandle) -> AppResult<Vec<profiles::PlayerProfile>> {
+    let path = database(&app)?;
+    background(move || profiles::list_profiles(&path)).await
+}
+
+#[tauri::command]
+async fn save_player_profile(
+    app: AppHandle,
+    profile: profiles::ProfileInput,
+) -> AppResult<profiles::PlayerProfile> {
+    let path = database(&app)?;
+    background(move || profiles::save_profile(&path, profile)).await
+}
+
+#[tauri::command]
+async fn delete_player_profile(app: AppHandle, id: i64) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || profiles::delete_profile(&path, id)).await
+}
+
+#[tauri::command]
+async fn upsert_player_account(
+    app: AppHandle,
+    account: profiles::AccountInput,
+) -> AppResult<profiles::PlayerAccount> {
+    let path = database(&app)?;
+    background(move || profiles::upsert_account(&path, account)).await
+}
+
+#[tauri::command]
+async fn delete_player_account(app: AppHandle, id: i64) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || profiles::delete_account(&path, id)).await
+}
+
+#[tauri::command]
+async fn set_game_ownership(
+    app: AppHandle,
+    game_id: i64,
+    ownership: profiles::GameOwnership,
+    profile_id: Option<i64>,
+    player_color: Option<profiles::PlayerColor>,
+) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || {
+        profiles::set_game_ownership(&path, game_id, ownership, profile_id, player_color)
+    })
+    .await
+}
+
+#[tauri::command]
 async fn sync_public_games(
     app: AppHandle,
     state: State<'_, online::SyncState>,
@@ -101,6 +154,61 @@ fn validate_sync_batch(
 #[tauri::command]
 fn cancel_public_sync(state: State<'_, online::SyncState>, run: u32) {
     state.cancel(run);
+}
+
+#[tauri::command]
+async fn list_sync_runs(
+    app: AppHandle,
+    limit: Option<usize>,
+) -> AppResult<Vec<online::storage::SyncRunRecord>> {
+    let path = database(&app)?;
+    background(move || online::storage::list_sync_runs(&path, limit.unwrap_or(20))).await
+}
+
+#[tauri::command]
+async fn list_rejected_sync_games(
+    app: AppHandle,
+    limit: Option<usize>,
+) -> AppResult<Vec<online::storage::RejectedSyncGame>> {
+    let path = database(&app)?;
+    background(move || online::storage::list_rejected_games(&path, limit.unwrap_or(50))).await
+}
+
+#[tauri::command]
+async fn retry_rejected_sync_game(
+    app: AppHandle,
+    id: i64,
+    game: Option<catalog::GameInput>,
+) -> AppResult<bool> {
+    let path = database(&app)?;
+    background(move || online::retry_rejected_game(&path, id, game)).await
+}
+
+#[tauri::command]
+async fn dismiss_rejected_sync_game(app: AppHandle, id: i64) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || online::storage::resolve_rejected_game(&path, id)).await
+}
+
+#[tauri::command]
+async fn list_deleted_tombstones(
+    app: AppHandle,
+    limit: Option<usize>,
+) -> AppResult<Vec<catalog::DeletedTombstone>> {
+    let path = database(&app)?;
+    background(move || catalog::list_deleted_tombstones(&path, limit.unwrap_or(50))).await
+}
+
+#[tauri::command]
+async fn restore_deleted_tombstone(
+    app: AppHandle,
+    platform: String,
+    external_id: String,
+    game: Option<catalog::GameInput>,
+) -> AppResult<bool> {
+    let path = database(&app)?;
+    background(move || catalog::restore_deleted_tombstone(&path, &platform, &external_id, game))
+        .await
 }
 
 #[tauri::command]
@@ -159,9 +267,21 @@ pub fn run() {
             load_catalog_game,
             delete_catalog_game,
             load_studio_overview,
+            list_player_profiles,
+            save_player_profile,
+            delete_player_profile,
+            upsert_player_account,
+            delete_player_account,
+            set_game_ownership,
             sync_public_games,
             validate_sync_batch,
             cancel_public_sync,
+            list_sync_runs,
+            list_rejected_sync_games,
+            retry_rejected_sync_game,
+            dismiss_rejected_sync_game,
+            list_deleted_tombstones,
+            restore_deleted_tombstone,
             save_settings,
             analyze_position,
             cancel_analysis

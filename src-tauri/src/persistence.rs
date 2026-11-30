@@ -8,7 +8,13 @@ use std::{
     time::Duration,
 };
 
-use crate::AppResult;
+use crate::{
+    normalization::{
+        classify_modality, extract_pgn_clocks, extract_pgn_opening_name, extract_pgn_source_url,
+        extract_pgn_termination, parse_pgn_timestamps_ms, sanitize_short_text, sanitize_url,
+    },
+    AppResult,
+};
 
 static INITIALIZED_DBS: OnceLock<Mutex<HashSet<PathBuf>>> = OnceLock::new();
 
@@ -22,6 +28,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/003_online_sync.sql"),
     include_str!("../migrations/004_catalog_metadata.sql"),
     include_str!("../migrations/005_sync_tombstones.sql"),
+    include_str!("../migrations/006_profiles_history_and_normalization.sql"),
 ];
 pub const MAX_PGN_BYTES: usize = 256 * 1024;
 
@@ -165,6 +172,8 @@ pub(crate) fn pgn_tag_value(pgn: &str, tag: &str) -> Option<String> {
 pub struct Settings {
     pub engine_path: Option<String>,
     pub theme: Theme,
+    #[serde(default)]
+    pub sync_on_startup: bool,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq)]
@@ -270,6 +279,8 @@ fn migrate(connection: &mut Connection) -> AppResult<()> {
         let applied_version = previous + (offset as i64) + 1;
         if applied_version == 4 {
             backfill_catalog_v4(&transaction)?;
+        } else if applied_version == 6 {
+            backfill_catalog_v6(&transaction)?;
         }
     }
     transaction
@@ -384,10 +395,192 @@ fn backfill_catalog_v4(transaction: &rusqlite::Transaction<'_>) -> AppResult<()>
     Ok(())
 }
 
+struct BackfillV6Game {
+    id: i64,
+    white: String,
+    black: String,
+    event: String,
+    eco: String,
+    time_control: String,
+    pgn: String,
+    src_platform: Option<String>,
+    src_external_id: Option<String>,
+    src_played_at_ms: Option<i64>,
+    src_modality: Option<String>,
+    src_time_control: Option<String>,
+    src_rated: Option<i64>,
+}
+
+fn backfill_catalog_v6(transaction: &rusqlite::Transaction<'_>) -> AppResult<()> {
+    let mut rows: Vec<BackfillV6Game> = Vec::new();
+    {
+        let mut stmt = transaction
+            .prepare(
+                "SELECT g.id, g.white, g.black, g.event, g.eco, g.time_control, g.pgn,
+                 (SELECT platform FROM game_sources WHERE game_id = g.id ORDER BY platform, external_id LIMIT 1),
+                 (SELECT external_id FROM game_sources WHERE game_id = g.id ORDER BY platform, external_id LIMIT 1),
+                 (SELECT played_at_ms FROM game_sources WHERE game_id = g.id AND played_at_ms IS NOT NULL ORDER BY platform, external_id LIMIT 1),
+                 (SELECT modality FROM game_sources WHERE game_id = g.id AND modality IS NOT NULL AND modality != '' ORDER BY platform, external_id LIMIT 1),
+                 (SELECT time_control FROM game_sources WHERE game_id = g.id AND time_control IS NOT NULL AND time_control != '' ORDER BY platform, external_id LIMIT 1),
+                 (SELECT rated FROM game_sources WHERE game_id = g.id AND rated IS NOT NULL ORDER BY platform, external_id LIMIT 1)
+                 FROM games g",
+            )
+            .map_err(db_error)?;
+        let iter = stmt
+            .query_map([], |row| {
+                Ok(BackfillV6Game {
+                    id: row.get(0)?,
+                    white: row.get(1)?,
+                    black: row.get(2)?,
+                    event: row.get(3)?,
+                    eco: row.get(4)?,
+                    time_control: row.get(5)?,
+                    pgn: row.get(6)?,
+                    src_platform: row.get(7)?,
+                    src_external_id: row.get(8)?,
+                    src_played_at_ms: row.get(9)?,
+                    src_modality: row.get(10)?,
+                    src_time_control: row.get(11)?,
+                    src_rated: row.get(12)?,
+                })
+            })
+            .map_err(db_error)?;
+        for entry in iter {
+            rows.push(entry.map_err(db_error)?);
+        }
+    }
+
+    let mut update_game = transaction
+        .prepare(
+            "UPDATE games
+             SET played_at_ms = ?1,
+                 ended_at_ms = ?2,
+                 raw_modality = ?3,
+                 normalized_modality = ?4,
+                 modality_method = ?5,
+                 time_control_raw = ?6,
+                 time_control_normalized = ?7,
+                 initial_time_sec = ?8,
+                 increment_sec = ?9,
+                 time_control_origin = ?10,
+                 termination = ?11,
+                 opening_name = ?12,
+                 rated = ?13,
+                 source_url = ?14,
+                 has_clocks = ?15,
+                 clocks_json = ?16,
+                 search_folded = ?17
+             WHERE id = ?18",
+        )
+        .map_err(db_error)?;
+
+    let mut update_source = transaction
+        .prepare(
+            "UPDATE game_sources
+             SET source_url = CASE WHEN source_url = '' THEN ?1 ELSE source_url END,
+                 started_at_ms = COALESCE(started_at_ms, ?2),
+                 ended_at_ms = COALESCE(ended_at_ms, ?3),
+                 normalized_modality = ?4,
+                 modality_method = ?5,
+                 time_control_normalized = ?6,
+                 initial_time_sec = ?7,
+                 increment_sec = ?8,
+                 termination = ?9,
+                 opening_name = ?10,
+                 has_clocks = ?11,
+                 clocks_json = ?12
+             WHERE game_id = ?13",
+        )
+        .map_err(db_error)?;
+
+    for row in rows {
+        let raw_tc = if !row.time_control.is_empty() {
+            row.time_control.as_str()
+        } else {
+            row.src_time_control.as_deref().unwrap_or("")
+        };
+        let classification = classify_modality(
+            row.src_platform.as_deref(),
+            row.src_modality.as_deref(),
+            raw_tc,
+        );
+        let (pgn_start, pgn_end) = parse_pgn_timestamps_ms(&row.pgn);
+        let played_at_ms = row.src_played_at_ms.or(pgn_start);
+        let ended_at_ms = pgn_end;
+        let termination = extract_pgn_termination(&row.pgn);
+        let opening_name = extract_pgn_opening_name(&row.pgn);
+        let mut source_url = extract_pgn_source_url(&row.pgn);
+        if source_url.is_empty() {
+            if let (Some(plat), Some(ext)) =
+                (row.src_platform.as_deref(), row.src_external_id.as_deref())
+            {
+                source_url = match plat {
+                    "lichess" => sanitize_url(&format!("https://lichess.org/{ext}")),
+                    "chesscom" => sanitize_url(&format!("https://www.chess.com/game/{ext}")),
+                    _ => String::new(),
+                };
+            }
+        }
+        let (has_clocks, clocks_json) = extract_pgn_clocks(&row.pgn);
+        let folded = fold_search_text(&format!(
+            "{} {} {} {} {}",
+            row.white,
+            row.black,
+            row.event,
+            row.eco,
+            sanitize_short_text(&opening_name)
+        ));
+
+        update_game
+            .execute(params![
+                played_at_ms,
+                ended_at_ms,
+                classification.raw_modality,
+                classification.normalized_modality.as_str(),
+                classification.method,
+                classification.time_control.raw,
+                classification.time_control.normalized,
+                classification.time_control.initial_sec,
+                classification.time_control.increment_sec,
+                classification.time_control.origin,
+                termination,
+                opening_name,
+                row.src_rated,
+                source_url,
+                i64::from(has_clocks),
+                clocks_json,
+                folded,
+                row.id,
+            ])
+            .map_err(db_error)?;
+
+        if row.src_platform.is_some() {
+            update_source
+                .execute(params![
+                    source_url,
+                    played_at_ms,
+                    ended_at_ms,
+                    classification.normalized_modality.as_str(),
+                    classification.method,
+                    classification.time_control.normalized,
+                    classification.time_control.initial_sec,
+                    classification.time_control.increment_sec,
+                    termination,
+                    opening_name,
+                    i64::from(has_clocks),
+                    clocks_json,
+                    row.id,
+                ])
+                .map_err(db_error)?;
+        }
+    }
+    Ok(())
+}
+
 fn read_settings(connection: &Connection) -> AppResult<Settings> {
     connection
         .query_row(
-            "SELECT engine_path, theme FROM application_settings WHERE id = 1",
+            "SELECT engine_path, theme, sync_on_startup FROM application_settings WHERE id = 1",
             [],
             |row| {
                 let theme: String = row.get(1)?;
@@ -398,6 +591,7 @@ fn read_settings(connection: &Connection) -> AppResult<Settings> {
                     } else {
                         Theme::Dark
                     },
+                    sync_on_startup: row.get::<_, i64>(2)? != 0,
                 })
             },
         )
@@ -437,8 +631,8 @@ pub fn save_settings(path: &Path, settings: &Settings) -> AppResult<()> {
     };
     connect(path)?
         .execute(
-            "UPDATE application_settings SET engine_path = ?1, theme = ?2 WHERE id = 1",
-            params![settings.engine_path, theme],
+            "UPDATE application_settings SET engine_path = ?1, theme = ?2, sync_on_startup = ?3 WHERE id = 1",
+            params![settings.engine_path, theme, i64::from(settings.sync_on_startup)],
         )
         .map_err(db_error)?;
     Ok(())
@@ -482,7 +676,8 @@ mod tests {
             read_settings(&db).unwrap(),
             Settings {
                 engine_path: None,
-                theme: Theme::Dark
+                theme: Theme::Dark,
+                sync_on_startup: false,
             }
         );
         db.pragma_update(None, "user_version", (MIGRATIONS.len() + 1) as i64)
@@ -507,6 +702,7 @@ mod tests {
         let settings = Settings {
             engine_path: None,
             theme: Theme::Light,
+            sync_on_startup: true,
         };
         save_settings(&path, &settings).unwrap();
         let stored = load(&path).unwrap();

@@ -1,4 +1,4 @@
-import { Cpu, FolderOpen, MonitorCog, Moon, Sun } from 'lucide-react'
+import { CloudDownload, Cpu, FolderOpen, MonitorCog, Moon, Sun } from 'lucide-react'
 import { desktopAvailable, type Settings } from '../infrastructure/desktop'
 
 export function SettingsView({ settings, busy, engineBusy, onChoose, onChange }: {
@@ -39,6 +39,27 @@ export function SettingsView({ settings, busy, engineBusy, onChoose, onChange }:
           <button type="button" className="control" aria-pressed={settings.theme === 'light'} disabled={busy}
             onClick={() => onChange({ ...settings, theme: 'light' })}><Sun size={16} /> Claro</button>
         </div>
+      </div>
+    </section>
+    <section className="panel">
+      <header className="panel-heading">
+        <div className="panel-title"><span className="panel-symbol"><CloudDownload size={19} /></span><div><h2>Sincronização automática</h2><p>Contas públicas vinculadas</p></div></div>
+      </header>
+      <div className="panel-body settings-body">
+        <p className="muted">
+          {desktopAvailable
+            ? 'Quando ativada, atualiza incrementalmente as contas marcadas com sincronização automática ao abrir o aplicativo.'
+            : 'Disponível no aplicativo local para Windows.'}
+        </p>
+        <label className="auto-analyze-toggle">
+          <input
+            type="checkbox"
+            checked={Boolean(settings.syncOnStartup)}
+            disabled={!desktopAvailable || busy}
+            onChange={(event) => onChange({ ...settings, syncOnStartup: event.target.checked })}
+          />
+          Sincronizar contas vinculadas ao abrir o ChessForge
+        </label>
       </div>
     </section>
   </div>

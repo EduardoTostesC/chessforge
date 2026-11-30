@@ -1,4 +1,4 @@
-import { catalogGame, type GameInput } from '../domain/catalog'
+import { catalogGame, type GameInput, type GameOwnership } from '../domain/catalog'
 import { MAX_PGN_BYTES } from '../domain/chess'
 import { pgnRecords } from '../domain/pgn-stream'
 
@@ -9,7 +9,9 @@ export type ImportBatch = {
   errors: string[]
 }
 export type WorkerReport = ImportBatch | { type: 'done' } | { type: 'error'; message: string }
-type WorkerRequest = { type: 'start'; file: File } | { type: 'continue' }
+type WorkerRequest =
+  | { type: 'start'; file: File; ownership?: GameOwnership | null; profileId?: number | null }
+  | { type: 'continue' }
 
 const MAX_BATCH_BYTES = 1024 * 1024
 const BATCH_SIZE = 40
@@ -21,7 +23,7 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
   if (request.type === 'continue') {
     resume?.()
   } else {
-    void importFile(request.file).catch((error: unknown) => {
+    void importFile(request.file, { ownership: request.ownership ?? null, profileId: request.profileId ?? null }).catch((error: unknown) => {
       postMessage({ type: 'error', message: error instanceof TypeError
         ? 'Não foi possível ler o arquivo. Selecione um PGN em UTF-8.'
         : error instanceof Error ? error.message : String(error),
@@ -44,7 +46,7 @@ async function* fileText(file: File) {
   }
 }
 
-async function importFile(file: File) {
+async function importFile(file: File, options: { ownership?: GameOwnership | null; profileId?: number | null }) {
   let batch: ImportBatch = { type: 'batch', games: [], rejected: 0, errors: [] }
   let bytes = 0
   let count = 0
@@ -66,7 +68,7 @@ async function importFile(file: File) {
     if (batch.games.length + batch.rejected >= BATCH_SIZE || bytes + size > MAX_BATCH_BYTES) await flush()
     try {
       if (record.truncated || size > MAX_PGN_BYTES) throw new Error('PGN acima de 256 KiB.')
-      batch.games.push(catalogGame(record.pgn))
+      batch.games.push(catalogGame(record.pgn, options))
       bytes += size
     } catch (error) {
       batch.rejected++

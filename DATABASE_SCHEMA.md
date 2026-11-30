@@ -2,31 +2,36 @@
 
 Arquivo `chessforge.sqlite3` no diretório de dados locais do aplicativo, normalmente `%LOCALAPPDATA%\app.chessforge.desktop` no Windows. O SQLite distribuído com `rusqlite` opera com WAL, `PRAGMA synchronous = NORMAL`, chaves estrangeiras habilitadas e tempo de espera de 5 segundos para bloqueios. A preparação do banco é cacheada em memória por caminho com verificação rápida de `PRAGMA user_version` para evitar contenção de `journal_mode = WAL` em conexões subsequentes e ainda detectar substituições externas do arquivo.
 
-A versão é registrada em `PRAGMA user_version`. A preparação executa as migrações pendentes em uma transação imediata (`TransactionBehavior::Immediate`). A migração 2 adiciona o catálogo; a migração 3 adiciona sincronização online; a migração 4 adiciona metadados de catálogo (`eco`, `white_elo`, `black_elo`, `time_control`, `search_folded`) com backfill automático a partir de `game_sources` e cabeçalhos PGN locais (inclusive PGNs com múltiplas tags na mesma linha); a migração 5 adiciona `deleted_game_sources` (tombstones) preservando partidas, estudos e preferências existentes. Aplicativos anteriores à versão `0.4.1` não abrem um banco já migrado para a versão 5.
+A versão é registrada em `PRAGMA user_version`. A preparação executa as migrações pendentes de forma não destrutiva em uma transação imediata (`TransactionBehavior::Immediate`):
+- **v2:** adiciona o catálogo local (`games`).
+- **v3:** adiciona sincronização online (`game_sources`, `chesscom_archives`, `lichess_checkpoints`, `sync_cooldowns`).
+- **v4:** adiciona metadados de catálogo (`eco`, `white_elo`, `black_elo`, `time_control`, `search_folded`) com backfill automático.
+- **v5:** adiciona tombstones de exclusão (`deleted_game_sources`).
+- **v6:** adiciona perfis locais (`player_profiles`), múltiplas contas vinculadas (`player_accounts`), preferência `sync_on_startup` em `application_settings`, histórico de sincronizações (`sync_runs`), fila de partidas rejeitadas (`sync_rejected_games`), snapshots restauráveis em `deleted_game_sources` e colunas de propriedade, cor do jogador, datas reais, modalidade bruta/normalizada, metodologia de classificação, controle de tempo bruto/normalizado, abertura, motivo de término, URL original, relógios `[%clk]` e status de análise em `games` e `game_sources` (com backfill automático preservando 100% dos dados existentes). Aplicativos anteriores não abrem bancos já migrados para a versão 6.
 
 | Tabela | Conteúdo |
 | --- | --- |
-| `application_settings` | Linha única com caminho opcional da engine e tema claro ou escuro |
+| `application_settings` | Linha única com caminho opcional da engine, tema (`dark`/`light`) e `sync_on_startup` |
 | `analysis_workspace` | Linha única com PGN, cursor, orientação e data UTC da última gravação |
-| `games` | PGN original, FEN inicial, jogadores, evento, local, data, rodada, resultado, ECO, ratings (Elo), controle de tempo, texto de busca normalizado sem acentos (`search_folded`), coluna legada `search_text` (mantida por compatibilidade de schema), número de meios-lances e data da importação |
-| `game_sources` | ID da plataforma e chave estrangeira (`ON DELETE CASCADE`) para o PGN local, data informada, ratings, modalidade, tempo, indicador de partida ranqueada e ECO quando disponíveis |
-| `deleted_game_sources` | Tombstones `(platform, external_id, deleted_at)` gravados na exclusão de partidas sincronizadas para impedir ressurreição em novas sincronizações |
-| `chesscom_archives` | Meses concluídos por usuário e validadores HTTP para reconsulta |
-| `lichess_checkpoints` | Limite temporal da última leitura concluída por usuário |
-| `sync_cooldowns` | Prazo para retomar requisições após HTTP 429, por plataforma |
+| `player_profiles` | Perfis locais de jogadores (`display_name`, `is_primary`) |
+| `player_accounts` | Múltiplas contas públicas Chess.com e Lichess vinculadas a um perfil (`auto_sync`, `last_synced_at_ms`, `last_reconciled_at_ms`, `UNIQUE (platform, username)`) |
+| `games` | PGN original, FEN inicial, jogadores, evento, local, data, rodada, resultado, `ownership` (`personal`/`reference`/`opponent`), `profile_id`, `player_color` (`white`/`black`), `played_at_ms`, `ended_at_ms`, `raw_modality`, `normalized_modality`, `modality_method`, `time_control_raw`, `time_control_normalized`, `initial_time_sec`, `increment_sec`, `time_control_origin`, `eco`, `opening_name`, `termination`, `rated`, `source_url`, `has_clocks`, `clocks_json`, `analysis_status`, `white_elo`, `black_elo`, `search_folded` e coluna legada `search_text` |
+| `game_sources` | Proveniência por plataforma `(platform, external_id)` ligada a `games` (`ON DELETE CASCADE`) e opcionalmente a `player_accounts`, preservando metadados próprios de cada fonte (`source_url`, `started_at_ms`, `ended_at_ms`, `player_color`, ratings, modalidade bruta/normalizada, controle de tempo, abertura, término e relógios) |
+| `deleted_game_sources` | Tombstones `(platform, external_id, deleted_at, white, black, played_on, source_url, pgn)` gravados na exclusão para impedir ressurreição automática e permitir restauração imediata ou liberação para reimportação |
+| `sync_runs` | Histórico de execuções de sincronização (`account_id`, `platform`, `username`, `mode`, `status`, contadores, `resume_cursor`, `last_message`, `error_message`) |
+| `sync_rejected_games` | Partidas ou registros NDJSON rejeitados com motivo explícito, contagem de tentativas e `raw_pgn` para nova tentativa |
+| `chesscom_archives` | Meses concluídos por usuário e validadores HTTP (`ETag`, `Last-Modified`), gravados somente após confirmação da persistência |
+| `lichess_checkpoints` | Limite temporal da última leitura concluída por usuário, atualizado somente após confirmação da persistência |
+| `sync_cooldowns` | Prazo persistido para retomar requisições após HTTP 429, por plataforma |
 
-O botão **Salvar estudo** aplica um upsert atômico à sessão (desabilitado enquanto uma linha de exploração temporária estiver aberta) após validar tamanho (até 256 KiB), cursor e ausência de caracteres de controle inválidos. O importador PGN local grava até 40 partidas e 1 MiB de PGN por transação; a sincronização online valida lotes de até 20 partidas (1 MiB) e pré-filtra em `game_sources` e `deleted_game_sources` os IDs já existentes ou excluídos antes de acionar o Web Worker.
+### Deduplicação, preservação entre fontes e tombstones
 
-### Deduplicação e integridade relacional
+- A chave SHA-256 (`chessforge-local-game-v1`) considera posição inicial validada, lances UCI, jogadores, evento, local, data, rodada, resultado e — quando presentes no PGN — os desambiguadores `UTCTime`, `StartTime` e `Link`, impedindo que partidas diferentes sejam combinadas apenas por possuírem os mesmos lances.
+- Em `import_remote`, se um conflito de chave colidir com outro `external_id` já vinculado à **mesma plataforma**, uma chave desambiguada (`chessforge-remote-game-v2`) é derivada para manter ambas as partidas separadas. Quando a partida já existe via PGN local ou outra plataforma, o PGN original e suas anotações são preservados intactos enquanto `game_sources` armazena os dados próprios da nova fonte e enriquece apenas campos ausentes em `games`.
+- `delete_game` executa em transação `Immediate`, salvando um snapshot em `deleted_game_sources` antes de apagar `games`. `restore_deleted_tombstone` remove o bloqueio e, quando o snapshot PGN é revalidado, restaura a partida imediatamente no banco local.
 
-- A chave única SHA-256 (`chessforge-local-game-v1`) considera posição inicial (validada integralmente), lances UCI, jogadores, evento, local, data, rodada e resultado, com cabeçalhos comparados sem distinção de caixa e espaços normalizados.
-- Quando presentes no PGN, os cabeçalhos desambiguadores `UTCTime`, `StartTime` e `Link` são incluídos na chave para distinguir partidas legitimamente diferentes no mesmo dia com sequência idêntica de lances (mantendo compatibilidade retroativa com PGNs sem esses cabeçalhos).
-- Em `import_remote`, se uma partida já existir localmente (por PGN local ou outra plataforma) sem vínculo prévio na mesma plataforma, o vínculo é anexado em `game_sources` e metadados ausentes (`eco`, `white_elo`, `black_elo`, `time_control`, `search_folded`) são enriquecidos sem alterar o PGN original. Se o `game_id` encontrado já pertencer a outro `external_id` da **mesma plataforma**, uma chave desambiguada (`chessforge-remote-game-v2`) é derivada para garantir que duas partidas distintas da mesma plataforma jamais colapsem no mesmo registro.
+### Filtros combináveis, ordenação estável e paginação por cursor
 
-### Consulta, busca e exclusão com tombstones
+`catalog::list` suporta combinação simultânea de filtros por busca livre (`search_folded`), perfil (`profile_id`), conta vinculada (`account_id`), propriedade (`personal`/`reference`/`opponent`), plataforma/origem (`pgn`/`chesscom`/`lichess`), modalidade normalizada (`Classical`..`Unknown`), período (`date_from`/`date_to`), resultado absoluto, resultado relativo ao jogador (`win`/`draw`/`loss`), cor (`white`/`black`), faixa de rating (`min_rating`/`max_rating`), abertura/ECO, adversário e status de análise (`pending`/`analyzed`).
 
-As páginas de 30 registros usam o identificador da última partida como cursor e são lidas em transação `Deferred` junto com o total exato correspondente aos filtros (`totalCount`). A busca suporta até 6 termos simultâneos, sem distinção de caixa nem acentos (`search_folded`, incluindo dobras como `ß→ss`, `æ→ae`, `œ→oe`, `ș→s`, `ț→t`), cobrindo jogadores, evento e código ECO, combinada com filtros por resultado e origem (`pgn`, `chesscom`, `lichess`).
-
-A exclusão de uma partida (`delete_game`) ocorre em transação `Immediate`: antes de remover a linha de `games` (e `game_sources` em cascata), grava todos os `(platform, external_id)` associados em `deleted_game_sources`. Assim, novas sincronizações incrementais ou completas (`full_history: true`) do Chess.com (mês atual e mês anterior) ou do Lichess (janela de 7 dias ou histórico completo) ignoram as partidas excluídas sem ressuscitá-las. A reimportação manual explícita via arquivo PGN local continua permitida.
-
-O comando `load_studio_overview` agrega em uma única transação `Deferred` os totais por origem e as cinco partidas mais recentes para a **Visão geral**. Backup e restauração pertencem a etapas futuras.
+A ordenação suporta `played_desc` (data real da partida decrescente), `played_asc`, `rating_desc` e `imported_desc`, sempre com desempate determinístico por `g.id` e paginação estável por keyset cursor (`PageCursor { sortValue, id }`), garantindo páginas de 30 partidas sem pulos nem duplicatas mesmo com importações concorrentes.

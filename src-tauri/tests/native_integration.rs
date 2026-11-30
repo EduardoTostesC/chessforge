@@ -76,10 +76,8 @@ fn end_to_end_ipc_contract_and_persistence_lifecycle() {
 
     // Busca com texto acima do limite IPC é rejeitada antes de alocar/processar.
     let oversized_query = GameQuery {
-        before_id: None,
         search: "a".repeat(2048),
-        result: None,
-        source: None,
+        ..Default::default()
     };
     assert!(catalog::list(&db_path, oversized_query).is_err());
 
@@ -202,10 +200,8 @@ fn deleting_synced_game_creates_tombstone_preventing_resurrection_while_allowing
     let page = catalog::list(
         &db_path,
         GameQuery {
-            before_id: None,
-            search: String::new(),
-            result: None,
             source: Some(SourceFilter::Lichess),
+            ..Default::default()
         },
     )
     .unwrap();
@@ -282,10 +278,8 @@ fn upgrades_legacy_v3_database_with_single_line_multi_tags_to_v5() {
     let page = catalog::list(
         &db_path,
         GameQuery {
-            before_id: None,
             search: "strasser stefan c88".into(),
-            result: None,
-            source: None,
+            ..Default::default()
         },
     )
     .unwrap();
@@ -335,6 +329,7 @@ fn native_stockfish_workspace_and_analysis_integration() {
         &Settings {
             engine_path: Some(executable.clone()),
             theme: Theme::Dark,
+            sync_on_startup: false,
         },
     )
     .unwrap();

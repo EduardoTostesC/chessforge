@@ -11,7 +11,7 @@ Consulte [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) para o estado veri
 | Fase | Entrega principal | Situação atual | Versão / Marco |
 | --- | --- | --- | --- |
 | **1. Fundação** | Aplicativo local Windows, SQLite WAL, navegação, tabuleiro, PGN/FEN, análise UCI de posição e build NSIS | **Concluída** (~98%; pendente apenas validação NSIS em máquina limpa) | `v0.1.0` → `v0.4.0` |
-| **2. Importação e análise** | Sincronização Chess.com e Lichess, banco de partidas, análise lance a lance, gráficos, classificação de falhas, fila e cache | **Em andamento** (~65% entregue) | `v0.2.0` → `v0.5.0` |
+| **2. Importação e análise** | Perfis locais, múltiplas contas, histórico pessoal completo Chess.com/Lichess, normalização de ritmos, banco com filtros/ordenação + **análise lance a lance, gráficos, classificação de falhas e precisão** | **Em andamento** (~80% entregue) | `v0.2.0` → `v0.5.0` |
 | **3. Academia** | Banco incremental de puzzles CC0, tática, cálculo, biblioteca curricular, cursos, meio-jogo, finais e exercícios das próprias partidas | **Não iniciada** (0%) | `v0.6.0` |
 | **4. Aberturas e revisão** | Explorador ECO, repertório, árvore de variantes persistente, transposições, revisão espaçada FSRS e partidas de referência | **Inicial** (~10%: exploração temporária e badges/busca ECO) | `v0.7.0` |
 | **5. Treinador adaptativo** | Diagnóstico baseado em amostras reais, recomendações explicáveis, plano de treinamento, calendário e relatórios | **Não iniciada** (0%) | `v0.8.0` |
@@ -33,17 +33,18 @@ Consulte [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) para o estado veri
 - [ ] Validação manual da instalação/desinstalação NSIS e WebView2 da `v0.4.1` em máquina Windows limpa.
 
 ### Fase 2 — Importação e análise *(Em andamento — foco do próximo marco `v0.5.0`)*
-- [x] Banco local de partidas (migrações v2–v5) com importação PGN em lotes via Web Worker, contagem exata em bytes UTF-8, recuperação de erros no stream, deduplicação SHA-256 segura para revanches no mesmo dia preservando o PGN original e tombstones (`deleted_game_sources`) contra ressurreição de partidas excluídas.
-- [x] Sincronização pública incremental do Chess.com (cache mensal + `ETag`/`Last-Modified`) e Lichess (janela sobreposta de 7 dias + NDJSON com limites de fluxo), com pré-filtro de IDs e tombstones antes do Web Worker, cooldown persistente para HTTP 429 e `SyncState::shutdown()`.
-- [x] Metadados de catálogo (ECO, ratings Elo, modalidade, controle de tempo) com backfill de PGNs locais e remotos, busca multi-termo sem acentos, filtros por origem/resultado, contagem total em snapshot transacional e exclusão em dois passos.
+- [x] Banco local de partidas (migrações v2–v6) com importação PGN em lotes via Web Worker, contagem exata em bytes UTF-8, recuperação de erros no stream, deduplicação SHA-256 segura para revanches no mesmo dia preservando o PGN original e tombstones restauráveis (`deleted_game_sources`).
+- [x] Perfis locais de jogadores com vínculo persistente de múltiplas contas Chess.com e Lichess, detecção automática da cor do usuário, separação explícita entre partidas pessoais, de referência e de adversários e reconciliação automática ao alterar contas.
+- [x] Sincronização pública completa, incremental, reconciliação de partidas antigas e atualização opcional ao abrir (`sync_on_startup`), com histórico persistido (`sync_runs`), retomada de execuções interrompidas, registro de partidas rejeitadas com nova tentativa (`sync_rejected_games`) e priorização de Clássicas, Rápidas e Blitz mantendo todos os ritmos.
+- [x] Normalização transparente de modalidades (`Classical`, `Rapid`, `Blitz`, `Bullet`, `UltraBullet`, `Correspondence`, `Unknown`) e controles de tempo simples/compostos OTB (preservando valores brutos, origem e metodologia), extração de aberturas, motivos de término, URLs e relógios `[%clk ...]`.
+- [x] Filtros combináveis no catálogo (perfil, conta, propriedade, plataforma, modalidade, período, resultado absoluto e relativo ao jogador, cor, rating, abertura/ECO, adversário e status de análise) e ordenação estável por data real da partida, rating ou importação com paginação keyset consistente.
 - [x] Painel real de **Visão geral** com resumo do estudo, distribuição do banco por origem, status do Stockfish e 5 partidas recentes em um clique.
 - [x] Evoluções da mesa de análise: barra de avaliação vertical, faixas de jogadores com peças capturadas e saldo material, seta do melhor lance/preview, marcações e setas táticas com botão direito, barra visual WDL, PVs clicáveis em modo de exploração não destrutivo, análise automática opcional e **Linha de exploração** temporária não destrutiva.
 - [ ] **Engine Stockfish persistente + streaming via Tauri `Channel`:** eliminar o custo de abrir/fechar processo e recarregar NNUE a cada posição; reaproveitar tabela hash com `ucinewgame` e enviar atualizações graduais de profundidade/score/PV em tempo real.
-- [ ] **Análise lance a lance de partida completa:** fila em background cancelável e cache persistente de avaliações no SQLite (migração v6) registrando versão e parâmetros da engine.
+- [ ] **Análise lance a lance de partida completa:** fila em background cancelável e cache persistente de avaliações no SQLite (migração v7) registrando versão e parâmetros da engine.
 - [ ] **Gráfico de avaliação interativo:** curva clicável ao longo dos meios-lances destacando viradas críticas.
 - [ ] **Classificação de lances e métrica de precisão:** formalizar a fórmula em [ACCURACY_METRIC.md](ACCURACY_METRIC.md) (*Ótimo / Bom / Imprecisão / Erro / Capivarada*, tratando mates separadamente e documentando agregação e resultados incompletos).
-- [ ] **Comentários PGN e relógios (`[%clk ...]`):** exibir anotações e consumo de tempo por lance (já baixados do Lichess) na mesa de análise.
-- [ ] **Ordenação configurável no catálogo:** ordenar por data da partida (`played_on`/`played_at_ms`), rating ou data de importação.
+- [ ] **Visualização de comentários PGN e relógios (`[%clk ...]`) na mesa:** exibir na mesa de análise as anotações e o consumo de tempo por lance (já extraídos e armazenados em `clocks_json` na migração v6).
 
 ### Fase 3 — Academia *(Planejada)*
 - [ ] Importação incremental da base aberta de puzzles do Lichess sob CC0 ([DATA_SOURCES.md](DATA_SOURCES.md)), aplicando o primeiro lance ao FEN antes da exibição.
