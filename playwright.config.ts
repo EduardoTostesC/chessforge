@@ -8,8 +8,9 @@ export default defineConfig({
     channel: 'msedge',
   },
   webServer: {
-    command: 'npm run dev',
+    command: 'npm run build && npx vite preview --host 127.0.0.1 --port 1420 --strictPort',
     url: 'http://127.0.0.1:1420',
+    timeout: 60_000,
     reuseExistingServer: !process.env.CI,
   },
 })

@@ -1,12 +1,14 @@
 import { Cpu, FolderOpen, MonitorCog, Moon, Sun } from 'lucide-react'
 import { desktopAvailable, type Settings } from '../infrastructure/desktop'
 
-export function SettingsView({ settings, busy, onChoose, onChange }: {
+export function SettingsView({ settings, busy, engineBusy, onChoose, onChange }: {
   settings: Settings
   busy: boolean
+  engineBusy?: boolean
   onChoose: () => void
   onChange: (settings: Settings) => void
 }) {
+  const lockEngine = busy || Boolean(engineBusy)
   return <div className="settings-grid">
     <section className="panel">
       <header className="panel-heading">
@@ -18,10 +20,10 @@ export function SettingsView({ settings, busy, onChoose, onChange }: {
           : 'A seleção do executável está disponível no aplicativo para Windows.'}</p>
         {settings.enginePath && <p className="path-label" title={settings.enginePath}>{settings.enginePath}</p>}
         <div className="row wrap">
-          <button type="button" className="control accent" onClick={onChoose} disabled={!desktopAvailable || busy}>
+          <button type="button" className="control accent" onClick={onChoose} disabled={!desktopAvailable || lockEngine}>
             <FolderOpen size={17} /> Selecionar executável
           </button>
-          {settings.enginePath && <button type="button" className="control" disabled={busy}
+          {settings.enginePath && <button type="button" className="control" disabled={lockEngine}
             onClick={() => onChange({ ...settings, enginePath: null })}>Remover engine</button>}
         </div>
       </div>

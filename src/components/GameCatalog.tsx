@@ -20,6 +20,7 @@ export function GameCatalog({ active, onlineRevision, onOpen }: { active: boolea
   const [openError, setOpenError] = useState('')
   const [opening, setOpening] = useState<number | null>(null)
   const [job, setJob] = useState<AbortController | null>(null)
+  const [cancellingImport, setCancellingImport] = useState(false)
   const [progress, setProgress] = useState<ImportProgress | null>(null)
   const [importStatus, setImportStatus] = useState('')
   const [importError, setImportError] = useState('')
@@ -27,6 +28,10 @@ export function GameCatalog({ active, onlineRevision, onOpen }: { active: boolea
   const beforeId = cursors.at(-1) ?? null
 
   useEffect(() => { currentView.current = active }, [active])
+
+  useEffect(() => {
+    if (onlineRevision > 0) setCursors([null])
+  }, [onlineRevision])
 
   useEffect(() => {
     if (!desktopAvailable || !active) return
@@ -47,6 +52,7 @@ export function GameCatalog({ active, onlineRevision, onOpen }: { active: boolea
     if (!file || job) return
     const controller = new AbortController()
     setJob(controller)
+    setCancellingImport(false)
     setImportStatus(`Importando ${file.name}…`)
     setImportError('')
     setProgress({ inserted: 0, duplicates: 0, rejected: 0, errors: [] })
@@ -63,6 +69,7 @@ export function GameCatalog({ active, onlineRevision, onOpen }: { active: boolea
       setImportStatus('Importação interrompida.')
     } finally {
       setJob(null)
+      setCancellingImport(false)
       setCursors([null])
       setRevision((value) => value + 1)
     }
@@ -101,7 +108,8 @@ export function GameCatalog({ active, onlineRevision, onOpen }: { active: boolea
         </div>
         <div className="row wrap">
           {job
-            ? <button className="control" disabled={job.signal.aborted} onClick={() => {
+            ? <button className="control" disabled={cancellingImport} onClick={() => {
+              setCancellingImport(true)
               setImportStatus('Cancelando após o lote em gravação…')
               job.abort()
             }}>Cancelar importação</button>

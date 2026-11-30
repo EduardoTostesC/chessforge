@@ -8,6 +8,7 @@ const empty: SyncCounts = { inserted: 0, duplicates: 0, skipped: 0, rejected: 0,
 
 export function OnlineSync({ onCatalog, onRefresh }: { onCatalog: () => void; onRefresh: () => void }) {
   const [job, setJob] = useState<AbortController>()
+  const [cancelling, setCancelling] = useState(false)
   const [status, setStatus] = useState('')
   const [counts, setCounts] = useState<SyncCounts>()
   const [error, setError] = useState('')
@@ -22,8 +23,13 @@ export function OnlineSync({ onCatalog, onRefresh }: { onCatalog: () => void; on
       setError('Informe o nome de usuário da plataforma.')
       return
     }
+    if (!/^[A-Za-z0-9_-]{1,50}$/.test(username) || !/[A-Za-z0-9]/.test(username)) {
+      setError('Informe um nome de usuário com letras, números, hífen ou sublinhado.')
+      return
+    }
     const controller = new AbortController()
     setJob(controller)
+    setCancelling(false)
     setStatus(`Consultando ${platforms[platform]}…`)
     setError('')
     setCounts(empty)
@@ -37,6 +43,7 @@ export function OnlineSync({ onCatalog, onRefresh }: { onCatalog: () => void; on
       setError(describeError(error))
     } finally {
       setJob(undefined)
+      setCancelling(false)
       onRefresh()
     }
   }
@@ -49,7 +56,7 @@ export function OnlineSync({ onCatalog, onRefresh }: { onCatalog: () => void; on
       <button className="control" onClick={onCatalog}>Banco de partidas <ArrowRight size={15} /></button>
     </header>
     {!desktopAvailable ? <p className="panel-body muted">A sincronização está disponível no aplicativo para Windows.</p> : <>
-      <form className="panel-body sync-form" onSubmit={start}>
+      <form className="panel-body sync-form" noValidate onSubmit={start}>
         <fieldset disabled={Boolean(job)} className="sync-fields">
           <div className="catalog-field">
             <label htmlFor="sync-platform">Plataforma</label>
@@ -59,13 +66,14 @@ export function OnlineSync({ onCatalog, onRefresh }: { onCatalog: () => void; on
           </div>
           <div className="catalog-field">
             <label htmlFor="sync-username">Nome de usuário</label>
-            <input type="text" autoComplete="off" spellCheck={false} required id="sync-username" name="username"
-              maxLength={50} pattern="[A-Za-z0-9_\-]+" />
+            <input type="text" autoComplete="off" spellCheck={false} id="sync-username" name="username"
+              placeholder="Ex.: MagnusCarlsen" maxLength={64} />
           </div>
           <label className="sync-history"><input name="full" type="checkbox" /> Revisar histórico completo</label>
         </fieldset>
         {job
-          ? <button key="cancel" type="button" className="control" disabled={job.signal.aborted} onClick={() => {
+          ? <button key="cancel" type="button" className="control" disabled={cancelling} onClick={() => {
+            setCancelling(true)
             setStatus('Cancelando sincronização…')
             job.abort()
           }}>Cancelar sincronização</button>

@@ -43,11 +43,35 @@ export function App() {
   const [result, setResult] = useState<{ fen: string; data: Analysis } | null>(null)
   const [engineError, setEngineError] = useState('')
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
-  const cancelled = useRef(false)
+  const runToken = useRef(0)
+  const displayToken = useRef(0)
+  const statusRef = useRef<'idle' | 'running' | 'cancelling'>('idle')
+  statusRef.current = status
   const position = useMemo(() => positionAt(study, cursor), [study, cursor])
   const fen = position.fen({ forceEnpassantSquare: true })
   const isSaved = saved?.pgn === study.pgn && saved.cursor === cursor && saved.flipped === flipped
   const editable = !loading && cursor === study.moves.length && !study.hasVariations
+
+  function stopAnalysis() {
+    if (statusRef.current === 'idle') return
+    displayToken.current += 1
+    statusRef.current = 'cancelling'
+    setStatus('cancelling')
+    setEngineError('')
+    void desktop.cancel().catch((error) => {
+      setEngineError(describeError(error))
+      statusRef.current = 'idle'
+      setStatus('idle')
+    })
+  }
+
+  useEffect(() => {
+    // Cancela automaticamente análises da posição anterior ao navegar ou alterar o tabuleiro.
+    if (statusRef.current !== 'idle') {
+      stopAnalysis()
+    }
+    setEngineError('')
+  }, [fen])
 
   useEffect(() => {
     if (!desktopAvailable) return
@@ -153,30 +177,34 @@ export function App() {
   }
 
   async function analyze() {
-    cancelled.current = false
+    const run = ++runToken.current
+    const display = ++displayToken.current
+    const targetFen = fen
+    const history = cursor > 0
+      ? { rootFen: study.root, moves: study.moves.slice(0, cursor).map((move) => move.lan) }
+      : undefined
     setResult(null)
     setEngineError('')
+    statusRef.current = 'running'
     setStatus('running')
     try {
-      const data = await desktop.analyze(fen, profiles[profile])
-      if (!cancelled.current) setResult({ fen, data })
+      const data = await desktop.analyze(targetFen, profiles[profile], history)
+      if (displayToken.current === display) setResult({ fen: targetFen, data })
     } catch (error) {
-      if (!cancelled.current || describeError(error) === 'Análise cancelada.') {
-        setEngineError(describeError(error))
+      const text = describeError(error)
+      if (displayToken.current === display && text !== 'Análise cancelada.') {
+        setEngineError(text)
       }
     } finally {
-      setStatus('idle')
+      if (runToken.current === run) {
+        statusRef.current = 'idle'
+        setStatus('idle')
+      }
     }
   }
 
   async function cancel() {
-    cancelled.current = true
-    setStatus('cancelling')
-    try {
-      await desktop.cancel()
-    } catch (error) {
-      setEngineError(describeError(error))
-    }
+    stopAnalysis()
   }
 
   async function copyFen() {
@@ -258,7 +286,8 @@ export function App() {
         <div hidden={view !== 'integrations'}>
           <OnlineSync onCatalog={() => navigate('catalog')} onRefresh={() => setOnlineRevision((revision) => revision + 1)} />
         </div>
-        {view === 'settings' && <SettingsView settings={settings} busy={loading || settingsBusy || status !== 'idle'}
+        {view === 'settings' && <SettingsView settings={settings} busy={loading || settingsBusy}
+          engineBusy={status !== 'idle'}
           onChoose={() => updateSettings(settings, true)} onChange={updateSettings} />}
       </main>
     </div>

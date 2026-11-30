@@ -6,6 +6,8 @@ export type Settings = { enginePath: string | null; theme: 'dark' | 'light' }
 export type Workspace = { pgn: string; cursor: number; flipped: boolean }
 type LocalData = { settings: Settings; workspace: Workspace | null }
 
+export type PositionHistory = { rootFen: string; moves: string[] }
+
 export type EngineOptions = {
   depth: number
   timeMs: number
@@ -37,7 +39,8 @@ export const desktop = {
   listCatalogGames: (query: GameQuery) => invoke<GamePage>('list_catalog_games', { query }),
   loadCatalogGame: (id: number) => invoke<string>('load_catalog_game', { id }),
   saveSettings: (settings: Settings) => invoke<void>('save_settings', { settings }),
-  analyze: (fen: string, options: EngineOptions) => invoke<Analysis>('analyze_position', { fen, options }),
+  analyze: (fen: string, options: EngineOptions, history?: PositionHistory) =>
+    invoke<Analysis>('analyze_position', history?.moves.length ? { fen, options, history } : { fen, options }),
   cancel: () => invoke<void>('cancel_analysis'),
   chooseStockfish: () => open({ title: 'Selecionar Stockfish', filters: [{ name: 'Executável Windows', extensions: ['exe'] }] }),
 }
