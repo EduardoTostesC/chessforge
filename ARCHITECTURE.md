@@ -20,4 +20,4 @@ O catálogo lê arquivos PGN em um Web Worker (`pgn-import.worker.ts`) com contr
 
 O módulo Rust `online` mantém uma sincronização ativa por processo e realiza as requisições HTTPS. O Chess.com é processado um arquivo mensal por vez e o Lichess por registro NDJSON. Antes de acionar o worker `remote-validation.worker.ts`, Rust pré-filtra IDs já existentes em `game_sources` para evitar validação redundante. Erros de validação em partidas individuais são isolados como `rejected` sem interromper o lote. O cancelamento e o fechamento do aplicativo (`ExitRequested`/`Exit`) interrompem espera e rede e aguardam a transação SQLite em andamento via `SyncState::shutdown()`.
 
-[Tauri IPC](https://v2.tauri.app/develop/calling-rust/) · [chess.js](https://jhlywa.github.io/chess.js/) · [SQLite PRAGMA](https://www.sqlite.org/pragma.html)
+[Tauri IPC](https://v2.tauri.app/develop/calling-rust/) · [chess.js](https://jhlywa.github.io/chess.js/) · [SQLite PRAGMA](https://www.sqlite.org/pragma.html) · [Estratégia Mobile](MOBILE.md)
