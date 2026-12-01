@@ -17,7 +17,7 @@ Consulte [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) para o estado veri
 | **5. Treinador adaptativo** | **Player Intelligence** (`cf-intel-v1`) + **ChessForge Adaptive Coach** (`cf-coach-v1`): configuração completa, alocação matemática baseada em evidências/SRS/torneio, rotinas diárias/semanais/mensais, metas configuráveis, aderência e adaptação automática | **Concluída** (100% do escopo técnico entregue; exportação PDF/CSV opcional futura) | `v0.8.0` |
 | **6. Ferramentas profissionais** | Banco profissional (posição exata, estrutura de peões, sequência de lances, SQLite FTS5, indexação incremental e paginação keyset), preparação para torneios, preparação isolada contra adversários, múltiplas engines UCI + sparring com força ajustável, tablebases Syzygy locais (WDL/DTZ/mate/50 lances), relatórios exportáveis e backup portátil criptografado (`cf-backup-v1`) | **Concluída** (~95%: núcleo competitivo completo; IA opt-in opcional permanece futura) | `v0.9.0` |
 | **7. Versão Mobile (Android e iOS)** | Aplicativo Android local-first em Tauri 2 Mobile (mesmo repositório), tabuleiro Pointer Events, navegação inferior, retratos/paisagem, `AndroidNativeLibraryBackend`, `rustls` Android, build APK `arm64-v8a` e CI `android.yml` | **Em andamento (~80% Android entregue; validação em aparelho/emulador real e iOS pendentes)** | `v0.10.0` |
-| **8. Lançamento** | Auditoria final, qualidade, desempenho, testes em Windows 10/11 e dispositivos reais, inventário completo de licenças, assinatura de código e empacotamento | **Parcial** (~30%: CI Windows, auditorias de segurança e testes automatizados em vigor) | `v1.0.0` |
+| **8. Lançamento** | Auditoria final, qualidade, acessibilidade, benchmarks 100/1k/10k, SBOM CycloneDX, guias de instalação/usuário/desenvolvedor, artefatos Windows (EXE/NSIS) + Android (APK/AAB) com SHA-256, assinatura de código e validação em hardware real | **Release Candidata `1.0.0-rc.1` pronta** (~85%; pendentes licença própria `LICENSE`, assinatura Authenticode/Android e validação presencial em Windows limpo e Android físico — ver [RELEASE_AUDIT_1.0.0-rc.1.md](RELEASE_AUDIT_1.0.0-rc.1.md)) | `1.0.0-rc.1` → `1.0.0` |
 
 ---
 
@@ -81,11 +81,11 @@ Consulte [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) para o estado veri
 - [x] **Backup portátil criptografado Windows ↔ Android (`cf-backup-v1`):** transporte local-first de todos os 12 domínios sem servidor obrigatório ([BACKUP_FORMAT.md](BACKUP_FORMAT.md)).
 - [ ] **Validação em emulador/dispositivo físico Android real**, empacotamento opcional de `libstockfish.so` com pacote GPLv3 correspondente, suporte iOS (`tauri ios`) e sincronização LAN P2P / nuvem E2EE *opt-in* futura.
 
-### Fase 8 — Lançamento *(Planejada)*
-- [ ] Auditoria completa de segurança, privacidade, acessibilidade (WCAG AA) e desempenho (startup, uso de RAM e bancos grandes).
-- [ ] Testes ponta a ponta em ambiente real (Windows 10/11 limpo com WebView2 + dispositivos reais Android/iOS).
-- [ ] Inventário completo e automatizado de licenças transitivas (Rust + Node) incluído na distribuição.
-- [ ] Assinatura de código (Authenticode no Windows para reduzir alertas do SmartScreen; assinatura oficial Google Play / Apple Developer no Mobile) e empacotamento final de produção.
+### Fase 8 — Lançamento *(Release Candidata `1.0.0-rc.1` pronta — critérios de Go/No-Go em [RELEASE_AUDIT_1.0.0-rc.1.md](RELEASE_AUDIT_1.0.0-rc.1.md))*
+- [x] Auditoria completa de segurança, privacidade, acessibilidade básica (`tests/release-audit.spec.ts`), desempenho e benchmarks reais de 100 / 1.000 / 10.000 partidas (`--release`), Stockfish 19 oficial e startup/memória nativos Windows.
+- [x] Inventário completo e SBOM CycloneDX 1.5 automatizado (`scripts/generate-sbom.mjs` → `sbom/chessforge-sbom.cdx.json`, 659 componentes, 0 GPL/AGPL) + guias ([INSTALL.md](INSTALL.md), [USER_GUIDE.md](USER_GUIDE.md), [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md), [CHANGELOG.md](CHANGELOG.md)).
+- [x] Compilação e SHA-256 de todos os artefatos `1.0.0-rc.1`: `chessforge.exe`, instalador NSIS, APK Android `arm64-v8a` e AAB Android `arm64-v8a`.
+- [ ] Licença própria (`LICENSE`) na raiz do repositório, validação presencial em Windows 10/11 limpo e aparelho Android físico real, assinatura de código Authenticode/Google Play e autorização explícita para publicação da tag `v1.0.0`.
 
 ---
 

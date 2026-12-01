@@ -1542,5 +1542,7 @@ fn clear_portable_tables(tx: &rusqlite::Transaction<'_>) -> AppResult<()> {
         tx.execute(&format!("DELETE FROM {table}"), [])
             .map_err(db_error)?;
     }
+    // Limpa também a tabela virtual FTS5 (não coberta por ON DELETE CASCADE) para impedir órfãos pós-restore.
+    let _ = tx.execute("DELETE FROM games_fts", []);
     Ok(())
 }

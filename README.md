@@ -2,9 +2,11 @@
 
 **Estação local-first de análise e treinamento competitivo de xadrez em português brasileiro.**
 
-Construído com **Tauri 2**, **React 19**, **TypeScript**, **Rust**, **SQLite (WAL)** e integração nativa com **Stockfish via UCI**. Projetado inicialmente para **Windows x64**, com arquitetura preparada para expansão **Mobile (Android e iOS)**.
+Construído com **Tauri 2**, **React 19**, **TypeScript**, **Rust**, **SQLite (WAL + FTS5)** e integração nativa com **Stockfish via UCI**, em arquitetura compartilhada para **Windows x64** e **Android (`arm64-v8a`)**.
 
-> **Versão atual:** `0.4.1` *(candidata de estabilização)* · **Plataforma atual:** Windows x64 (WebView2) · **Idioma:** Português do Brasil (`pt-BR`) · **Dados:** 100% locais por padrão
+> **Versão atual:** `1.0.0-rc.1` *(release candidata)* · **Plataformas:** Windows x64 (NSIS) e Android `arm64-v8a` (APK / AAB) · **Idioma:** Português do Brasil (`pt-BR`) · **Dados:** 100% locais por padrão
+
+**Documentação essencial:** [Instalação e Atualização](INSTALL.md) · [Guia do Usuário](USER_GUIDE.md) · [Guia do Desenvolvedor](DEVELOPER_GUIDE.md) · [Changelog](CHANGELOG.md) · [Auditoria `1.0.0-rc.1`](RELEASE_AUDIT_1.0.0-rc.1.md) · [Backup Portátil (`cf-backup-v1`)](BACKUP_FORMAT.md) · [SBOM CycloneDX](sbom/chessforge-sbom.cdx.json)
 
 ---
 

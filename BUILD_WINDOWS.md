@@ -14,7 +14,7 @@ O script `scripts/prepare-nsis-tools.ps1` prepara no cache versionado do `@tauri
 | Artefato | Caminho |
 | --- | --- |
 | Executável | `src-tauri/target/release/chessforge.exe` |
-| Instalador NSIS | `src-tauri/target/release/bundle/nsis/ChessForge_0.4.1_x64-setup.exe` |
+| Instalador NSIS | `src-tauri/target/release/bundle/nsis/ChessForge_1.0.0-rc.1_x64-setup.exe` |
 
 O instalador NSIS segue a configuração padrão do Tauri para WebView2. A análise local requer Windows com WebView2 já instalado. O Stockfish é instalado separadamente. O executável avulso usa a mesma pasta de dados da instalação. [Empacotamento para Windows](https://v2.tauri.app/distribute/windows-installer/)
 

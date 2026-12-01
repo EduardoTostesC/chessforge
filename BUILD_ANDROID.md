@@ -30,8 +30,9 @@ npm run tauri -- android init --ci --config src-tauri/tauri.android.conf.json
 # 3. Gerar APK arm64-v8a de desenvolvimento (assinado automaticamente com debug keystore)
 npm run tauri -- android build --apk --target aarch64 --debug --config src-tauri/tauri.android.conf.json
 
-# 4. Gerar APK arm64-v8a de release (requer variáveis de ambiente de assinatura abaixo)
+# 4. Gerar APK e AAB arm64-v8a de release (requer variáveis de ambiente de assinatura abaixo)
 npm run tauri -- android build --apk --target aarch64 --config src-tauri/tauri.android.conf.json
+npm run tauri -- android build --aab --target aarch64 --config src-tauri/tauri.android.conf.json
 ```
 
 > **Nota sobre arquiteturas:** `arm64-v8a` (`aarch64`) é o alvo prioritário para dispositivos Android modernos (obrigatório na Google Play desde 2019 e padrão em > 95% dos aparelhos ativos). Caso precise de dispositivos 32-bit legados ou emuladores x86_64, adicione `--target armv7` ou `--target x86_64`.
@@ -42,6 +43,7 @@ npm run tauri -- android build --apk --target aarch64 --config src-tauri/tauri.a
 | --- | --- |
 | APK debug `arm64-v8a` (assinatura de desenvolvimento) | `src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk` |
 | APK release `arm64-v8a` | `src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk` (ou `app-universal-release.apk` com keystore configurada via variáveis de ambiente) |
+| AAB release `arm64-v8a` (Google Play) | `src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab` |
 
 ## Assinatura de release (sem versionar segredos)
 

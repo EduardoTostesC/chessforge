@@ -446,7 +446,7 @@ dependencies = [
 
 [[package]]
 name = "chessforge"
-version = "0.4.1"
+version = "1.0.0-rc.1"
 dependencies = [
  "argon2",
  "base64 0.22.1",

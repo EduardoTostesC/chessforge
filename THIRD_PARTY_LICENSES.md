@@ -1,6 +1,8 @@
 # Licenças de terceiros
 
-> **Pendência jurídica do código-fonte próprio do ChessForge:** na baseline `0.4.1`, ainda não há arquivo `LICENSE` na raiz do repositório nem campo `license` declarado em `package.json` ou `src-tauri/Cargo.toml`. A definição da licença do projeto próprio permanece pendente de escolha expressa pelo proprietário do repositório antes de distribuição pública.
+> **Pendência jurídica do código-fonte próprio do ChessForge:** na release candidata `1.0.0-rc.1`, ainda não há arquivo `LICENSE` na raiz do repositório nem campo `license` declarado em `package.json` ou `src-tauri/Cargo.toml`. A definição da licença do projeto próprio permanece bloqueio obrigatório de escolha expressa pelo proprietário do repositório antes da distribuição pública da `1.0.0` definitiva.
+
+> **SBOM automatizado (CycloneDX 1.5):** gerado por [scripts/generate-sbom.mjs](scripts/generate-sbom.mjs) em [sbom/chessforge-sbom.cdx.json](sbom/chessforge-sbom.cdx.json) cobrindo **524 crates Rust + 135 pacotes npm = 659 componentes**, com **0 dependências GPL/AGPL de runtime**.
 
 ## Dependências diretas
 

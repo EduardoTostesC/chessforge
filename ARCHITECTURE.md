@@ -26,4 +26,4 @@ Tauri 2 hospeda o React 19 no WebView2 do Windows. Vite empacota a interface e f
 3. **Exportação de PGN anotado (`export_annotated_pgn`):** sintetiza um novo PGN com `[Annotator ...]`, `[%eval ...]`, `[%clk ...]`, NAGs e variantes alternativas críticas sem nunca modificar `games.pgn`.
 4. **Importação PGN local e sincronização pública:** preservam o fluxo streaming em Web Workers, revalidação em Rust (`cozy-chess`), isolamento de registros rejeitados, checkpoints confirmados após persistência e atualização opcional ao abrir (`sync_on_startup`).
 
-[Tauri IPC](https://v2.tauri.app/develop/calling-rust/) · [Protocolo UCI](ENGINE_PROTOCOL.md) · [Métrica de Precisão](ACCURACY_METRIC.md) · [Estratégia Mobile](MOBILE.md)
+[Tauri IPC](https://v2.tauri.app/develop/calling-rust/) · [Protocolo UCI](ENGINE_PROTOCOL.md) · [Métrica de Precisão](ACCURACY_METRIC.md) · [Estratégia Mobile](MOBILE.md) · [Backup Portátil](BACKUP_FORMAT.md) · [Auditoria `1.0.0-rc.1`](RELEASE_AUDIT_1.0.0-rc.1.md)

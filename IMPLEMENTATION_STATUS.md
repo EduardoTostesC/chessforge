@@ -1,25 +1,25 @@
 # Estado da implementação
 
-## ChessForge — Preparação Competitiva Pro (`feat/competitive-prep-pro`)
+## ChessForge — Release Candidata Multiplataforma `1.0.0-rc.1` (`release/1.0.0-rc.1`)
 
-Sobre todas as entregas anteriores (Windows `0.4.1`, perfis/sync, análise persistente `cf-eval-v1`, **Player Intelligence** `cf-intel-v1`, **Opening Intelligence**, **Academy / Adaptive Coach** `cf-coach-v1`, **Android Tauri 2** e **Backup Portátil `cf-backup-v1`**), este incremento entrega a **Fase 6 — Preparação Competitiva Pro** sobre o schema SQLite **v11**, preservando 100% do núcleo offline e restrição explícita ao estudo e preparação prévia.
+Auditoria técnica completa, alinhamento de versão (`1.0.0-rc.1`), SBOM CycloneDX 1.5 ([sbom/chessforge-sbom.cdx.json](sbom/chessforge-sbom.cdx.json)), benchmarks reais de 100 / 1.000 / 10.000 partidas, testes reais com Stockfish 19 oficial e compilação dos 4 artefatos Windows x64 + Android `arm64-v8a`. Relatório detalhado de auditoria e critérios de aprovação da `1.0.0` definitiva em [RELEASE_AUDIT_1.0.0-rc.1.md](RELEASE_AUDIT_1.0.0-rc.1.md).
 
 | Área | Implementado e verificado |
 | --- | --- |
-| Banco Profissional (`pro_db.rs`, migração v11) | Indexação incremental de posições (hash 64-bit + verificação exata `pos_key` contra colisões), estrutura de peões (`pawn_hash` + `pawn_key`), sequências de lances SAN/UCI (prefixo e subsequência), aberturas CC0, busca textual **SQLite FTS5** (`unicode61 remove_diacritics 2`), filtros combináveis, paginação por cursor e benchmark real com 1.500 partidas / 16.500 posições (`6 ms` posicional, `2 ms` FTS5 em debug) |
-| Preparação para Torneios e Adversários (`tournaments.rs`, `opponents.rs`) | Cadastro de torneios, plano pré-torneio automático em 6 frentes com checklist/progresso e revisão pós-rodada; perfis de adversários com importação isolada (`ownership='opponent'`, 0 contaminação em estatísticas pessoais), repertório por cor/modalidade, desvios recorrentes, padrões observáveis, IC 95% de Wilson e avisos explícitos de amostra pequena/incerteza |
-| Múltiplas Engines UCI, Syzygy Local e Relatórios (`engines_hub.rs`, `syzygy.rs`, `reports.rs`, `CompetitivePrepView.tsx`) | Cadastro de múltiplas engines UCI (Windows) com perfis de recursos, comparação lado a lado (consenso/dispersão) e sparring com `UCI_LimitStrength`/`UCI_Elo`/`Skill Level`; inventário Syzygy validado por magic bytes (`.rtbw`/`.rtbz`, pacotes compactos 3–4 / 3–5 / 6 / 7 seletivo sem exigir 7 peças completas) + consulta diferenciando WDL, DTZ, mate e regra dos 50 lances (`CursedWin`/`BlessedLoss`) mantendo 0 dependências GPL no binário; 7 relatórios exportáveis (MD/HTML/JSON) com data, filtros, cobertura, metodologia, fonte e política de jogo limpo |
+| Release Candidata `1.0.0-rc.1`, SBOM e Governança | Versão `1.0.0-rc.1` alinhada em `package.json`, `package-lock.json`, `Cargo.toml`, `Cargo.lock`, `tauri.conf.json`, `tauri.properties` e UI (`Sidebar.tsx`); SBOM CycloneDX 1.5 (659 componentes, **0 GPL/AGPL**); `android:allowBackup="false"`; limpeza de `games_fts` pós-`Restore`; [INSTALL.md](INSTALL.md), [CHANGELOG.md](CHANGELOG.md), [USER_GUIDE.md](USER_GUIDE.md), [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) e [RELEASE_AUDIT_1.0.0-rc.1.md](RELEASE_AUDIT_1.0.0-rc.1.md) |
+| Banco Profissional (`pro_db.rs`, migração v11) | Indexação incremental de posições (hash 64-bit + verificação exata `pos_key` contra colisões), estrutura de peões (`pawn_hash` + `pawn_key`), sequências de lances SAN/UCI, aberturas CC0, busca textual **SQLite FTS5** (`unicode61 remove_diacritics 2`), paginação por cursor e benchmarks reais em `--release` de 100 / 1.000 / 10.000 partidas (170.000 posições: `4.621,1 g/s` importação, `2,41 ms` FTS5, `24,92 ms` posição exata) |
+| Preparação para Torneios, Adversários, Multi-Engine UCI, Syzygy e Relatórios (`tournaments.rs`, `opponents.rs`, `engines_hub.rs`, `syzygy.rs`, `reports.rs`, `CompetitivePrepView.tsx`) | Plano pré-torneio em 6 frentes + revisão pós-rodada; adversários estritamente isolados (`ownership='opponent'`) com IC 95% e aviso de incerteza; múltiplas engines UCI + sparring com força ajustável; Syzygy local WDL/DTZ/mate/50 lances sem exigir 7 peças; 7 relatórios exportáveis (MD/HTML/JSON) com metadados obrigatórios |
 | Backup Portátil e Intercâmbio (`src-tauri/src/backup/*`, `BackupPanel.tsx`, [BACKUP_FORMAT.md](BACKUP_FORMAT.md)) | Formato versionado `.cfbackup` (`cf-backup-v1`, schema v6–v11) com snapshot consistente SQLite Online Backup API, criptografia opcional Argon2id + XChaCha20-Poly1305 com AAD, modos `import`/`merge`/`restore` com confirmação explícita e `.pre-restore.bak` |
-| Fundação Android, Interface Mobile, Academy, Adaptive Coach, Opening & Player Intelligence | Integralmente preservados e compatíveis no mesmo repositório Tauri 2 (`tauri.windows.conf.json` e `tauri.android.conf.json`) |
+| Fundação Android, Interface Mobile, Academy, Adaptive Coach, Opening & Player Intelligence, Engine Persistente e Sync | Integralmente preservados, testados e empacotados em Windows x64 (`chessforge.exe` + NSIS) e Android `arm64-v8a` (APK + AAB) |
 
 ## Verificações executadas
 
 - **`npm run build`:** `tsc --noEmit` + `vite build` aprovados sem erros.
-- **`npm test` (Vitest):** 22 testes aprovados em 5 arquivos.
-- **`npm run test:e2e` (Playwright):** 16 fluxos aprovados no Microsoft Edge (incluindo `tests/proprep.spec.ts`, `tests/backup.spec.ts` e `tests/mobile.spec.ts`).
+- **`npm test` (Vitest):** 22/22 aprovados em 5 arquivos.
+- **`npm run test:e2e` (Playwright):** 17/17 aprovados no Microsoft Edge (incluindo `tests/release-audit.spec.ts` para acessibilidade, claro/escuro, overflow e offline).
 - **`cargo fmt --check` e `cargo clippy --locked --all-targets -- -D warnings`:** aprovados com 0 avisos.
-- **`cargo test --locked`:** 44 testes unitários + 38 testes de integração nativa real (82/82 aprovados, incluindo 7 testes + benchmark 1.500 partidas em `competitive_prep_pro.rs`; 2 testes Stockfish `--ignored` preservados).
-- **Auditorias e empacotamento Windows + Android:** `npm audit --audit-level=low` (0 vulnerabilidades), `cargo audit --file src-tauri/Cargo.lock` (0 vulnerabilidades, 0 yanked), build Windows NSIS (`tauri.windows.conf.json`) e build real de APK Android `arm64-v8a` (`tauri.android.conf.json`).
+- **`cargo test --locked` + testes reais Stockfish 19 + benchmark `--release` 100/1k/10k:** **87/87 aprovados** (44 unitários + 40 integração + 2 Stockfish 19 oficiais + 1 benchmark de escala 100/1.000/10.000 partidas).
+- **Auditorias e empacotamento Windows + Android (`1.0.0-rc.1`):** `npm audit --audit-level=low` (0 vulnerabilidades), `cargo audit --file src-tauri/Cargo.lock` (0 vulnerabilidades, 0 yanked), SBOM CycloneDX (0 GPL/AGPL), startup nativo Windows (`454 ms`, host `41,81 MiB` WS), e 4 artefatos com SHA-256 registrados em [RELEASE_AUDIT_1.0.0-rc.1.md](RELEASE_AUDIT_1.0.0-rc.1.md).
 
 ## Limites conhecidos e pendências reais
 

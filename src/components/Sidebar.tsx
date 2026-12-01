@@ -1,4 +1,5 @@
 import { Activity, BookOpen, Brain, ChartNoAxesCombined, ChevronDown, CloudDownload, Compass, Crosshair, Database, Flame, GraduationCap, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Settings2, Trophy } from 'lucide-react'
+import pkg from '../../package.json'
 
 export type View = 'overview' | 'analysis' | 'review' | 'intelligence' | 'openings' | 'academy' | 'coach' | 'proprep' | 'catalog' | 'integrations' | 'settings'
 
@@ -36,7 +37,7 @@ export function Sidebar({ view, setView, collapsed, toggle }: {
       </details>
     </nav>
     <div className="sidebar-bottom">
-      <span className="version">ChessForge <span>v0.4.1</span></span>
+      <span className="version">ChessForge <span>v{pkg.version}</span></span>
       <button type="button" className="icon-button sidebar-toggle" onClick={toggle} aria-label={collapsed ? 'Expandir menu' : 'Recolher menu'}>
         {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
       </button>
