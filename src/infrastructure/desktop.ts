@@ -255,6 +255,201 @@ export type EnqueueAnalysisRequest = {
   prioritize?: boolean
 }
 
+export type IntelligenceQuery = {
+  profileId?: number | null
+  ownership?: 'personal' | 'all'
+  modality?: string | null
+  platform?: string | null
+  playerColor?: 'white' | 'black' | null
+  minRating?: number | null
+  maxRating?: number | null
+  opponent?: string | null
+  opening?: string | null
+  dateFrom?: string | null
+  dateTo?: string | null
+  phase?: 'opening' | 'middlegame' | 'endgame' | null
+  clockAvailability?: 'all' | 'with_clocks' | 'without_clocks'
+  recentGamesLimit?: number | null
+}
+
+export type DataQualitySummary = {
+  totalMatchingGames: number
+  analyzedGames: number
+  compatibleGames: number
+  partialAnalyses: number
+  outdatedAnalyses: number
+  analysisCoveragePct: number
+  gamesWithClocks: number
+  clockCoveragePct: number
+  totalPlayerPlies: number
+  evaluatedComparablePlies: number
+  excludedLowConfidencePlies: number
+  uncertaintyLevel: 'low' | 'medium' | 'high'
+  uncertaintyNote: string
+  crossPlatformRatingWarning: string | null
+  algoVersion: string
+  evalVersion: string
+}
+
+export type EvidenceItem = {
+  gameId: number
+  ply: number
+  side: 'white' | 'black'
+  phase: 'opening' | 'middlegame' | 'endgame'
+  moveSan: string
+  white: string
+  black: string
+  playedOn: string
+  modality: string
+  platform: string
+  winPctLoss: number
+  cpl: number | null
+  confidence: number
+  evidence: string
+  fenBefore: string
+  underTimePressure: boolean
+}
+
+export type PatternStats = {
+  pattern: string
+  label: string
+  actionHint: string
+  occurrences: number
+  relevantOpportunities: number
+  errorsPer100Moves: number
+  errorsPerOpportunity: number | null
+  shareOfErrorsPct: number
+  avgWinLoss: number
+  avgCpl: number | null
+  totalWinLoss: number
+  blunderCount: number
+  avgConfidence: number
+  recentOccurrences: number
+  previousOccurrences: number
+  evidences: EvidenceItem[]
+}
+
+export type PhasePerformance = {
+  phase: 'opening' | 'middlegame' | 'endgame'
+  label: string
+  plies: number
+  errors: number
+  blunders: number
+  errorsPer100Moves: number
+  avgAccuracy: number | null
+  avgWinLoss: number
+  avgCpl: number | null
+}
+
+export type RateWithCi = {
+  successes: number
+  opportunities: number
+  ratePct: number | null
+  ci95Low: number | null
+  ci95High: number | null
+}
+
+export type LongitudinalWindow = {
+  label: string
+  dateRange: string
+  games: number
+  plies: number
+  avgAccuracy: number | null
+  errorsPer100Moves: number
+  avgCpl: number | null
+  avgWinLoss: number
+  conversionRatePct: number | null
+  recoveryRatePct: number | null
+}
+
+export type SelfComparison = {
+  available: boolean
+  recentGames: number
+  previousGames: number
+  accuracyDelta: number | null
+  errorsPer100Delta: number | null
+  acplDelta: number | null
+  conversionDelta: number | null
+  recoveryDelta: number | null
+  summary: string
+}
+
+export type ModalityBreakdown = {
+  modality: string
+  games: number
+  plies: number
+  avgAccuracy: number | null
+  errorsPer100Moves: number
+  avgWinLoss: number
+}
+
+export type PlatformBreakdown = {
+  platform: string
+  games: number
+  plies: number
+  avgAccuracy: number | null
+  errorsPer100Moves: number
+  avgPlayerRating: number | null
+}
+
+export type AggregatedIntelligence = {
+  quality: DataQualitySummary
+  totalErrors: number
+  totalBlunders: number
+  errorsPer100Moves: number
+  avgAccuracy: number | null
+  avgWinLossAllMoves: number
+  avgCplAllMoves: number | null
+  advantageConversion: RateWithCi
+  recoveryRate: RateWithCi
+  phasePerformance: PhasePerformance[]
+  patterns: PatternStats[]
+  longitudinalWindows: LongitudinalWindow[]
+  selfComparison: SelfComparison
+  modalityBreakdown: ModalityBreakdown[]
+  platformBreakdown: PlatformBreakdown[]
+}
+
+export type PriorityBreakdown = {
+  recurrence: number
+  severity: number
+  recency: number
+  confidence: number
+  improvementOpportunity: number
+  sampleShrinkage: number
+}
+
+export type PriorityDiagnostic = {
+  pattern: string
+  label: string
+  priorityScore: number
+  reliabilityLabel: string
+  occurrences: number
+  relevantOpportunities: number
+  errorsPer100Moves: number
+  errorsPerOpportunity: number | null
+  avgWinLoss: number
+  avgCpl: number | null
+  avgConfidence: number
+  breakdown: PriorityBreakdown
+  narrative: string
+  actionHint: string
+  evidences: EvidenceItem[]
+}
+
+export type StrengthItem = {
+  area: string
+  metricSummary: string
+  sampleSize: number
+  detail: string
+}
+
+export type PlayerIntelligenceReport = {
+  aggregated: AggregatedIntelligence
+  priorities: PriorityDiagnostic[]
+  strengths: StrengthItem[]
+}
+
 export const defaultSettings: Settings = {
   enginePath: null,
   theme: 'dark',
@@ -328,6 +523,9 @@ export const desktop = {
   cancelAllAnalysisJobs: () => invoke<number>('cancel_all_analysis_jobs'),
   clearFinishedAnalysisJobs: () => invoke<number>('clear_finished_analysis_jobs'),
   clearPositionEvalCache: () => invoke<number>('clear_position_eval_cache'),
+  loadPlayerIntelligence: (query: IntelligenceQuery) =>
+    invoke<PlayerIntelligenceReport>('load_player_intelligence', { query }),
+  reindexPlayerIntelligence: () => invoke<number>('reindex_player_intelligence'),
   chooseStockfish: () => open({ title: 'Selecionar Stockfish', filters: [{ name: 'Executável Windows', extensions: ['exe'] }] }),
 }
 

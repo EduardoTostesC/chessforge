@@ -14,7 +14,7 @@ Consulte [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) para o estado veri
 | **2. Importação e análise** | Perfis locais, múltiplas contas, histórico pessoal completo Chess.com/Lichess, normalização de ritmos, banco com filtros/ordenação, **engine Stockfish persistente com streaming, fila persistente, cache ciente de repetição/50 lances, análise lance a lance, revisão interativa, precisão e PGN anotado** | **Concluída** (100% do escopo técnico entregue; validação manual WebView2/APIs ao vivo pendente) | `v0.2.0` → `v0.5.0` |
 | **3. Academia** | Banco incremental de puzzles CC0, tática, cálculo, biblioteca curricular, cursos, meio-jogo, finais e exercícios das próprias partidas | **Não iniciada** (0%) | `v0.6.0` |
 | **4. Aberturas e revisão** | Explorador ECO, repertório, árvore de variantes persistente, transposições, revisão espaçada FSRS e partidas de referência | **Inicial** (~10%: exploração temporária e badges/busca ECO) | `v0.7.0` |
-| **5. Treinador adaptativo** | Diagnóstico baseado em amostras reais, recomendações explicáveis, plano de treinamento, calendário e relatórios | **Não iniciada** (0%) | `v0.8.0` |
+| **5. Treinador adaptativo** | **Player Intelligence** (diagnóstico verificável em 19 padrões, evidências clicáveis, prioridades explicáveis e evolução longitudinal) + plano de treinamento, calendário e relatórios | **Em andamento** (~65%: núcleo Player Intelligence entregue; faltam plano/calendário) | `v0.8.0` |
 | **6. Ferramentas profissionais** | Banco avançado (busca posicional/FTS5/ordenação), múltiplas engines, tablebases Syzygy, preparação de torneios, backup e IA opcional | **Inicial** (~5%: busca multi-termo sem acentos e filtros básicos) | `v0.9.0` |
 | **7. Versão Mobile (Android e iOS)** | Aplicativo mobile local-first em Tauri 2 Mobile, tabuleiro e UX táteis, engine adaptada para mobile, sincronização offline e intercâmbio portátil de dados | **Planejada** (0%; núcleo domínio/Rust já desacoplado para reuso) | `v0.10.0` |
 | **8. Lançamento** | Auditoria final, qualidade, desempenho, testes em Windows 10/11 e dispositivos reais, inventário completo de licenças, assinatura de código e empacotamento | **Parcial** (~30%: CI Windows, auditorias de segurança e testes automatizados em vigor) | `v1.0.0` |
@@ -59,10 +59,9 @@ Consulte [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) para o estado veri
 - [ ] Repertório pessoal separado para brancas e pretas, detecção de transposições e partidas de referência.
 - [ ] Revisão espaçada com algoritmo **FSRS** (`open-spaced-repetition`).
 
-### Fase 5 — Treinador adaptativo *(Planejada)*
-- [ ] Perfil enxadrístico e diagnóstico apoiados em amostras reais das partidas e exercícios do usuário, sempre informando tamanho de amostra, origem e incerteza.
-- [ ] Recomendações explicáveis (cada sugestão justifica seu critério com base nos dados reais).
-- [ ] Plano de treinamento adaptável ao tempo disponível, calendário de estudo e relatórios periódicos de evolução.
+### Fase 5 — Treinador adaptativo *(Em andamento — Player Intelligence entregue)*
+- [x] **ChessForge Player Intelligence (`cf-intel-v1`, migração v8):** extração de características (`features.rs`), detecção verificável de motivos táticos (`tactics.rs`), classificação multi-rótulo em 19 padrões com confiança e evidência (`classifier.rs`), agregação com cobertura/incerteza/IC 95% de Wilson/evolução longitudinal e separação estrita de ratings entre plataformas (`aggregator.rs`), prioridades explicáveis com encolhimento de amostra pequena (`recommender.rs`) e dashboard interativo com drill-down direto para as posições associadas (`PlayerIntelligence.tsx`).
+- [ ] Plano de treinamento adaptável ao tempo disponível, calendário de estudo e relatórios periódicos exportáveis.
 
 ### Fase 6 — Ferramentas profissionais *(Planejada)*
 - [ ] Banco avançado com busca por posição exata (hash Zobrist), busca por estrutura de peões e índice FTS5 para bases com dezenas de milhares de partidas.

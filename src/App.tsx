@@ -10,6 +10,7 @@ import { MoveHistory, type ExplorationState } from './components/MoveHistory'
 import { NotationDialog } from './components/NotationDialog'
 import { OnlineSync } from './components/OnlineSync'
 import { OverviewView } from './components/OverviewView'
+import { PlayerIntelligence } from './components/PlayerIntelligence'
 import { PlayerStrip } from './components/PlayerStrip'
 import { SettingsView } from './components/SettingsView'
 import { Sidebar, type View } from './components/Sidebar'
@@ -24,6 +25,7 @@ const content = {
   overview: { title: 'Visão geral', description: 'Acompanhe sua sessão de análise e retome seu estudo.' },
   analysis: { title: 'Análise de partidas', description: 'Explore posições, revise seus lances e compare linhas com o Stockfish.' },
   review: { title: 'Revisão e fila', description: 'Analise partidas lance a lance, acompanhe a precisão e gerencie a fila persistente.' },
+  intelligence: { title: 'Player Intelligence', description: 'Identifique fraquezas recorrentes, evidências reais, prioridades de estudo e evolução longitudinal.' },
   catalog: { title: 'Banco de partidas', description: 'Importe, encontre e abra suas partidas para estudo.' },
   integrations: { title: 'Integrações', description: 'Sincronize partidas públicas do Chess.com e do Lichess com seu catálogo local.' },
   settings: { title: 'Configurações', description: 'Personalize seu espaço e configure o motor de análise local.' },
@@ -39,6 +41,7 @@ function headerRating(value?: string): string | undefined {
 export function App() {
   const [view, setView] = useState<View>('analysis')
   const [reviewGameId, setReviewGameId] = useState<number | null>(null)
+  const [reviewPly, setReviewPly] = useState<number | null>(null)
   const [onlineRevision, setOnlineRevision] = useState(0)
   const [catalogRevision, setCatalogRevision] = useState(0)
   const [collapsed, setCollapsed] = useState(false)
@@ -589,11 +592,24 @@ export function App() {
           <GameReview
             active={view === 'review'}
             gameId={reviewGameId}
+            initialPly={reviewPly}
             settings={settings}
-            onSelectGameId={(id) => setReviewGameId(id)}
+            onSelectGameId={(id) => { setReviewGameId(id); setReviewPly(null) }}
             onOpenSettings={() => navigate('settings')}
             onOpenCatalog={() => navigate('catalog')}
             onAnalysisCompleted={() => setCatalogRevision((value) => value + 1)}
+          />
+        )}
+        {view === 'intelligence' && (
+          <PlayerIntelligence
+            active={view === 'intelligence'}
+            revision={onlineRevision + catalogRevision}
+            onOpenEvidence={(gameId, ply) => {
+              setReviewGameId(gameId)
+              setReviewPly(ply)
+              navigate('review')
+            }}
+            onOpenReviewQueue={() => navigate('review')}
           />
         )}
         <div hidden={view !== 'catalog'}>

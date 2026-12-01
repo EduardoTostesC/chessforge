@@ -105,6 +105,7 @@ function evalSnapshotToLine(ply: PlyEvaluation | undefined): EngineLine | undefi
 export function GameReview({
   active,
   gameId,
+  initialPly,
   settings,
   onSelectGameId,
   onOpenSettings,
@@ -113,6 +114,7 @@ export function GameReview({
 }: {
   active: boolean
   gameId: number | null
+  initialPly?: number | null
   settings: Settings
   onSelectGameId: (id: number) => void
   onOpenSettings: () => void
@@ -177,11 +179,11 @@ export function GameReview({
     if (!active || !desktopAvailable) return
     void loadQueue()
     if (gameId != null) {
-      setCursor(0)
+      setCursor(initialPly != null && initialPly > 0 ? initialPly : 0)
       setExploration(null)
       void loadDetail(gameId)
     }
-  }, [active, gameId, loadDetail, loadQueue])
+  }, [active, gameId, initialPly, loadDetail, loadQueue])
 
   // Polling leve enquanto há jobs ativos/na fila na tela de revisão.
   useEffect(() => {

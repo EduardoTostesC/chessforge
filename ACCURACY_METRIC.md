@@ -95,7 +95,13 @@ Para impedir falsas capivaradas causadas por comparações entre profundidades i
 
 ---
 
-## 7. Referências
+## 7. Integração com Player Intelligence (`cf-intel-v1`)
+
+Os diagnósticos de longo prazo ([TRAINING_ALGORITHM.md](TRAINING_ALGORITHM.md)) consomem exclusivamente lances com `budget_comparable = true` e `classification != incomplete`, reportando explicitamente quantos lances de baixa confiança foram excluídos, a cobertura percentual de partidas analisadas no recorte, intervalos de confiança de Wilson (95%) para taxas de conversão/recuperação e janelas longitudinais de comparação com o histórico anterior do próprio jogador.
+
+---
+
+## 8. Referências
 
 - [Lichess Accuracy Methodology](https://lichess.org/page/accuracy)
 - [Stockfish UCI & WDL Model](https://official-stockfish.github.io/docs/stockfish-wiki/Useful-data.html)

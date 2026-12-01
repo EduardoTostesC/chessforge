@@ -1,6 +1,7 @@
 pub mod analysis;
 pub mod catalog;
 pub mod engine;
+pub mod intelligence;
 pub mod normalization;
 pub mod online;
 pub mod persistence;
@@ -389,6 +390,21 @@ async fn clear_position_eval_cache(app: AppHandle) -> AppResult<u64> {
     background(move || analysis::cache::clear_eval_cache(&path)).await
 }
 
+#[tauri::command]
+async fn load_player_intelligence(
+    app: AppHandle,
+    query: intelligence::aggregator::IntelligenceQuery,
+) -> AppResult<intelligence::recommender::PlayerIntelligenceReport> {
+    let path = database(&app)?;
+    background(move || intelligence::generate_report(&path, &query)).await
+}
+
+#[tauri::command]
+async fn reindex_player_intelligence(app: AppHandle) -> AppResult<usize> {
+    let path = database(&app)?;
+    background(move || intelligence::indexer::ensure_all_analyzed_games_indexed(&path)).await
+}
+
 pub fn run() {
     let shutdown_started = AtomicBool::new(false);
     let engine_slot = engine::EngineSlot::default();
@@ -436,7 +452,9 @@ pub fn run() {
             cancel_analysis_job,
             cancel_all_analysis_jobs,
             clear_finished_analysis_jobs,
-            clear_position_eval_cache
+            clear_position_eval_cache,
+            load_player_intelligence,
+            reindex_player_intelligence
         ])
         .build(tauri::generate_context!())
         .expect("Falha ao iniciar ChessForge")

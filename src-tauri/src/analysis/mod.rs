@@ -289,8 +289,10 @@ pub fn analyze_game_with_engine(
         },
     )?;
 
-    cache::load_game_analysis(db_path, game_id)?
-        .ok_or_else(|| "Falha ao recarregar análise persistida da partida.".into())
+    let detail = cache::load_game_analysis(db_path, game_id)?
+        .ok_or_else(|| "Falha ao recarregar análise persistida da partida.".to_string())?;
+    let _ = crate::intelligence::indexer::index_game_analysis(db_path, &detail);
+    Ok(detail)
 }
 
 // ============================================================================

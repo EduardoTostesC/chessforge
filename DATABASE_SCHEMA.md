@@ -8,7 +8,8 @@ A versão é registrada em `PRAGMA user_version`. A preparação executa as migr
 - **v4:** adiciona metadados de catálogo (`eco`, `white_elo`, `black_elo`, `time_control`, `search_folded`) com backfill automático.
 - **v5:** adiciona tombstones de exclusão (`deleted_game_sources`).
 - **v6:** adiciona perfis locais (`player_profiles`), múltiplas contas vinculadas (`player_accounts`), preferência `sync_on_startup`, histórico de sincronizações (`sync_runs`), partidas rejeitadas (`sync_rejected_games`), snapshots restauráveis em `deleted_game_sources` e metadados ricos normalizados em `games` e `game_sources` com backfill automático.
-- **v7:** adiciona limites configuráveis de recursos em `application_settings` (`analysis_threads`, `analysis_hash_mb`, `background_analysis_threads`), cache persistente de avaliações (`position_eval_cache`), resultados de análise lance a lance (`game_analyses`, `game_move_analyses`) e fila persistente de processamento (`analysis_queue_jobs`). Aplicativos anteriores não abrem bancos já migrados para a versão 7.
+- **v7:** adiciona limites configuráveis de recursos em `application_settings` (`analysis_threads`, `analysis_hash_mb`, `background_analysis_threads`), cache persistente de avaliações (`position_eval_cache`), resultados de análise lance a lance (`game_analyses`, `game_move_analyses`) e fila persistente de processamento (`analysis_queue_jobs`).
+- **v8:** adiciona as tabelas do **ChessForge Player Intelligence** (`game_intelligence_index` e `move_diagnostic_tags`), persistindo fase da partida, marcos de vantagem/inferioridade, contagem de oportunidades relevantes e múltiplos rótulos verificáveis de erro com confiança e evidência (`intel_version = 'cf-intel-v1'`). Aplicativos anteriores não abrem bancos já migrados para a versão 8.
 
 | Tabela | Conteúdo |
 | --- | --- |
@@ -26,6 +27,8 @@ A versão é registrada em `PRAGMA user_version`. A preparação executa as migr
 | `game_analyses` | Resumo persistido por partida (`UNIQUE (game_id)`): engine, NNUE, `algo_version`, perfil, orçamento, status (`running`/`completed`/`partial`/`cancelled`/`failed`), cobertura %, lances de baixa confiança, precisão e ACPL individuais (com contagem de amostras), contagens por categoria, lances críticos, tempo decorrido, nós totais e acertos de cache |
 | `game_move_analyses` | Avaliação detalhada por meio-lance (`PRIMARY KEY (analysis_id, ply)`): lance UCI/SAN, FEN antes/depois, snapshots de avaliação, profundidades, probabilidades esperadas e perda $\Delta W$, WDL esperado, CPL, precisão, classificação, `best_move_uci`, alternativas MultiPV, motivo objetivo, flags `is_critical`/`low_confidence`/`budget_comparable`, `clock_sec` e `time_spent_sec` |
 | `analysis_queue_jobs` | Fila persistente de análise em lote/individual ordenada por `(status, priority_score DESC, id ASC)` priorizando partidas recentes (`played_at_ms`) e suportando pausa, retomada, cancelamento, `force_reprocess` e recuperação automática de jobs `running` após reinício do aplicativo |
+| `game_intelligence_index` | Índice por análise (`analysis_id`, `game_id`, `intel_version`) registrando marcos de vantagem/inferioridade (`white/black_reached_winning`, `white/black_reached_inferior`) e contagem de oportunidades relevantes por padrão (`opportunities_json`) |
+| `move_diagnostic_tags` | Rótulos verificáveis de erro por meio-lance (`UNIQUE (analysis_id, ply, pattern)`), armazenando `side`, `phase`, `pattern` (19 categorias), `confidence`, `win_pct_loss`, `cpl`, `evidence` textual objetiva, `under_time_pressure` e `intel_version` |
 
 ### Chave canônica do cache de avaliações (`position_eval_cache`)
 

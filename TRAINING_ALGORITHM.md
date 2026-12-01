@@ -1,5 +1,86 @@
-# Algoritmo de treinamento
+# ChessForge Player Intelligence — Algoritmo de Diagnóstico e Priorização (`cf-intel-v1`)
 
-O treinamento adaptativo está planejado para depois da importação e da análise de partidas. Exercícios derivados de partidas deverão passar por validação de legalidade, qualidade pedagógica e alternativas equivalentes antes do agendamento.
+Este documento formaliza o sistema **ChessForge Player Intelligence** (`src-tauri/src/intelligence/*`), projetado para transformar partidas reais e análises Stockfish (`cf-eval-v1`) do jogador em diagnósticos verificáveis, prioridades explicáveis de treinamento e evolução longitudinal.
 
-O plano de estudo poderá combinar tempo disponível, revisões pendentes e deficiências recorrentes em dados reais. Cada recomendação deverá explicar seu critério. Perfis e comparações devem indicar amostra suficiente e incerteza. FSRS é a referência para espaçamento na fase de repertório. [Open Spaced Repetition](https://github.com/open-spaced-repetition)
+> **Princípios obrigatórios:**
+> - **100% local e determinístico:** nenhuma API de IA generativa é necessária para detectar erros, motivos táticos ou prioridades. Qualquer explicação opcional por IA no futuro deverá ser opt-in e estritamente fundamentada nas evidências produzidas pelo motor e pelo classificador determinístico.
+> - **Zero inferência psicológica não observável:** o sistema nunca atribui "tilt", "medo", "preguiça" ou "excesso de confiança". Todos os rótulos baseiam-se em geometria de tabuleiro (`cozy-chess`), variações de avaliação da engine e dados objetivos de relógio (`[%clk ...]`).
+> - **Não equivalência de ratings entre plataformas:** ratings brutos do Chess.com (Glicko-1) e do Lichess (Glicko-2) **jamais são comparados como equivalentes**; são exibidos separadamente por plataforma com aviso explícito sempre que o recorte combina ambas as origens.
+
+---
+
+## 1. Arquitetura modular (`src-tauri/src/intelligence/`)
+
+| Módulo | Responsabilidade |
+| --- | --- |
+| `features.rs` | Extração verificável de características por posição (`cozy-chess`): fase (`Opening`, `Middlegame`, `Endgame`), material, mapas de ataque/defesa, peças penduradas/ameaçadas, segurança do rei (escudo de peões, colunas abertas, atacantes no anel do rei), estrutura de peões (dobrados, isolados, passados), mobilidade/desenvolvimento e indicadores objetivos de relógio. |
+| `tactics.rs` | Detecção geométrica e via replay legal de PV (refutação adversária e melhor alternativa perdida) para: `HangingPiece`, `MaterialLoss`, `Fork`, `Pin`, `Skewer`, `DiscoveredAttack`, `MissedMate` e `UnansweredThreat`. |
+| `classifier.rs` | Classificação **multi-rótulo** sustentada por evidência nos 19 padrões abaixo, registrando confiança individual (`0.40..=0.99`), justificativa factual e contagem de oportunidades relevantes por posição. |
+| `indexer.rs` | Persistência incremental em `game_intelligence_index` e `move_diagnostic_tags` (migração SQLite v8), executada automaticamente ao concluir análises ou sob demanda para partidas v7 ainda não indexadas. |
+| `aggregator.rs` | Auditoria de qualidade/cobertura/compatibilidade, filtros combináveis (modalidade, plataforma, cor, faixa de rating, adversário, abertura, período, fase, disponibilidade de relógio), taxas estatísticas, intervalos de confiança de Wilson (95%), janelas longitudinais e comparação consigo mesmo. |
+| `recommender.rs` | Cálculo explicável da pontuação de prioridade (`0..=100`), encolhimento de amostra pequena, pontos fortes verificados e geração de diagnósticos com referências clicáveis (`game_id`, `ply`) para revisão direta. |
+
+---
+
+## 2. Os 19 padrões diagnosticados e regras verificáveis
+
+Um mesmo erro pode receber **múltiplos rótulos** simultâneos quando cada um possuir evidência independente (ex.: um lance sob pressão do relógio que ignora ameaça prévia, deixa torre pendurada e desperdiça vantagem decisiva). Lances classificados como `best` ou `good` nunca recebem rótulos de erro.
+
+1. `opening_error` — Erro de abertura (`phase == Opening` com $\Delta W \ge 7\%$ ou $\text{CPL} \ge 90$).
+2. `hanging_piece` — Peça (N/B/R/Q) indefesa ou atacada por peça estritamente mais barata após o lance.
+3. `material_loss` — Queda líquida de material $\ge 2{,}0$ peões imediata ou na refutação da engine (até 4 meios-lances).
+4. `fork` — Peça ataca simultaneamente $\ge 2$ alvos valiosos (Rei, peça superior ou peça indefesa) sem poder ser capturada de graça sem xeque.
+5. `pin` — Alinhamento em raio de deslizante contra peça de frente + peça estritamente mais valiosa/Rei atrás sem bloqueios intermediários.
+6. `skewer` — Deslizante ataca Rei/Dama/Torre forçando sua saída e expondo peça valiosa ($\ge 300$ cp) diretamente atrás no mesmo raio.
+7. `discovered_attack` — Saída de peça de casa intermediária libera raio de deslizante aliado contra Rei ou peça inimiga valiosa.
+8. `missed_mate` — Mate forçado perdido para posição sem mate, reversão de mate ou permitir mate forçado em posição jogável.
+9. `unanswered_threat` — Peça já pendurada/ameaçada antes do lance permanece desprotegida após o lance.
+10. `king_safety` — Danos ao escudo de peões do rei, abertura de colunas junto ao rei ou aumento de atacantes no anel do rei.
+11. `pawn_structure` — Criação de novos peões dobrados ou isolados acompanhada de perda de avaliação.
+12. `passed_pawn` — Criação de peão passado adversário, falha de contenção ou perda de peão passado próprio.
+13. `piece_activity` — Queda acentuada de mobilidade ($\ge 4$ casas) ou atraso persistente de desenvolvimento.
+14. `unfavorable_trade` — Captura/troca de peças equivalentes ($\Delta \text{valor} \le 30$ cp) com perda $\Delta W \ge 7\%$.
+15. `advantage_conversion` — Erro ($\Delta W \ge 10\%$) partindo de vantagem clara ($W_{\text{antes}} \ge 75\%$).
+16. `inferior_defense` — Erro ($\Delta W \ge 8\%$) em posição inferior defensável ($5\% \le W_{\text{antes}} \le 30\%$).
+17. `endgame_error` — Imprecisão/erro/capivarada na fase `Endgame`.
+18. `time_management` — Erro/capivarada após lance precipitado ($\le 2\text{ s}$ com $> 25\%$ do relógio restante) ou reflexão excessiva ($\ge \text{clamp}(12\% \cdot T_0,\ 25\text{ s},\ 300\text{ s})$).
+19. `clock_pressure_error` — Erro cometido com tempo restante $\le \text{clamp}(10\% \cdot T_0,\ 15\text{ s},\ 120\text{ s})$ (ou $\le 30\text{ s}$ se $T_0$ for desconhecido).
+
+---
+
+## 3. Critérios matemáticos dos indicadores
+
+Sejam $M$ os lances comparáveis do jogador (`budget_comparable = 1`, excluindo `incomplete`) e $E$ os lances com erro (`inaccuracy`, `mistake` ou `blunder`):
+
+- **Erros por 100 lances:** $\text{E100} = 100 \cdot \frac{E}{M}$.
+- **Erros por oportunidade relevante (padrão $p$):** $\text{EOpp}_p = \frac{n_p}{\max(O_p,\ n_p)}$, onde $O_p$ é o número de posições do recorte em que a condição de oportunidade para $p$ estava presente (ex.: lances em abertura, posições sob pressão de tempo, posições com vantagem $\ge 75\%$, posições com ameaça ativa etc.; quando não há oportunidade restrita, $O_p = M$).
+- **Frequência relativa:** $\text{Share}_p = 100 \cdot \frac{n_p}{E}$.
+- **Gravidade média:** $\overline{\Delta W}_p = \frac{1}{n_p}\sum \Delta W_i$ e $\overline{\text{CPL}}_p$ (quando aplicável).
+- **Taxa de conversão de vantagem:** proporção de partidas concluídas em que o jogador atingiu $\ge +250\text{ cp}$ (ou mate a favor) em ao menos um lance comparável e venceu a partida, acompanhada do **intervalo de confiança de Wilson a 95%** ($z = 1{,}96$):
+  $$\text{IC}_{95\%}(k, n) = \frac{\hat{p} + \frac{z^2}{2n} \pm z\sqrt{\frac{\hat{p}(1-\hat{p})}{n} + \frac{z^2}{4n^2}}}{1 + \frac{z^2}{n}}$$
+- **Taxa de recuperação defensiva:** proporção de partidas concluídas em que o jogador caiu a $\le -250\text{ cp}$ (ou mate contra) e obteve empate ou vitória, também com IC 95% de Wilson.
+- **Evolução longitudinal e comparação consigo mesmo:** as partidas analisadas do recorte são ordenadas cronologicamente e divididas em até 4 janelas equilibradas; a comparação consigo mesmo contrasta a metade mais recente com a metade anterior (exigindo no mínimo 4 partidas analisadas).
+
+---
+
+## 4. Pontuação explicável de prioridade de treinamento (`0..=100`)
+
+Para cada padrão $p$ com $n$ ocorrências em $G$ partidas analisadas:
+
+- **Recorrência ($R$):** $0{,}5 \cdot \min(1, \text{E100}_p / 6) + 0{,}5 \cdot \min(1, \text{EOpp}_p / 0{,}35)$
+- **Gravidade ($S$):** $\min(1, \overline{\Delta W}_p / 25)$
+- **Atualidade ($T$):** fração de ocorrências na metade mais recente das partidas (`0.5` se $G < 4$)
+- **Confiança ($C$):** média da confiança dos detectores nas $n$ ocorrências
+- **Oportunidade de melhoria ($O$):** $\min\left(1, \frac{\sum \Delta W_i}{15 \cdot G}\right)$
+- **Encolhimento de amostra pequena (anti-overfitting):**
+  $$\text{Shrinkage}(n) = \frac{n}{n + 5}$$
+- **Pontuação final:**
+  $$\text{Prioridade}(p) = 100 \cdot \text{Shrinkage}(n) \cdot (0{,}28 R + 0{,}26 S + 0{,}16 T + 0{,}14 C + 0{,}16 O)$$
+
+Amostras com $n < 3$ ou $G < 5$ recebem o selo explícito **"Amostra preliminar (alta incerteza)"** e nunca superam padrões realmente recorrentes.
+
+---
+
+## 5. Próxima evolução (Fase 3 / Fase 4)
+
+- Geração automática de exercícios táticos validados a partir das `evidences` persistidas em `move_diagnostic_tags`, combinados com agendamento espaçado **FSRS** ([Open Spaced Repetition](https://github.com/open-spaced-repetition)) e banco CC0 de puzzles do Lichess.
