@@ -450,6 +450,275 @@ export type PlayerIntelligenceReport = {
   strengths: StrengthItem[]
 }
 
+export type OpeningEntry = {
+  eco: string
+  fullName: string
+  openingName: string
+  variation: string
+  subvariation: string
+  posKey: string
+  pgn: string
+  uciMoves: string[]
+}
+
+export type OpeningDatasetMetadata = {
+  source: string
+  commit: string
+  license: string
+  version: string
+  entryCount: number
+  uniquePositions: number
+}
+
+export type OpeningExplorerQuery = {
+  fen: string
+  repertoireId?: number | null
+  profileId?: number | null
+  ownership?: 'personal' | 'reference' | 'all'
+  modality?: string | null
+  platform?: string | null
+  playerColor?: 'white' | 'black' | null
+  dateFrom?: string | null
+  dateTo?: string | null
+}
+
+export type OpeningContinuationStats = {
+  moveUci: string
+  moveSan: string
+  nextPosKey: string
+  games: number
+  sharePct: number
+  wins: number
+  draws: number
+  losses: number
+  scorePct: number
+  scoreCi: RateWithCi
+  smallSampleWarning: string | null
+  avgOpeningAccuracy: number | null
+  avgWinLoss: number | null
+  avgCpl: number | null
+  avgOpponentRating: number | null
+  opponentRatingNote: string | null
+  isInRepertoire: boolean
+  isRepertoirePreferred: boolean
+  isDeviation: boolean
+  recurrentErrors: number
+}
+
+export type ExplorerGameMatch = {
+  gameId: number
+  white: string
+  black: string
+  whiteElo: number | null
+  blackElo: number | null
+  result: string
+  playedOn: string
+  modality: string
+  platform: string
+  ownership: string
+  playerColor: string | null
+  eco: string
+  openingName: string
+  movePlayedSan: string
+  plyReached: number
+  analysisStatus: string
+}
+
+export type OpeningModalitySummary = {
+  modality: string
+  games: number
+  wins: number
+  draws: number
+  losses: number
+  scorePct: number
+  avgOpeningAccuracy: number | null
+}
+
+export type StudyAlternativeAlert = {
+  posKey: string
+  fen: string
+  eco: string
+  openingName: string
+  games: number
+  errorCount: number
+  avgWinLoss: number
+  reason: string
+  sampleGameId: number
+  samplePly: number
+}
+
+export type OpeningExplorerResult = {
+  posKey: string
+  fen: string
+  opening: OpeningEntry | null
+  totalGames: number
+  analyzedGames: number
+  smallSampleWarning: string | null
+  crossPlatformWarning: string | null
+  continuations: OpeningContinuationStats[]
+  modalityBreakdown: OpeningModalitySummary[]
+  matchingGames: ExplorerGameMatch[]
+  referenceGames: ExplorerGameMatch[]
+  studyAlerts: StudyAlternativeAlert[]
+  repertoirePreferredMoves: string[]
+}
+
+export type BoardMarking = {
+  kind: 'square' | 'arrow'
+  from: string
+  to: string | null
+  color: string
+}
+
+export type RepertoireSummary = {
+  id: number
+  profileId: number | null
+  name: string
+  color: 'white' | 'black'
+  description: string
+  rootFen: string
+  nodeCount: number
+  edgeCount: number
+  referenceCount: number
+  createdAtMs: number
+  updatedAtMs: number
+}
+
+export type RepertoireInput = {
+  id?: number | null
+  profileId?: number | null
+  name: string
+  color: 'white' | 'black'
+  description?: string
+  rootFen?: string | null
+}
+
+export type RepertoireNode = {
+  posKey: string
+  fen: string
+  comment: string
+  markings: BoardMarking[]
+  eco: string
+  openingName: string
+  inDegree: number
+  isTransposition: boolean
+}
+
+export type RepertoireEdge = {
+  id: number
+  parentPosKey: string
+  moveUci: string
+  moveSan: string
+  childPosKey: string
+  isMainline: boolean
+  isPreferred: boolean
+  priorityOrder: number
+  comment: string
+  nag: string
+}
+
+export type RepertoireReferenceGame = {
+  posKey: string
+  gameId: number
+  white: string
+  black: string
+  result: string
+  playedOn: string
+  eco: string
+  note: string
+}
+
+export type RepertoireTree = {
+  repertoire: RepertoireSummary
+  rootPosKey: string
+  nodes: RepertoireNode[]
+  edges: RepertoireEdge[]
+  referenceGames: RepertoireReferenceGame[]
+}
+
+export type RepertoireImportReport = {
+  movesAdded: number
+  transpositionsMerged: number
+  commentsImported: number
+}
+
+export type ExpectedMoveOption = {
+  moveUci: string
+  moveSan: string
+  note: string
+}
+
+export type FsrsIntervalPreview = {
+  againDays: number
+  hardDays: number
+  goodDays: number
+  easyDays: number
+}
+
+export type SrsCard = {
+  id: number
+  repertoireId: number | null
+  posKey: string
+  fen: string
+  color: 'white' | 'black'
+  expectedMoves: ExpectedMoveOption[]
+  explanation: string
+  sourceKind: 'repertoire' | 'opening_error'
+  sourceGameId: number | null
+  sourcePly: number | null
+  eco: string
+  openingName: string
+  algoVersion: string
+  state: 'new' | 'learning' | 'review' | 'relearning'
+  stability: number
+  difficulty: number
+  elapsedDays: number
+  scheduledDays: number
+  reps: number
+  lapses: number
+  lastReviewMs: number | null
+  dueMs: number
+  isDue: boolean
+  intervalPreview: FsrsIntervalPreview
+}
+
+export type SrsDeckSummary = {
+  totalCards: number
+  dueNow: number
+  newCards: number
+  learningCards: number
+  reviewCards: number
+  openingErrorCards: number
+  reviewedToday: number
+  retentionRatePct: number | null
+  algoVersion: string
+  cards: SrsCard[]
+}
+
+export type SubmitSrsReviewResult = {
+  cardId: number
+  correct: boolean
+  matchedMoveSan: string | null
+  expectedMoves: ExpectedMoveOption[]
+  explanation: string
+  schedule: {
+    state: string
+    stability: number
+    difficulty: number
+    retrievability: number
+    scheduledDays: number
+    reps: number
+    lapses: number
+  }
+  nextDueMs: number
+  algoVersion: string
+}
+
+export type SrsSyncCounts = {
+  repertoireCardsSynced: number
+  openingErrorCardsSynced: number
+}
+
 export const defaultSettings: Settings = {
   enginePath: null,
   theme: 'dark',
@@ -526,6 +795,64 @@ export const desktop = {
   loadPlayerIntelligence: (query: IntelligenceQuery) =>
     invoke<PlayerIntelligenceReport>('load_player_intelligence', { query }),
   reindexPlayerIntelligence: () => invoke<number>('reindex_player_intelligence'),
+  getOpeningDatasetMetadata: () => invoke<OpeningDatasetMetadata>('get_opening_dataset_metadata'),
+  exploreOpening: (query: OpeningExplorerQuery) =>
+    invoke<OpeningExplorerResult>('explore_opening', { query }),
+  listRepertoires: () => invoke<RepertoireSummary[]>('list_repertoires'),
+  saveRepertoire: (input: RepertoireInput) => invoke<RepertoireSummary>('save_repertoire', { input }),
+  deleteRepertoire: (id: number) => invoke<void>('delete_repertoire', { id }),
+  loadRepertoireTree: (repertoireId: number) =>
+    invoke<RepertoireTree>('load_repertoire_tree', { repertoireId }),
+  addRepertoireMove: (request: {
+    repertoireId: number
+    parentFen: string
+    moveUci: string
+    comment?: string
+    nag?: string
+    isPreferred?: boolean
+  }) => invoke<RepertoireEdge>('add_repertoire_move', { request }),
+  removeRepertoireEdge: (repertoireId: number, edgeId: number) =>
+    invoke<void>('remove_repertoire_edge', { repertoireId, edgeId }),
+  promoteRepertoireEdge: (repertoireId: number, edgeId: number) =>
+    invoke<void>('promote_repertoire_edge', { repertoireId, edgeId }),
+  updateRepertoireEdge: (
+    repertoireId: number,
+    edgeId: number,
+    comment: string,
+    nag: string,
+    isPreferred: boolean,
+  ) => invoke<void>('update_repertoire_edge', { repertoireId, edgeId, comment, nag, isPreferred }),
+  updateRepertoireNode: (
+    repertoireId: number,
+    posKey: string,
+    comment: string,
+    markings: BoardMarking[],
+  ) => invoke<void>('update_repertoire_node', { repertoireId, posKey, comment, markings }),
+  linkRepertoireReferenceGame: (repertoireId: number, posKey: string, gameId: number, note: string) =>
+    invoke<void>('link_repertoire_reference_game', { repertoireId, posKey, gameId, note }),
+  unlinkRepertoireReferenceGame: (repertoireId: number, posKey: string, gameId: number) =>
+    invoke<void>('unlink_repertoire_reference_game', { repertoireId, posKey, gameId }),
+  importRepertoirePgn: (repertoireId: number, pgn: string) =>
+    invoke<RepertoireImportReport>('import_repertoire_pgn', { repertoireId, pgn }),
+  exportRepertoirePgn: (repertoireId: number) =>
+    invoke<string>('export_repertoire_pgn', { repertoireId }),
+  syncSrsTrainingCards: (repertoireId?: number | null, profileId?: number | null) =>
+    invoke<SrsSyncCounts>('sync_srs_training_cards', {
+      repertoireId: repertoireId ?? null,
+      profileId: profileId ?? null,
+    }),
+  listSrsDeck: (repertoireId?: number | null, sourceKind?: string | null, includeUpcoming = false) =>
+    invoke<SrsDeckSummary>('list_srs_deck', {
+      repertoireId: repertoireId ?? null,
+      sourceKind: sourceKind ?? null,
+      includeUpcoming,
+    }),
+  submitSrsReview: (request: {
+    cardId: number
+    playedMoveUci: string
+    rating: number
+    responseTimeMs: number
+  }) => invoke<SubmitSrsReviewResult>('submit_srs_review', { request }),
   chooseStockfish: () => open({ title: 'Selecionar Stockfish', filters: [{ name: 'Executável Windows', extensions: ['exe'] }] }),
 }
 

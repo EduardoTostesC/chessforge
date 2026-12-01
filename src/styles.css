@@ -561,6 +561,14 @@ label.control { cursor: pointer; }
 .intel-bottom-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
 .intel-strengths-list { display: grid; gap: 10px; }
 .intel-strength-card { padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--raised); }
+.openings-layout, .openings-training-layout { display: grid; gap: 18px; }
+.repertoire-controls { display: grid; gap: 10px; }
+.repertoire-controls input[type="text"], .repertoire-notes-section input[type="text"], .repertoire-notes-section input[type="number"] { min-height: 36px; border: 1px solid var(--line); border-radius: 7px; background: var(--raised); padding: 0 10px; color: var(--text); flex: 1; min-width: 140px; }
+.repertoire-import-box, .repertoire-notes-section { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+.repertoire-import-box textarea, .repertoire-notes-section textarea { width: 100%; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); color: var(--text); padding: 8px 10px; font-family: var(--mono); font-size: 12.5px; resize: vertical; }
+.opening-score-cell { font-size: 12px; white-space: nowrap; }
+.srs-card-body { display: grid; gap: 12px; }
+.srs-scheduled-box { display: grid; gap: 10px; padding-top: 6px; border-top: 1px solid var(--line); }
 @media (max-width: 1050px) {
   .app { --sidebar-width: 204px; }
   .studio-grid { gap: 13px; }

@@ -35,6 +35,13 @@ Auditoria realizada via `cargo metadata --locked` e `package-lock.json` (468 cra
 
 Os avisos completos de todas as dependências diretas de runtime e das dependências transitivas com obrigações específicas acima estão empacotados em [licenses](licenses/) e incluídos no instalador NSIS (`tauri.conf.json`). As peças Staunton SVG (`src/components/ChessPiece.tsx`) são autorais do projeto. Os arquivos de trava (`package-lock.json` e `src-tauri/Cargo.lock`) registram todas as dependências diretas e transitivas.
 
+## Dados abertos e algoritmos incorporados
+
+| Origem | Uso no ChessForge | Versão / Referência | Licença |
+| --- | --- | --- | --- |
+| [Lichess `chess-openings`](https://github.com/lichess-org/chess-openings) | Base oficial de 3.865 aberturas ECO (`a.tsv`–`e.tsv`, `src-tauri/data/lichess-openings/`) | Commit `48a8c0e733facfdc9a3723fe882e51ec28014074` (`2026-11-20`) | **CC0-1.0** (`src-tauri/data/lichess-openings/COPYING.txt`) |
+| [Open Spaced Repetition — FSRS-5](https://github.com/open-spaced-repetition) | Algoritmo de repetição espaçada implementado localmente em Rust puro (`src-tauri/src/openings/fsrs.rs`, versão `fsrs-5-v1`) | Especificação FSRS-5 (19 parâmetros padrão) | **MIT** (compatível) |
+
 ## Stockfish (executável externo)
 
 O Stockfish é usado exclusivamente como executável externo sob **GPLv3**, instalado separadamente pelo usuário. O instalador atual não inclui a engine. Se o Stockfish vier a ser distribuído junto ao aplicativo (Windows ou Mobile), os avisos, o texto da GPLv3 e os meios de obter o código-fonte correspondente do binário exato deverão acompanhar a entrega. [Stockfish](https://github.com/official-stockfish/Stockfish) · [Uso e redistribuição](https://official-stockfish.github.io/docs/stockfish-wiki/Developers.html)

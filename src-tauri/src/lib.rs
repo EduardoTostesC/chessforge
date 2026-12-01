@@ -4,6 +4,7 @@ pub mod engine;
 pub mod intelligence;
 pub mod normalization;
 pub mod online;
+pub mod openings;
 pub mod persistence;
 pub mod profiles;
 
@@ -405,6 +406,219 @@ async fn reindex_player_intelligence(app: AppHandle) -> AppResult<usize> {
     background(move || intelligence::indexer::ensure_all_analyzed_games_indexed(&path)).await
 }
 
+#[tauri::command]
+fn get_opening_dataset_metadata() -> openings::book::OpeningDatasetMetadata {
+    openings::book::opening_book().metadata()
+}
+
+#[tauri::command]
+async fn explore_opening(
+    app: AppHandle,
+    query: openings::explorer::OpeningExplorerQuery,
+) -> AppResult<openings::explorer::OpeningExplorerResult> {
+    let path = database(&app)?;
+    background(move || openings::explorer::explore_opening_position(&path, &query)).await
+}
+
+#[tauri::command]
+async fn list_repertoires(
+    app: AppHandle,
+) -> AppResult<Vec<openings::repertoire::RepertoireSummary>> {
+    let path = database(&app)?;
+    background(move || openings::repertoire::list_repertoires(&path)).await
+}
+
+#[tauri::command]
+async fn save_repertoire(
+    app: AppHandle,
+    input: openings::repertoire::RepertoireInput,
+) -> AppResult<openings::repertoire::RepertoireSummary> {
+    let path = database(&app)?;
+    background(move || openings::repertoire::save_repertoire(&path, input)).await
+}
+
+#[tauri::command]
+async fn delete_repertoire(app: AppHandle, id: i64) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || openings::repertoire::delete_repertoire(&path, id)).await
+}
+
+#[tauri::command]
+async fn load_repertoire_tree(
+    app: AppHandle,
+    repertoire_id: i64,
+) -> AppResult<openings::repertoire::RepertoireTree> {
+    let path = database(&app)?;
+    background(move || openings::repertoire::load_repertoire_tree(&path, repertoire_id)).await
+}
+
+#[tauri::command]
+async fn add_repertoire_move(
+    app: AppHandle,
+    request: openings::repertoire::AddMoveRequest,
+) -> AppResult<openings::repertoire::RepertoireEdge> {
+    let path = database(&app)?;
+    background(move || openings::repertoire::add_repertoire_move(&path, request)).await
+}
+
+#[tauri::command]
+async fn remove_repertoire_edge(app: AppHandle, repertoire_id: i64, edge_id: i64) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || openings::repertoire::remove_repertoire_edge(&path, repertoire_id, edge_id))
+        .await
+}
+
+#[tauri::command]
+async fn promote_repertoire_edge(
+    app: AppHandle,
+    repertoire_id: i64,
+    edge_id: i64,
+) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || openings::repertoire::promote_repertoire_edge(&path, repertoire_id, edge_id))
+        .await
+}
+
+#[tauri::command]
+async fn update_repertoire_edge(
+    app: AppHandle,
+    repertoire_id: i64,
+    edge_id: i64,
+    comment: String,
+    nag: String,
+    is_preferred: bool,
+) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || {
+        openings::repertoire::update_repertoire_edge(
+            &path,
+            repertoire_id,
+            edge_id,
+            &comment,
+            &nag,
+            is_preferred,
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+async fn update_repertoire_node(
+    app: AppHandle,
+    repertoire_id: i64,
+    pos_key: String,
+    comment: String,
+    markings: Vec<openings::repertoire::BoardMarking>,
+) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || {
+        openings::repertoire::update_repertoire_node(
+            &path,
+            repertoire_id,
+            &pos_key,
+            &comment,
+            &markings,
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+async fn link_repertoire_reference_game(
+    app: AppHandle,
+    repertoire_id: i64,
+    pos_key: String,
+    game_id: i64,
+    note: String,
+) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || {
+        openings::repertoire::link_reference_game(&path, repertoire_id, &pos_key, game_id, &note)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn unlink_repertoire_reference_game(
+    app: AppHandle,
+    repertoire_id: i64,
+    pos_key: String,
+    game_id: i64,
+) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || {
+        openings::repertoire::unlink_reference_game(&path, repertoire_id, &pos_key, game_id)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn import_repertoire_pgn(
+    app: AppHandle,
+    repertoire_id: i64,
+    pgn: String,
+) -> AppResult<openings::repertoire::RepertoireImportReport> {
+    let path = database(&app)?;
+    background(move || openings::repertoire::import_pgn_into_repertoire(&path, repertoire_id, &pgn))
+        .await
+}
+
+#[tauri::command]
+async fn export_repertoire_pgn(app: AppHandle, repertoire_id: i64) -> AppResult<String> {
+    let path = database(&app)?;
+    background(move || openings::repertoire::export_repertoire_pgn(&path, repertoire_id)).await
+}
+
+#[tauri::command]
+async fn sync_srs_training_cards(
+    app: AppHandle,
+    repertoire_id: Option<i64>,
+    profile_id: Option<i64>,
+) -> AppResult<openings::training::SrsSyncCounts> {
+    let path = database(&app)?;
+    background(move || {
+        let rep_synced = match repertoire_id {
+            Some(rid) => openings::training::sync_repertoire_srs_cards(&path, rid)?,
+            None => 0,
+        };
+        let _ = openings::explorer::ensure_games_opening_indexed(&path);
+        let err_synced = openings::training::sync_opening_error_srs_cards(&path, profile_id)?;
+        Ok(openings::training::SrsSyncCounts {
+            repertoire_cards_synced: rep_synced,
+            opening_error_cards_synced: err_synced,
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+async fn list_srs_deck(
+    app: AppHandle,
+    repertoire_id: Option<i64>,
+    source_kind: Option<String>,
+    include_upcoming: Option<bool>,
+) -> AppResult<openings::training::SrsDeckSummary> {
+    let path = database(&app)?;
+    background(move || {
+        openings::training::list_srs_deck(
+            &path,
+            repertoire_id,
+            source_kind.as_deref(),
+            include_upcoming.unwrap_or(false),
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+async fn submit_srs_review(
+    app: AppHandle,
+    request: openings::training::SubmitSrsReviewRequest,
+) -> AppResult<openings::training::SubmitSrsReviewResult> {
+    let path = database(&app)?;
+    background(move || openings::training::submit_srs_review(&path, request)).await
+}
+
 pub fn run() {
     let shutdown_started = AtomicBool::new(false);
     let engine_slot = engine::EngineSlot::default();
@@ -454,7 +668,25 @@ pub fn run() {
             clear_finished_analysis_jobs,
             clear_position_eval_cache,
             load_player_intelligence,
-            reindex_player_intelligence
+            reindex_player_intelligence,
+            get_opening_dataset_metadata,
+            explore_opening,
+            list_repertoires,
+            save_repertoire,
+            delete_repertoire,
+            load_repertoire_tree,
+            add_repertoire_move,
+            remove_repertoire_edge,
+            promote_repertoire_edge,
+            update_repertoire_edge,
+            update_repertoire_node,
+            link_repertoire_reference_game,
+            unlink_repertoire_reference_game,
+            import_repertoire_pgn,
+            export_repertoire_pgn,
+            sync_srs_training_cards,
+            list_srs_deck,
+            submit_srs_review
         ])
         .build(tauri::generate_context!())
         .expect("Falha ao iniciar ChessForge")

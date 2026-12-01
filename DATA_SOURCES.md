@@ -7,7 +7,7 @@
 | [Chess.com Published Data API](https://www.chess.com/news/view/published-data-api) | Importação pública de arquivos mensais por nome de usuário (sem senha/token) | Disponível |
 | [API Lichess](https://lichess-org.github.io/api/#tag/Games/operation/apiGamesUser) | Exportação pública de partidas concluídas em NDJSON com PGN, aberturas e relógios | Disponível |
 | [Base aberta Lichess](https://database.lichess.org/#puzzles) e [projeto do exportador](https://github.com/lichess-org/database) | Puzzles sob CC0 | Fase 3 |
-| [Lichess chess-openings](https://github.com/lichess-org/chess-openings) | Nomes ECO e linhas de abertura | Fase 4 |
+| [Lichess chess-openings](https://github.com/lichess-org/chess-openings) | Base oficial ECO (3.865 linhas `a.tsv`–`e.tsv`, licença CC0-1.0, commit `48a8c0e733facfdc9a3723fe882e51ec28014074`) para identificação por lances e transposições | Disponível (embutido localmente) |
 
 ---
 
@@ -46,3 +46,25 @@ O ChessForge **nunca presume que Chess.com, Lichess e FIDE usam critérios idên
   - Limitação oficial: contas com perfil privado ou sem permissão pública retornam erro/lista vazia (o ChessForge não exige token OAuth nas rotinas locais essenciais); partidas muito antigas sem relógios gravados na origem chegam sem tags `[%clk]`.
 
 Na importação futura de puzzles do Lichess, o primeiro lance registrado deve ser aplicado ao FEN de origem antes de exibir a posição ao jogador.
+
+---
+
+## Base oficial de aberturas (`lichess-org/chess-openings`)
+
+- **Origem verificada:** [`https://github.com/lichess-org/chess-openings`](https://github.com/lichess-org/chess-openings)
+- **Versão / Commit SHA:** `48a8c0e733facfdc9a3723fe882e51ec28014074` (`2026-11-20T22:34:56Z`)
+- **Licença:** `CC0-1.0` (Creative Commons Zero v1.0 Universal, texto integral preservado em `src-tauri/data/lichess-openings/COPYING.txt`)
+- **Manifesto de integridade SHA-256:** [`src-tauri/data/lichess-openings/MANIFEST.json`](src-tauri/data/lichess-openings/MANIFEST.json) (3.865 entradas oficiais distribuídas em `a.tsv`–`e.tsv`, embutidas em tempo de compilação via `include_str!` para funcionamento 100% offline no Desktop Windows e no futuro APK Android):
+  - `a.tsv`: `3282e4c9155289a29224f9a85fba0decb46efa35c2fa5e39662d2ac48fb0f793`
+  - `b.tsv`: `2744a3890879bd9dce79093147fe5b6c3a9d9d42a3388af698e67b6829be1c48`
+  - `c.tsv`: `447bbd4b15d68067b150faf12bf66aa14b18582cf80d736aaa7c0081131806ef`
+  - `d.tsv`: `1cf4057a8aece94f27bb3f278ad410ee2844831a642364eeceaafa091dbcceda`
+  - `e.tsv`: `48c6f6645b031a5937c8386839debab0e2e48837251687ba1afb6369677f8546`
+  - `COPYING.txt`: `a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499`
+
+### Regra explícita de equivalência posicional (Transposições vs. Cache da Engine)
+
+O ChessForge mantém **duas regras distintas e explicitamente separadas**:
+
+1. **Equivalência de abertura/repertório (`repertoire_pos_key` em `src-tauri/src/openings/book.rs`):** usa os **4 primeiros campos da FEN canônica** normalizada pelo `cozy-chess` (*posicionamento das peças, vez de jogar, direitos de roque e casa de en passant legalmente capturável*), ignorando a ordem dos lances, o relógio de 50 lances e o número do lance. Isso unifica transposições legítimas (por exemplo, `1. d4 Nf6 2. c4 e6 3. Nc3 Bb4` e `1. c4 e6 2. Nc3 Nf6 3. d4 Bb4` → `E20 Nimzo-Indian Defense`) no explorador e no grafo dirigido acíclico do repertório sem duplicar subárvores.
+2. **Equivalência completa para cache da engine (`position_eval_cache` em `DATABASE_SCHEMA.md`):** combina os 4 campos da FEN + `halfmove_clock` exato + `history_fingerprint` (SHA-256 do segmento desde o último lance irreversível) + engine + rede NNUE + opções + orçamento + `cf-eval-v1`, preservando rigorosamente a **regra dos 50 lances** e a **repetição tripla**.

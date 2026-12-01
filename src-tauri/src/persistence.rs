@@ -31,6 +31,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/006_profiles_history_and_normalization.sql"),
     include_str!("../migrations/007_analysis_engine_queue_and_cache.sql"),
     include_str!("../migrations/008_player_intelligence.sql"),
+    include_str!("../migrations/009_opening_intelligence_and_fsrs.sql"),
 ];
 pub const MAX_PGN_BYTES: usize = 256 * 1024;
 

@@ -9,6 +9,7 @@ import { GameReview } from './components/GameReview'
 import { MoveHistory, type ExplorationState } from './components/MoveHistory'
 import { NotationDialog } from './components/NotationDialog'
 import { OnlineSync } from './components/OnlineSync'
+import { OpeningIntelligence } from './components/OpeningIntelligence'
 import { OverviewView } from './components/OverviewView'
 import { PlayerIntelligence } from './components/PlayerIntelligence'
 import { PlayerStrip } from './components/PlayerStrip'
@@ -26,6 +27,7 @@ const content = {
   analysis: { title: 'Análise de partidas', description: 'Explore posições, revise seus lances e compare linhas com o Stockfish.' },
   review: { title: 'Revisão e fila', description: 'Analise partidas lance a lance, acompanhe a precisão e gerencie a fila persistente.' },
   intelligence: { title: 'Player Intelligence', description: 'Identifique fraquezas recorrentes, evidências reais, prioridades de estudo e evolução longitudinal.' },
+  openings: { title: 'Aberturas e repertório', description: 'Explore aberturas com transposições, construa repertórios persistentes e treine com FSRS-5.' },
   catalog: { title: 'Banco de partidas', description: 'Importe, encontre e abra suas partidas para estudo.' },
   integrations: { title: 'Integrações', description: 'Sincronize partidas públicas do Chess.com e do Lichess com seu catálogo local.' },
   settings: { title: 'Configurações', description: 'Personalize seu espaço e configure o motor de análise local.' },
@@ -610,6 +612,28 @@ export function App() {
               navigate('review')
             }}
             onOpenReviewQueue={() => navigate('review')}
+          />
+        )}
+        {view === 'openings' && (
+          <OpeningIntelligence
+            active={view === 'openings'}
+            revision={onlineRevision + catalogRevision}
+            onOpenGameReview={(gameId, ply) => {
+              setReviewGameId(gameId)
+              setReviewPly(ply ?? null)
+              navigate('review')
+            }}
+            onOpenGameBoard={async (gameId) => {
+              try {
+                const pgn = await desktop.loadCatalogGame(gameId)
+                const game = importStudy(pgn, 'pgn')
+                setReviewGameId(gameId)
+                updateStudy(game, 0)
+                navigate('analysis')
+              } catch (error) {
+                setMessage({ text: describeError(error), error: true })
+              }
+            }}
           />
         )}
         <div hidden={view !== 'catalog'}>

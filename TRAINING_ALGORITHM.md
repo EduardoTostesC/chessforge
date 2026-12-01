@@ -81,6 +81,29 @@ Amostras com $n < 3$ ou $G < 5$ recebem o selo explícito **"Amostra preliminar 
 
 ---
 
-## 5. Próxima evolução (Fase 3 / Fase 4)
+## 5. Revisão espaçada ativa de repertório e erros de abertura — FSRS-5 (`fsrs-5-v1`)
 
-- Geração automática de exercícios táticos validados a partir das `evidences` persistidas em `move_diagnostic_tags`, combinados com agendamento espaçado **FSRS** ([Open Spaced Repetition](https://github.com/open-spaced-repetition)) e banco CC0 de puzzles do Lichess.
+O módulo **ChessForge Opening Intelligence** (`src-tauri/src/openings/fsrs.rs` e `src-tauri/src/openings/training.rs`) implementa deterministicamente em Rust puro o algoritmo **FSRS-5** ([Open Spaced Repetition](https://github.com/open-spaced-repetition), licença MIT compatível, 19 pesos padrão `FSRS5_DEFAULT_WEIGHTS`), registrando `algo_version = 'fsrs-5-v1'` em cada cartão (`srs_cards`) e em cada revisão (`srs_review_logs`).
+
+### 5.1 Equações centrais do FSRS-5
+
+- **Retenção prevista (curva de esquecimento em lei de potência, fator $F = 19/81$, decaimento $C = -0{,}5$):**
+  $$R(t, S) = \left(1 + \frac{19}{81}\cdot\frac{t}{S}\right)^{-0{,}5}$$
+  onde $t$ é o tempo decorrido em dias e $S$ é a estabilidade (em dias), ancorada em $R(S, S) = 0{,}90$.
+- **Intervalo agendado para retenção alvo $R_d = 0{,}90$:**
+  $$I(S, R_d) = \operatorname{clamp}\!\left(\operatorname{round}\!\left(\frac{S}{F}\cdot\left(R_d^{-2} - 1\right)\right),\ 1,\ 36500\right)$$
+- **Primeira revisão (estado `New`):** $S_0(G) = w_{G-1}$ ($G \in \{1\text{ (Novamente)}, 2\text{ (Difícil)}, 3\text{ (Bom)}, 4\text{ (Fácil)}\}$) e dificuldade inicial $D_0(G) = \operatorname{clamp}(w_4 - e^{w_5(G-1)} + 1,\ 1,\ 10)$.
+- **Revisões subsequentes:** atualiza a dificuldade com reversão à média em direção a $D_0(4)$ e amortecimento linear; em acerto ($G \in \{2, 3, 4\}$) aplica o ganho de estabilidade do FSRS-5 (ou fórmula de mesmo dia quando $t < 1$ dia); em lapso ($G = 1$) aplica a fórmula de estabilidade pós-lapso e incrementa `lapses`.
+
+### 5.2 Validação de alternativas equivalentes e integração com erros reais
+
+1. **Cartões de repertório (`source_kind = 'repertoire'`):** agrupam todos os lances marcados como `is_preferred = 1` em um nó do repertório da cor do jogador (aceitando múltiplas respostas válidas equivalentes configuradas pelo usuário na mesma posição).
+2. **Cartões de erros reais de abertura (`source_kind = 'opening_error'`):** sincronizados diretamente das partidas analisadas (`move_diagnostic_tags` com `pattern = 'opening_error'` ou `phase = 'Opening'`). Além do melhor lance da engine (`best_move_uci`), qualquer alternativa MultiPV legal cuja diferença de probabilidade esperada frente à melhor opção seja $\le 1{,}5\%$ de $\Delta W$ é aceita como **alternativa equivalente**, evitando falsos negativos em posições com múltiplas boas continuações.
+3. **Fluxo ativo no tabuleiro:** o aplicativo exibe a posição na orientação do jogador, solicita o lance diretamente no tabuleiro, valida legalidade via `cozy-chess` contra `expected_moves`, exibe explicação objetiva (abertura ECO, comentário ou motivo/alternativas da engine), oferece avaliação FSRS-5 com prévia real de intervalos e persiste o log completo em `srs_review_logs`.
+
+---
+
+## 6. Próxima evolução (Fase 3 / Fase 5)
+
+- Importação incremental do banco CC0 de puzzles táticos do Lichess e geração automática de exercícios táticos das demais categorias de `move_diagnostic_tags` sobre o mesmo motor `srs_cards` / FSRS-5 já persistido na migração v9.
+- Plano de treinamento adaptável ao tempo disponível, calendário de estudo e relatórios periódicos exportáveis (restante da Fase 5).
