@@ -4,10 +4,11 @@ import type { Square } from 'chess.js'
 import { AcademyView } from './components/AcademyView'
 import { AdaptiveCoachView } from './components/AdaptiveCoachView'
 import { Board } from './components/Board'
-import { EnginePanel, profiles, type Profile } from './components/EnginePanel'
+import { EnginePanel, resolveProfileOptions, type AnyEngineProfile } from './components/EnginePanel'
 import { EvalBar } from './components/EvalBar'
 import { GameCatalog } from './components/GameCatalog'
 import { GameReview } from './components/GameReview'
+import { MobileBottomNav } from './components/MobileBottomNav'
 import { MoveHistory, type ExplorationState } from './components/MoveHistory'
 import { NotationDialog } from './components/NotationDialog'
 import { OnlineSync } from './components/OnlineSync'
@@ -19,7 +20,19 @@ import { SettingsView } from './components/SettingsView'
 import { Sidebar, type View } from './components/Sidebar'
 import { appendMove, importStudy, newStudy, parseUciArrow, positionAt, positionLabel, type Format, type Promotion } from './domain/chess'
 import { computeMaterial } from './domain/material'
-import { defaultSettings, describeError, desktop, desktopAvailable, type Analysis, type Settings, type Workspace } from './infrastructure/desktop'
+import {
+  defaultSettings,
+  describeError,
+  desktop,
+  desktopAvailable,
+  detectPlatformCapabilities,
+  fetchNativePlatformInfo,
+  type Analysis,
+  type PlatformInfo,
+  type Settings,
+  type Workspace,
+} from './infrastructure/desktop'
+import { mobileThermalController, registerBackgroundPause } from './infrastructure/mobile-engine'
 import { syncPublicGames } from './infrastructure/sync'
 import '@fontsource-variable/instrument-sans'
 import '@fontsource-variable/geist-mono'
@@ -46,6 +59,10 @@ function headerRating(value?: string): string | undefined {
 
 export function App() {
   const [view, setView] = useState<View>('analysis')
+  const [platformInfo, setPlatformInfo] = useState<PlatformInfo | null>(null)
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false)
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine))
+  const [thermalNotice, setThermalNotice] = useState<string | null>(null)
   const [academyCategory, setAcademyCategory] = useState<string | null>(null)
   const [reviewGameId, setReviewGameId] = useState<number | null>(null)
   const [reviewPly, setReviewPly] = useState<number | null>(null)
@@ -64,7 +81,7 @@ export function App() {
   const [flipped, setFlipped] = useState(false)
   const [showNotation, setShowNotation] = useState(false)
   const [showReset, setShowReset] = useState(false)
-  const [profile, setProfile] = useState<Profile>('Padrão')
+  const [profile, setProfile] = useState<AnyEngineProfile>('Padrão')
   const [autoAnalyze, setAutoAnalyze] = useState(false)
   const [status, setStatus] = useState<'idle' | 'running' | 'cancelling'>('idle')
   const [result, setResult] = useState<{ fen: string; data: Analysis } | null>(null)
@@ -112,9 +129,66 @@ export function App() {
     })
   }, [fen, profile])
 
+  const platformCaps = useMemo(() => detectPlatformCapabilities(platformInfo), [platformInfo])
+  const effectiveEngineConfigured = Boolean(
+    settings.enginePath || (platformCaps.isMobile && platformInfo?.embeddedEngineAvailable),
+  )
+
   useEffect(() => {
     document.documentElement.dataset.theme = settings.theme
   }, [settings.theme])
+
+  useEffect(() => {
+    if (!desktopAvailable) return
+    let active = true
+    void fetchNativePlatformInfo().then((info) => {
+      if (!active || !info) return
+      setPlatformInfo(info)
+      if (info.isMobile) {
+        setProfile('Equilibrado')
+      }
+    })
+    return () => { active = false }
+  }, [])
+
+  // Monitora conectividade (offline-first explícito) e pausa automática da engine em segundo plano.
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true)
+    const onOffline = () => setIsOnline(false)
+    window.addEventListener('online', onOnline)
+    window.addEventListener('offline', onOffline)
+    const unregPause = registerBackgroundPause(() => {
+      if (statusRef.current !== 'idle') stopAnalysis(false)
+    })
+    return () => {
+      window.removeEventListener('online', onOnline)
+      window.removeEventListener('offline', onOffline)
+      unregPause()
+    }
+  }, [stopAnalysis])
+
+  // Suporte ao botão Voltar do Android (fecha diálogos/gavetas antes de voltar à aba principal).
+  useEffect(() => {
+    const onPopState = () => {
+      if (showNotation) {
+        setShowNotation(false)
+        return
+      }
+      if (showReset) {
+        setShowReset(false)
+        return
+      }
+      if (mobileMoreOpen) {
+        setMobileMoreOpen(false)
+        return
+      }
+      if (view !== 'analysis') {
+        setView('analysis')
+      }
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [showNotation, showReset, mobileMoreOpen, view])
 
   useEffect(() => {
     if (!desktopAvailable) return
@@ -211,11 +285,19 @@ export function App() {
       ]
       : study.moves.slice(0, cursor).map((move) => move.lan)
     const history = uciMoves.length > 0 ? { rootFen: study.root, moves: uciMoves } : undefined
-    const baseOptions = profiles[profile]
-    const boundedOptions = {
+    const baseOptions = resolveProfileOptions(profile, platformCaps.isMobile)
+    let boundedOptions = {
       ...baseOptions,
       threads: Math.min(baseOptions.threads, settings.analysisThreads ?? baseOptions.threads),
       hashMb: Math.min(baseOptions.hashMb, settings.analysisHashMb ?? baseOptions.hashMb),
+    }
+    if (platformCaps.isMobile) {
+      const thermal = await mobileThermalController.evaluateState()
+      setThermalNotice(thermal.reason)
+      boundedOptions = mobileThermalController.applyThermalBudget(boundedOptions, thermal)
+      mobileThermalController.markSearchStarted()
+    } else {
+      setThermalNotice(null)
     }
     autoSkipKey.current = null
     setResult(null)
@@ -254,6 +336,9 @@ export function App() {
         setEngineError(text)
       }
     } finally {
+      if (platformCaps.isMobile) {
+        mobileThermalController.markSearchFinished()
+      }
       if (runToken.current === run) {
         activeRequestId.current = null
         statusRef.current = 'idle'
@@ -327,7 +412,15 @@ export function App() {
     if (next !== 'analysis' && statusRef.current !== 'idle') {
       stopAnalysis(false)
     }
+    if (next !== view && typeof window !== 'undefined' && window.history?.pushState) {
+      try {
+        window.history.pushState({ view: next }, '')
+      } catch {
+        // Ignora ambientes sem history.pushState mutável.
+      }
+    }
     setView(next)
+    setMobileMoreOpen(false)
     setMessage(null)
   }
 
@@ -438,12 +531,17 @@ export function App() {
   const whiteRating = headerRating(study.headers.WhiteElo)
   const blackRating = headerRating(study.headers.BlackElo)
 
-  return <div className={`app ${collapsed ? 'sidebar-collapsed' : ''}`} data-theme={settings.theme}>
+  return <div className={`app ${collapsed ? 'sidebar-collapsed' : ''} ${platformCaps.isMobile ? 'is-mobile' : ''}`} data-theme={settings.theme}>
     <Sidebar view={view} setView={navigate} collapsed={collapsed} toggle={() => setCollapsed(!collapsed)} />
     <div className="main-column">
       <header className="topbar">
         <p className="breadcrumb"><span>Estúdio</span><ChevronRight size={13} /><strong>{content[view].title}</strong></p>
-        <span className="local-status"><span />{startupSyncText || (desktopAvailable ? 'Modo local' : 'Prévia no navegador')}</span>
+        <span className="local-status">
+          <span />
+          {!isOnline
+            ? 'Offline · Modo local'
+            : (startupSyncText || (desktopAvailable ? (platformCaps.isAndroid ? 'Android local' : 'Modo local') : 'Prévia no navegador'))}
+        </span>
       </header>
       <main>
         <header className="page-heading">
@@ -542,7 +640,9 @@ export function App() {
               fen={fen}
               turn={position.turn()}
               status={status}
-              configured={Boolean(settings.enginePath)}
+              configured={effectiveEngineConfigured}
+              isMobile={platformCaps.isMobile}
+              thermalNotice={thermalNotice}
               result={activeResult}
               error={engineError}
               profile={profile}
@@ -685,7 +785,7 @@ export function App() {
                 return
               }
               try {
-                const base = profiles[profile]
+                const base = resolveProfileOptions(profile, platformCaps.isMobile)
                 const bounded = {
                   ...base,
                   threads: Math.min(base.threads, settings.analysisThreads ?? base.threads),
@@ -718,11 +818,23 @@ export function App() {
         <div hidden={view !== 'integrations'}>
           <OnlineSync onCatalog={() => navigate('catalog')} onRefresh={() => setOnlineRevision((revision) => revision + 1)} />
         </div>
-        {view === 'settings' && <SettingsView settings={settings} busy={loading || settingsBusy}
+        {view === 'settings' && <SettingsView
+          settings={settings}
+          busy={loading || settingsBusy}
           engineBusy={status !== 'idle'}
-          onChoose={() => updateSettings(settings, true)} onChange={updateSettings} />}
+          platformCaps={platformCaps}
+          platformInfo={platformInfo}
+          onChoose={() => updateSettings(settings, true)}
+          onChange={updateSettings}
+        />}
       </main>
     </div>
+    <MobileBottomNav
+      view={view}
+      moreOpen={mobileMoreOpen}
+      onSelect={navigate}
+      onToggleMore={setMobileMoreOpen}
+    />
     {showNotation && <NotationDialog onClose={() => setShowNotation(false)} onImport={importNotation} study={study} fen={fen} />}
     {showReset && <ResetDialog onClose={() => setShowReset(false)} onReset={() => {
       updateStudy(newStudy(), 0)

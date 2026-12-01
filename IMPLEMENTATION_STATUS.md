@@ -1,29 +1,27 @@
 # Estado da implementação
 
-## ChessForge — Academy + Adaptive Coach + Opening Intelligence + Player Intelligence (`feat/academy-adaptive-coach`)
+## ChessForge — Android Tauri 2 + Academy + Adaptive Coach + Opening & Player Intelligence (`feat/android-mobile-tauri2`)
 
-Sobre os marcos anteriores (baseline `0.4.1`, perfis/histórico pessoal, análise persistente `cf-eval-v1`, **Player Intelligence** `cf-intel-v1` e **Opening Intelligence** `lichess-eco-48a8c0e-v1` + `fsrs-5-v1`), este incremento entrega a **ChessForge Academy** e o **ChessForge Adaptive Coach (`cf-coach-v1`)**, fechando o ciclo completo de diagnóstico → exercícios verificados → prática ativa → planejamento adaptativo offline.
+Sobre as entregas anteriores (Windows `0.4.1`, perfis/sync, análise persistente `cf-eval-v1`, **Player Intelligence** `cf-intel-v1`, **Opening Intelligence** e **Academy / Adaptive Coach** `cf-coach-v1`), este incremento estabelece a **versão Android no mesmo repositório Tauri 2**, mantendo intacta a compatibilidade com o aplicativo Windows x64.
 
 | Área | Implementado e verificado |
 | --- | --- |
-| ChessForge Academy (`src-tauri/src/academy/*`, SQLite v10, `AcademyView.tsx`) | Importação streaming incremental (`.csv` e `.csv.zst` via `ruzstd` MIT) da base aberta Lichess CC0 (arquivo local ou subconjunto remoto limitado, aplicando `Moves[0]` ao FEN antes da apresentação), currículo didático original ChessForge sem cópia comercial (`curriculum.rs`), gerador de exercícios das próprias partidas com os 7 critérios de verificação (`generator.rs`), laboratórios (Tática, Cálculo sem mover peças, Finais, Defesa, Conversão de vantagens, Partidas próprias, Revisões espaçadas FSRS-5), avaliação completa (acerto, erro, tempo, tentativas, dicas, dificuldade, alternativas equivalentes e retenção) e prática contra Stockfish a partir de posições específicas (`evaluator.rs`) |
-| ChessForge Adaptive Coach (`src-tauri/src/coach/mod.rs`, SQLite v10, `AdaptiveCoachView.tsx`) | Perfil configurável (tempo diário, dias de treino, modalidade competitiva, objetivo sem promessa de rating, próximo torneio, preferências de estudo e metas semanais), alocação matemática `cf-coach-v1` baseada em recorrência/gravidade/confiança/backlog FSRS-5/torneio, rotinas diárias, semanais e marcos mensais, adaptação automática após novas partidas/erros/revisões, registro de sessões e relatório de evolução e aderência |
-| ChessForge Opening Intelligence e FSRS-5 (`src-tauri/src/openings/*`, SQLite v9, `OpeningIntelligence.tsx`) | Base oficial CC0 `lichess-org/chess-openings` verificada por SHA-256 (3.865 linhas), identificação por lances e transposição com normalização legal de *en passant*, explorador local, árvore de repertório persistente com PGN aninhado `(...)` e treino ativo FSRS-5 |
-| ChessForge Player Intelligence (`src-tauri/src/intelligence/*`, SQLite v8, `PlayerIntelligence.tsx`) | Extração de características, detecção tática geométrica + PV, classificação multi-rótulo em 19 padrões, IC 95% de Wilson, separação de ratings Chess.com vs Lichess e prioridades explicáveis com encolhimento de amostra pequena |
-| Engine UCI Persistente, Análise e Histórico Pessoal (`engine.rs`, `analysis/*`, `online/*`, `catalog.rs`) | Sessão Stockfish persistente (`EngineBackend`), streaming `Channel`, fila persistente, cache SHA-256, métricas `cf-eval-v1`, perfis locais, múltiplas contas e sincronização incremental |
+| Fundação Android e Multiplataforma (`Cargo.toml`, `lib.rs`, `tauri.android.conf.json`, `platform.ts`, `src-tauri/gen/android`) | Biblioteca compartilhada (`staticlib`, `cdylib`, `rlib`) + `#[cfg_attr(mobile, tauri::mobile_entry_point)]`, configurações separadas preservando `app.chessforge.desktop` no Windows, `reqwest` com `rustls` no Android (`aarch64-linux-android`), `detectPlatformCapabilities` + `get_platform_info`, SAF (`import_lichess_puzzles_text`, `exportTextDocument`), `BUILD_ANDROID.md`, workflow `.github/workflows/android.yml` e compilação real de APKs `arm64-v8a` |
+| Interface Mobile e Tabuleiro Pointer Events (`Board.tsx`, `MobileBottomNav.tsx`, `EvalBar.tsx`, `styles.css`, `App.tsx`) | Migração completa de HTML5 Drag-and-Drop para **Pointer Events** (tap-to-move, arraste com dedo, `pointercancel`, teclado e botão direito preservados), navegação inferior com gaveta tátil, retrato (barra de avaliação horizontal + tabuleiro largura total) e paisagem, safe areas (`viewport-fit=cover`), promoção tátil, botão Voltar (`popstate`) e status Offline |
+| Engine Mobile e Ciclo de Vida (`engine.rs`, `mobile-engine.ts`, `EnginePanel.tsx`, `SettingsView.tsx`) | `AndroidNativeLibraryBackend` compatível com W^X/SELinux (`libstockfish.so` em `nativeLibraryDir`), perfis `Econômico`/`Equilibrado`/`Profundo`, pausa em segundo plano (`visibilitychange`/`pagehide`), redução térmica/bateria (`MobileThermalController`) e comparativo técnico WASM vs. NDK em [MOBILE.md](MOBILE.md) |
+| ChessForge Academy, Adaptive Coach, Opening & Player Intelligence, Análise e Sync | Integralmente compartilhados entre Desktop e Android sobre SQLite v10 (`academy/*`, `coach/*`, `openings/*`, `intelligence/*`, `analysis/*`, `online/*`, `catalog.rs`) |
 
 ## Verificações executadas
 
 - **`npm run build`:** `tsc --noEmit` + `vite build` aprovados sem erros.
-- **`npm test` (Vitest):** 20 testes aprovados em 4 arquivos.
-- **`npm run test:e2e` (Playwright):** 13 fluxos aprovados no Microsoft Edge (incluindo `tests/academy-coach.spec.ts`, `tests/openings.spec.ts`, `tests/intelligence.spec.ts`, `tests/review.spec.ts` e streaming `Channel`).
+- **`npm test` (Vitest):** 22 testes aprovados em 5 arquivos (incluindo `mobile-engine.test.ts`).
+- **`npm run test:e2e` (Playwright):** 14 fluxos aprovados no Microsoft Edge (incluindo `tests/mobile.spec.ts` em retrato 390×844 e paisagem 844×390).
 - **`cargo fmt --check` e `cargo clippy --locked --all-targets -- -D warnings`:** aprovados com 0 avisos.
-- **`cargo test --locked`:** 38 testes unitários + 24 testes de integração nativa real (`academy_and_coach.rs`, `opening_intelligence.rs`, `player_intelligence.rs`, `analysis_subsystem.rs`, `native_integration.rs`, `personal_history_sync.rs`).
-- **Stockfish 19 oficial real (`cargo test --locked -- --ignored --nocapture`):** 2/2 testes aprovados com benchmarks reais documentados em [TESTING.md](TESTING.md).
-- **Auditorias e empacotamento:** `npm audit --audit-level=low` (0 vulnerabilidades), `cargo audit --file src-tauri/Cargo.lock` (0 vulnerabilidades, 0 yanked) e build Windows NSIS (`npm run tauri -- build --bundles nsis`).
+- **`cargo test --locked`:** 39 testes unitários + 24 testes de integração nativa real (63/63 aprovados; 2 testes Stockfish `--ignored` preservados).
+- **Auditorias e empacotamento Windows + Android:** `npm audit --audit-level=low` (0 vulnerabilidades), `cargo audit --file src-tauri/Cargo.lock` (0 vulnerabilidades, 0 yanked), build Windows NSIS (`tauri.windows.conf.json`) e build real de APK Android `arm64-v8a` (`tauri.android.conf.json`).
 
 ## Limites conhecidos e pendências reais
 
-- **Pendência jurídica do projeto próprio:** falta arquivo `LICENSE` na raiz e campo `license` nos manifestos (aguardando decisão do proprietário).
-- **Verificações em ambiente externo pendentes:** execução manual da janela nativa WebView2 e do instalador NSIS em máquina Windows limpa, download ao vivo de subconjunto da base `database.lichess.org`, sincronização ao vivo contra APIs do Chess.com/Lichess e implementação do alvo mobile Android APK sobre `EngineBackend`.
-- **Próximas fases do roadmap:** ferramentas profissionais (Zobrist/FTS5/Syzygy/backup na Fase 6) e alvo Mobile Android/iOS (Fase 7).
+- **Validação em emulador / dispositivo Android físico pendente (`adb devices` vazio neste ambiente):** a versão Android **não** deve ser considerada validada em hardware apenas pela compilação do APK; permanecem pendentes testes presenciais de instalação, abertura, SQLite entre reinícios, SAF nativo, `rustls` ao vivo, rotação física, memória/bateria e execução real de `libstockfish.so` em aparelho ARM64.
+- **Stockfish embarcado no APK:** o APK padrão não inclui `libstockfish.so` (evitando redistribuição GPLv3 sem pacote-fonte correspondente); o guia de compilação NDK e obrigações GPLv3 está em [BUILD_ANDROID.md](BUILD_ANDROID.md) e [MOBILE.md](MOBILE.md).
+- **Pendência jurídica do projeto próprio:** falta arquivo `LICENSE` na raiz (aguardando decisão do proprietário) e validação manual do instalador NSIS em máquina Windows limpa.

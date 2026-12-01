@@ -194,6 +194,77 @@ impl EngineBackend for DesktopProcessBackend {
     }
 }
 
+/// Backend Android compatível com W^X e SELinux: executa exclusivamente a biblioteca nativa
+/// `libstockfish*.so` empacotada pelo APK em `applicationInfo.nativeLibraryDir` (jamais `.exe`
+/// nem arquivos graváveis pelo usuário), mantendo limites rígidos de CPU/RAM mobile.
+#[derive(Default)]
+pub struct AndroidNativeLibraryBackend;
+
+impl AndroidNativeLibraryBackend {
+    /// Localiza automaticamente `libstockfish.so` no diretório `nativeLibraryDir` do APK Android.
+    pub fn detect_embedded_library() -> Option<String> {
+        if let Ok(dir) = std::env::var("CHESSFORGE_ANDROID_NATIVE_LIB_DIR") {
+            let candidate = Path::new(dir.trim()).join("libstockfish.so");
+            if candidate.is_file() {
+                return Some(candidate.to_string_lossy().into_owned());
+            }
+        }
+        #[cfg(target_os = "android")]
+        {
+            if let Ok(maps) = std::fs::read_to_string("/proc/self/maps") {
+                for line in maps.lines() {
+                    if let Some(idx) = line.find("libchessforge.so") {
+                        let prefix = line[..idx].trim();
+                        if let Some(path_start) = prefix.rfind(' ') {
+                            let dir = Path::new(prefix[path_start + 1..].trim());
+                            let candidate = dir.join("libstockfish.so");
+                            if candidate.is_file() {
+                                return Some(candidate.to_string_lossy().into_owned());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    pub fn validate_android_library_path(target: &str) -> AppResult<()> {
+        let path = Path::new(target.trim());
+        let file_name = path
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or_default();
+        if !path.is_absolute()
+            || !file_name.starts_with("libstockfish")
+            || !file_name.ends_with(".so")
+            || !path.is_file()
+        {
+            return Err(
+                "No Android, a engine nativa deve ser a biblioteca libstockfish.so empacotada no APK (sandbox W^X)."
+                    .into(),
+            );
+        }
+        Ok(())
+    }
+}
+
+impl EngineBackend for AndroidNativeLibraryBackend {
+    fn name(&self) -> &'static str {
+        "android-native-lib-uci"
+    }
+
+    fn validate_target(&self, executable: &str) -> AppResult<()> {
+        Self::validate_android_library_path(executable)
+    }
+
+    fn start(&self, config: &BackendLaunchConfig) -> AppResult<Box<dyn EngineSession>> {
+        Self::validate_android_library_path(&config.executable)?;
+        let session = ProcessSession::start(&config.executable)?;
+        Ok(Box::new(session))
+    }
+}
+
 struct ProcessSession {
     child: Child,
     input: ChildStdin,
@@ -1026,7 +1097,14 @@ pub struct EngineSlot {
 
 impl Default for EngineSlot {
     fn default() -> Self {
-        Self::with_backend(Arc::new(DesktopProcessBackend))
+        #[cfg(target_os = "android")]
+        {
+            Self::with_backend(Arc::new(AndroidNativeLibraryBackend))
+        }
+        #[cfg(not(target_os = "android"))]
+        {
+            Self::with_backend(Arc::new(DesktopProcessBackend))
+        }
     }
 }
 
@@ -2031,5 +2109,26 @@ mod tests {
         // Processo persistente mantido sem precisar reiniciar após `stop` limpo.
         assert_eq!(backend.starts.load(Ordering::SeqCst), 1);
         slot.shutdown();
+    }
+
+    #[test]
+    fn android_backend_rejects_exe_and_accepts_only_libstockfish_so() {
+        let dir = tempfile::tempdir().unwrap();
+        let fake_exe = dir.path().join("stockfish.exe");
+        let fake_so = dir.path().join("libstockfish.so");
+        std::fs::write(&fake_exe, b"not-android").unwrap();
+        std::fs::write(&fake_so, b"elf-placeholder").unwrap();
+
+        assert!(AndroidNativeLibraryBackend::validate_android_library_path(
+            fake_exe.to_str().unwrap()
+        )
+        .is_err());
+        assert!(
+            AndroidNativeLibraryBackend::validate_android_library_path("libstockfish.so").is_err()
+        );
+        assert!(AndroidNativeLibraryBackend::validate_android_library_path(
+            fake_so.to_str().unwrap()
+        )
+        .is_ok());
     }
 }

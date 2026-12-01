@@ -1,0 +1,14 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "identifier": "app.chessforge.android",
+  "app": {
+    "security": {
+      "csp": "default-src 'self' http://tauri.localhost https://tauri.localhost; script-src 'self' http://tauri.localhost https://tauri.localhost 'wasm-unsafe-eval'; worker-src 'self' blob: http://tauri.localhost https://tauri.localhost; style-src 'self' 'unsafe-inline' http://tauri.localhost https://tauri.localhost; img-src 'self' data: http://tauri.localhost https://tauri.localhost; font-src 'self' http://tauri.localhost https://tauri.localhost; connect-src ipc: http://ipc.localhost http://tauri.localhost https://tauri.localhost"
+    }
+  },
+  "bundle": {
+    "android": {
+      "minSdkVersion": 24
+    }
+  }
+}

@@ -21,9 +21,12 @@ pub(super) struct Transport {
 
 impl Transport {
     pub fn new() -> AppResult<Self> {
-        let client = Client::builder()
-            .https_only(true)
-            .tls_backend_native()
+        let builder = Client::builder().https_only(true);
+        #[cfg(target_os = "android")]
+        let builder = builder.tls_backend_rustls();
+        #[cfg(not(target_os = "android"))]
+        let builder = builder.tls_backend_native();
+        let client = builder
             .redirect(Policy::none())
             .connect_timeout(Duration::from_secs(10))
             .read_timeout(Duration::from_secs(25))

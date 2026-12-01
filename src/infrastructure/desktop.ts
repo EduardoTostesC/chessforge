@@ -1,5 +1,24 @@
 import { Channel, invoke, isTauri } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-dialog'
+import {
+  detectPlatformCapabilities,
+  exportTextDocument,
+  fetchNativePlatformInfo,
+  initialPlatformCapabilities,
+  type PlatformCapabilities,
+  type PlatformInfo,
+  type PlatformOs,
+} from './platform'
+
+export {
+  detectPlatformCapabilities,
+  exportTextDocument,
+  fetchNativePlatformInfo,
+  initialPlatformCapabilities,
+  type PlatformCapabilities,
+  type PlatformInfo,
+  type PlatformOs,
+}
 import type {
   AccountInput,
   DeletedTombstone,
@@ -859,6 +878,16 @@ export const desktop = {
   importLichessPuzzlesFile: (filePath: string, filter?: LichessImportFilter) =>
     invoke<LichessImportReport>('import_lichess_puzzles_file', {
       filePath,
+      filter: filter ?? {},
+    }),
+  importLichessPuzzlesText: (
+    csvText: string,
+    sourceName: string,
+    filter?: LichessImportFilter,
+  ) =>
+    invoke<LichessImportReport>('import_lichess_puzzles_text', {
+      csvText,
+      sourceName,
       filter: filter ?? {},
     }),
   importLichessPuzzlesSubset: (filter?: LichessImportFilter) =>

@@ -723,6 +723,63 @@ async fn get_coach_report(app: AppHandle) -> AppResult<coach::CoachEvolutionRepo
     background(move || coach::get_coach_report(&path)).await
 }
 
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlatformInfo {
+    pub os: &'static str,
+    pub is_mobile: bool,
+    pub is_android: bool,
+    pub is_windows: bool,
+    pub supports_external_engine_exe: bool,
+    pub supports_embedded_mobile_engine: bool,
+    pub embedded_engine_available: bool,
+    pub embedded_engine_path: Option<String>,
+    pub backend_name: String,
+}
+
+#[tauri::command]
+fn get_platform_info(slot: State<'_, engine::EngineSlot>) -> PlatformInfo {
+    let embedded = engine::AndroidNativeLibraryBackend::detect_embedded_library();
+    let is_android = cfg!(target_os = "android");
+    let is_ios = cfg!(target_os = "ios");
+    let is_windows = cfg!(target_os = "windows");
+    let is_mobile = is_android || is_ios;
+    PlatformInfo {
+        os: std::env::consts::OS,
+        is_mobile,
+        is_android,
+        is_windows,
+        supports_external_engine_exe: !is_mobile,
+        supports_embedded_mobile_engine: is_mobile,
+        embedded_engine_available: embedded.is_some(),
+        embedded_engine_path: embedded,
+        backend_name: slot.status().backend,
+    }
+}
+
+#[tauri::command]
+async fn import_lichess_puzzles_text(
+    app: AppHandle,
+    csv_text: String,
+    source_name: String,
+    filter: Option<academy::lichess_import::LichessImportFilter>,
+) -> AppResult<academy::lichess_import::LichessImportReport> {
+    let path = database(&app)?;
+    let f = filter.unwrap_or_default();
+    background(move || {
+        let reader = std::io::Cursor::new(csv_text.into_bytes());
+        academy::lichess_import::import_from_reader(
+            &path,
+            reader,
+            "local_file",
+            &source_name,
+            "lichess-db-saf-csv",
+            &f,
+        )
+    })
+    .await
+}
+
 #[tauri::command]
 async fn log_coach_session(
     app: AppHandle,
@@ -732,6 +789,7 @@ async fn log_coach_session(
     background(move || coach::log_coach_session(&path, request)).await
 }
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let shutdown_started = AtomicBool::new(false);
     let engine_slot = engine::EngineSlot::default();
@@ -743,6 +801,7 @@ pub fn run() {
         .manage(online::SyncState::default())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
+            get_platform_info,
             load_local,
             save_workspace,
             import_catalog_games,
@@ -803,6 +862,7 @@ pub fn run() {
             get_academy_overview,
             list_academy_exercises,
             import_lichess_puzzles_file,
+            import_lichess_puzzles_text,
             import_lichess_puzzles_subset,
             generate_own_game_exercises,
             evaluate_academy_attempt,

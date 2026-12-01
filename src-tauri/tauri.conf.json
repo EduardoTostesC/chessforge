@@ -19,9 +19,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
-    "icon": ["icons/icon.ico"],
-    "resources": { "../licenses/": "licenses/", "../THIRD_PARTY_LICENSES.md": "THIRD_PARTY_LICENSES.md" },
-    "windows": { "nsis": { "languages": ["PortugueseBR"] } }
+    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "resources": { "../licenses/": "licenses/", "../THIRD_PARTY_LICENSES.md": "THIRD_PARTY_LICENSES.md" }
   }
 }

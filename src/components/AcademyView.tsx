@@ -393,6 +393,33 @@ export function AcademyView({
     }
   }
 
+  const safInputRef = useRef<HTMLInputElement>(null)
+
+  async function handleSafCsvSelected(file: File | undefined) {
+    if (!file || !native) return
+    setError(null)
+    setNotice(null)
+    setImportBusy(true)
+    try {
+      const text = await file.text()
+      const rep = await desktop.importLichessPuzzlesText(text, file.name, {
+        minRating: importMinRating ? Number(importMinRating) : null,
+        maxRating: importMaxRating ? Number(importMaxRating) : null,
+        themes: importTheme.trim() ? [importTheme.trim()] : [],
+        maxPuzzles: Number(importMaxPuzzles) || 250,
+      })
+      setImportReport(rep)
+      setNotice(
+        `Importação SAF concluída (${file.name}): ${rep.importedRows} puzzles Lichess CC0 adicionados.`,
+      )
+      await loadData()
+    } catch (err) {
+      setError(describeError(err))
+    } finally {
+      setImportBusy(false)
+    }
+  }
+
   async function handleImportLocalFile() {
     if (!native) return
     setError(null)
@@ -1053,6 +1080,17 @@ export function AcademyView({
               </label>
             </div>
             <div className="action-row" style={{ marginTop: '0.75rem' }}>
+              <input
+                ref={safInputRef}
+                type="file"
+                accept=".csv,.txt"
+                hidden
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  e.target.value = ''
+                  void handleSafCsvSelected(f)
+                }}
+              />
               <button
                 type="button"
                 className="btn-primary"
@@ -1060,6 +1098,14 @@ export function AcademyView({
                 onClick={() => void handleImportLocalFile()}
               >
                 <FileUp size={15} /> Importar arquivo local (.csv / .csv.zst)
+              </button>
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={importBusy}
+                onClick={() => safInputRef.current?.click()}
+              >
+                <FileUp size={15} /> Selecionar CSV (Android SAF)
               </button>
               <button
                 type="button"
