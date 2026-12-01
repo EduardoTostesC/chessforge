@@ -56,6 +56,13 @@ pub struct GameInput {
     profile_id: Option<i64>,
 }
 
+impl GameInput {
+    pub(crate) fn force_opponent_ownership(&mut self) {
+        self.ownership = Some(GameOwnership::Opponent);
+        self.profile_id = None;
+    }
+}
+
 #[derive(Clone, Copy, Deserialize, Serialize)]
 pub enum GameResult {
     #[serde(rename = "1-0")]
@@ -1479,6 +1486,7 @@ pub fn delete_game(path: &Path, id: i64) -> AppResult<()> {
     if deleted == 0 {
         return Err("Partida não encontrada no catálogo.".into());
     }
+    crate::pro_db::remove_game_from_fts(&transaction, id);
     transaction.commit().map_err(db_error)
 }
 

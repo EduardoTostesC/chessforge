@@ -11,3 +11,8 @@ O subsistema de intercâmbio entre Windows e Android ([BACKUP_FORMAT.md](BACKUP_
 A análise foi projetada para estudo e partidas concluídas. Futuras integrações que exijam autenticação deverão usar armazenamento de segredos do sistema operacional e os fluxos oficiais dos serviços.
 
 A sincronização é iniciada manualmente e envia o nome de usuário público (normalizado e validado contra caracteres de caminho/URL) ao serviço selecionado. As requisições usam HTTPS, domínios oficiais fixos, sem redirecionamentos automáticos e com validação de certificado do sistema. A lista de arquivos mensais passa por validação de origem, conta e mês. O cliente mantém as requisições em série e persiste o prazo de retentativa de HTTP 429. Nomes, PGNs e metadados são guardados no catálogo local.
+
+
+## Política de estudo, preparação prévia e jogo limpo
+
+Os módulos de análise, comparação multi-engine, sparring com força ajustável, tablebases Syzygy locais, preparação para torneios, preparação contra adversários e relatórios exportáveis destinam-se **exclusivamente ao estudo offline, revisão pós-partida e preparação prévia**. O ChessForge não monitora janelas de navegadores ou clientes externos, não captura tabuleiros de partidas em andamento e não oferece sugestões em tempo real durante jogos competitivos. As partidas públicas de adversários são importadas com `ownership = 'opponent'` e mantidas isoladas das estatísticas pessoais (`ownership = 'personal'`). Os caminhos locais de múltiplas engines (`configured_engines`) e de tablebases Syzygy (`syzygy_settings`) permanecem restritos ao dispositivo local.

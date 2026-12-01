@@ -949,6 +949,69 @@ export const desktop = {
       title: 'Selecionar backup portátil do ChessForge (.cfbackup)',
       filters: [{ name: 'Backup Portátil ChessForge', extensions: ['cfbackup', 'json'] }],
     }),
+  chooseSyzygyDirectory: () =>
+    open({
+      title: 'Selecionar pasta local de tablebases Syzygy (.rtbw / .rtbz)',
+      directory: true,
+    }),
+  chooseReportSavePath: (defaultName: string, ext: string) =>
+    save({
+      title: 'Exportar relatório competitivo do ChessForge',
+      defaultPath: defaultName,
+      filters: [{ name: `Relatório (.${ext})`, extensions: [ext] }],
+    }),
+  getProIndexStatus: () => invoke<ProIndexStatus>('get_pro_index_status'),
+  indexProDatabase: (batchLimit = 500) =>
+    invoke<ProIndexReport>('index_pro_database', { batchLimit }),
+  searchProDatabase: (query: ProSearchQuery) =>
+    invoke<ProSearchResult>('search_pro_database', { query }),
+  listTournaments: () => invoke<TournamentSummary[]>('list_tournaments'),
+  saveTournament: (input: TournamentInput) =>
+    invoke<TournamentDetail>('save_tournament', { input }),
+  getTournamentDetail: (tournamentId: number) =>
+    invoke<TournamentDetail>('get_tournament_detail', { tournamentId }),
+  regenerateTournamentPrepPlan: (tournamentId: number) =>
+    invoke<TournamentDetail>('regenerate_tournament_prep_plan', { tournamentId }),
+  updateTournamentPrepItem: (request: {
+    id: number
+    completed: boolean
+    completedMinutes?: number | null
+  }) => invoke<TournamentDetail>('update_tournament_prep_item', { request }),
+  saveTournamentRound: (input: TournamentRoundInput) =>
+    invoke<TournamentDetail>('save_tournament_round', { input }),
+  deleteTournament: (id: number) => invoke<void>('delete_tournament', { id }),
+  listOpponents: () => invoke<OpponentProfile[]>('list_opponents'),
+  saveOpponent: (input: OpponentInput) =>
+    invoke<OpponentProfile>('save_opponent', { input }),
+  deleteOpponent: (id: number) => invoke<void>('delete_opponent', { id }),
+  importOpponentGames: (opponentId: number, games: GameInput[]) =>
+    invoke<OpponentImportReport>('import_opponent_games', { opponentId, games }),
+  generateOpponentPrepReport: (opponentId: number, modality?: string | null) =>
+    invoke<OpponentPrepReport>('generate_opponent_prep_report', {
+      opponentId,
+      modality: modality ?? null,
+    }),
+  listConfiguredEngines: () => invoke<ConfiguredEngine[]>('list_configured_engines'),
+  saveConfiguredEngine: (input: ConfiguredEngineInput) =>
+    invoke<ConfiguredEngine>('save_configured_engine', { input }),
+  deleteConfiguredEngine: (id: number) =>
+    invoke<void>('delete_configured_engine', { id }),
+  compareEnginesOnPosition: (request: CompareEnginesRequest) =>
+    invoke<EngineComparisonReport>('compare_engines_on_position', { request }),
+  playSparringMove: (request: SparringMoveRequest) =>
+    invoke<SparringMoveResponse>('play_sparring_move', { request }),
+  inspectSyzygyInventory: () => invoke<SyzygyInventory>('inspect_syzygy_inventory'),
+  saveSyzygySettings: (settings: SyzygySettings) =>
+    invoke<SyzygyInventory>('save_syzygy_settings', { settings }),
+  probeSyzygyPosition: (fen: string, fiftyMoveRule?: boolean | null) =>
+    invoke<SyzygyProbeResult>('probe_syzygy_position', {
+      fen,
+      fiftyMoveRule: fiftyMoveRule ?? null,
+    }),
+  generateCompetitiveReport: (request: ExportReportRequest) =>
+    invoke<GeneratedReport>('generate_competitive_report', { request }),
+  saveCompetitiveReportToFile: (request: ExportReportRequest, outputPath: string) =>
+    invoke<GeneratedReport>('save_competitive_report_to_file', { request, outputPath }),
   chooseStockfish: () => open({ title: 'Selecionar Stockfish', filters: [{ name: 'Executável Windows', extensions: ['exe'] }] }),
 }
 
@@ -1392,6 +1455,437 @@ export type BackupApplyReport = {
   preferencesApplied: boolean
   enginePathPreserved: boolean
   safetySnapshotCreated: boolean
+}
+
+// ============================================================================
+// Preparação Competitiva Pro (Banco FTS5/Posicional, Torneios, Adversários,
+// Multi-Engine UCI, Tablebases Syzygy e Relatórios Exportáveis)
+// ============================================================================
+
+export type ProIndexStatus = {
+  totalGames: number
+  indexedGames: number
+  pendingGames: number
+  totalPositionsIndexed: number
+  fts5Enabled: boolean
+  fts5Rows: number
+  indexVersion: number
+}
+
+export type ProIndexReport = {
+  newlyIndexedGames: number
+  newlyIndexedPositions: number
+  skippedInvalidGames: number
+  remainingGames: number
+  elapsedMs: number
+  fts5Enabled: boolean
+}
+
+export type ProSearchQuery = {
+  exactFen?: string | null
+  pawnStructureFen?: string | null
+  moveSequence?: string | null
+  moveSequenceMode?: 'prefix' | 'subsequence'
+  openingQuery?: string | null
+  textQuery?: string | null
+  player?: string | null
+  playerColor?: 'any' | 'white' | 'black'
+  modality?: string | null
+  dateFrom?: string | null
+  dateTo?: string | null
+  minRating?: number | null
+  maxRating?: number | null
+  ownership?: 'all' | 'personal' | 'opponent' | 'reference'
+  limit?: number
+  cursorGameId?: number | null
+}
+
+export type ProSearchHit = {
+  gameId: number
+  white: string
+  black: string
+  whiteElo: number | null
+  blackElo: number | null
+  result: string
+  playedOn: string
+  event: string
+  modality: string
+  timeControl: string
+  eco: string
+  openingName: string
+  ownership: string
+  plyCount: number
+  matchedPly: number | null
+}
+
+export type ProSearchResult = {
+  items: ProSearchHit[]
+  totalMatches: number
+  hasMore: boolean
+  nextCursor: number | null
+  elapsedMs: number
+  usedFts5: boolean
+  usedPositionHash: boolean
+  usedPawnHash: boolean
+  usedMoveSequence: boolean
+  collisionVerified: boolean
+}
+
+export type TournamentInput = {
+  id?: number | null
+  name: string
+  startDate: string
+  endDate?: string
+  modality?: string
+  objectives?: string
+  roundsCount?: number
+  dailyTrainingMinutes?: number
+  status?: 'upcoming' | 'active' | 'completed'
+  notes?: string
+}
+
+export type TournamentSummary = {
+  id: number
+  name: string
+  startDate: string
+  endDate: string
+  modality: string
+  objectives: string
+  roundsCount: number
+  dailyTrainingMinutes: number
+  status: string
+  notes: string
+  prepTotalItems: number
+  prepCompletedItems: number
+  prepCompletionPct: number
+  reviewedRounds: number
+  updatedAtMs: number
+}
+
+export type TournamentPrepItem = {
+  id: number
+  tournamentId: number
+  category: string
+  title: string
+  description: string
+  targetMinutes: number
+  completedMinutes: number
+  completed: boolean
+  priority: number
+  evidenceNote: string
+  updatedAtMs: number
+}
+
+export type TournamentRound = {
+  id: number
+  tournamentId: number
+  roundNumber: number
+  opponentName: string
+  opponentRating: number | null
+  playerColor: string
+  result: string
+  gameId: number | null
+  timeManagementNote: string
+  postRoundReview: string
+  keyTakeaways: string
+  reviewed: boolean
+  updatedAtMs: number
+}
+
+export type TournamentRoundInput = {
+  tournamentId: number
+  roundNumber: number
+  opponentName?: string
+  opponentRating?: number | null
+  playerColor?: 'white' | 'black'
+  result?: string
+  gameId?: number | null
+  timeManagementNote?: string
+  postRoundReview?: string
+  keyTakeaways?: string
+  reviewed?: boolean
+}
+
+export type TournamentDetail = {
+  tournament: TournamentSummary
+  prepItems: TournamentPrepItem[]
+  rounds: TournamentRound[]
+  targetMinutesTotal: number
+  completedMinutesTotal: number
+  studyOnlyDisclaimer: string
+}
+
+export type OpponentInput = {
+  id?: number | null
+  displayName: string
+  platform?: 'manual' | 'chesscom' | 'lichess'
+  username?: string
+  notes?: string
+}
+
+export type OpponentProfile = {
+  id: number
+  displayName: string
+  platform: string
+  username: string
+  notes: string
+  linkedGamesCount: number
+  updatedAtMs: number
+}
+
+export type OpponentImportReport = {
+  opponentId: number
+  gamesImportedAsOpponent: number
+  gamesLinked: number
+  duplicatesLinked: number
+  isolatedFromPersonalStats: boolean
+}
+
+export type OpponentOpeningStat = {
+  eco: string
+  openingName: string
+  variation: string
+  games: number
+  sharePct: number
+  wins: number
+  draws: number
+  losses: number
+  scorePct: number
+  scoreCiLow: number
+  scoreCiHigh: number
+  smallSampleWarning: string | null
+  evidenceGameIds: number[]
+}
+
+export type OpponentDeviationObservation = {
+  color: string
+  eco: string
+  openingName: string
+  earlySequenceSan: string
+  frequency: number
+  sharePct: number
+  note: string
+  evidenceGameIds: number[]
+}
+
+export type OpponentPatternObservation = {
+  label: string
+  category: string
+  sampleSize: number
+  ratePct: number | null
+  summary: string
+  evidenceGameIds: number[]
+}
+
+export type OpponentModalityBreakdown = {
+  modality: string
+  games: number
+  whiteGames: number
+  blackGames: number
+  scorePct: number
+  avgPlyCount: number
+}
+
+export type OpponentPrepReport = {
+  opponent: OpponentProfile
+  modalityFilter: string
+  totalGames: number
+  analyzedGames: number
+  whiteGames: number
+  blackGames: number
+  whiteScorePct: number
+  blackScorePct: number
+  avgPlyCount: number
+  endgameReachPct: number
+  modalities: OpponentModalityBreakdown[]
+  whiteRepertoire: OpponentOpeningStat[]
+  blackRepertoire: OpponentOpeningStat[]
+  recurrentDeviations: OpponentDeviationObservation[]
+  observablePatterns: OpponentPatternObservation[]
+  sampleWarning: string | null
+  uncertaintyDisclaimer: string
+  isolatedFromPersonalStats: boolean
+}
+
+export type ConfiguredEngineInput = {
+  id?: number | null
+  name: string
+  executablePath: string
+  resourceProfile?: 'leve' | 'equilibrado' | 'profundo'
+  threads?: number
+  hashMb?: number
+  limitStrength?: boolean
+  uciElo?: number | null
+  skillLevel?: number | null
+  isPrimary?: boolean
+  notes?: string
+}
+
+export type ConfiguredEngine = {
+  id: number
+  name: string
+  executablePath: string
+  resourceProfile: string
+  threads: number
+  hashMb: number
+  limitStrength: boolean
+  uciElo: number | null
+  skillLevel: number | null
+  isPrimary: boolean
+  notes: string
+  executableExists: boolean
+  updatedAtMs: number
+}
+
+export type CompareEnginesRequest = {
+  fen: string
+  history?: PositionHistory | null
+  engineIds: number[]
+  depth?: number
+  timeMs?: number
+  multiPv?: number
+}
+
+export type EngineComparisonEntry = {
+  engineId: number
+  engineLabel: string
+  engineUciName: string
+  resourceProfile: string
+  bestMove: string | null
+  depth: number
+  nodes: number | null
+  nps: number | null
+  tbHits: number | null
+  elapsedMs: number
+  score: EngineScore | null
+  wdl: [number, number, number] | null
+  lines: EngineLine[]
+  error: string | null
+}
+
+export type EngineComparisonReport = {
+  fen: string
+  entries: EngineComparisonEntry[]
+  consensusBestMove: string | null
+  maxCpSpread: number | null
+  summary: string
+  studyOnlyNotice: string
+}
+
+export type SparringMoveRequest = {
+  engineId?: number | null
+  fen: string
+  history?: PositionHistory | null
+  limitStrength?: boolean
+  uciElo?: number | null
+  skillLevel?: number | null
+  timeMs?: number
+}
+
+export type SparringMoveResponse = {
+  engineName: string
+  moveUci: string
+  nextFen: string
+  appliedElo: number | null
+  appliedSkillLevel: number | null
+  elapsedMs: number
+  evalScore: EngineScore | null
+  studyOnlyNotice: string
+}
+
+export type SyzygySettings = {
+  paths: string[]
+  probeLimit: number
+  fiftyMoveRule: boolean
+}
+
+export type SyzygyPackPreset = {
+  id: string
+  label: string
+  maxPieces: number
+  approxSize: string
+  recommendedFor: string
+}
+
+export type SyzygyInventory = {
+  settings: SyzygySettings
+  validWdlFiles: number
+  validDtzFiles: number
+  invalidFiles: number
+  missingDtzCompanions: number
+  maxPiecesInstalled: number
+  piecesBreakdown: Record<string, number>
+  totalBytes: number
+  installedSignatures: string[]
+  recommendedPacks: SyzygyPackPreset[]
+  licensingNote: string
+}
+
+export type SyzygyWdl = 'win' | 'cursed_win' | 'draw' | 'blessed_loss' | 'loss' | 'unknown'
+
+export type SyzygyMoveCandidate = {
+  moveUci: string
+  wdlAfter: SyzygyWdl
+  zeroesFiftyMoveClock: boolean
+  isCheckmate: boolean
+  note: string
+}
+
+export type SyzygyProbeResult = {
+  fen: string
+  materialSignature: string
+  pieceCount: number
+  castlingRightsPresent: boolean
+  halfmoveClock: number
+  fiftyMoveRuleEnabled: boolean
+  fiftyMoveRuleApplies: boolean
+  wdl: SyzygyWdl
+  dtz: number | null
+  mateInMoves: number | null
+  localTableAvailable: boolean
+  probeSource: string
+  tbHits: number | null
+  bestMoves: SyzygyMoveCandidate[]
+  explanation: string
+}
+
+export type ExportReportRequest = {
+  reportKind:
+    | 'competitive_performance'
+    | 'openings'
+    | 'evolution'
+    | 'weaknesses'
+    | 'study_plan'
+    | 'tournament_prep'
+    | 'opponent_prep'
+  format?: 'markdown' | 'html' | 'json'
+  modality?: string | null
+  dateFrom?: string | null
+  dateTo?: string | null
+  profileId?: number | null
+  tournamentId?: number | null
+  opponentId?: number | null
+}
+
+export type ReportMetadata = {
+  reportKind: string
+  title: string
+  generatedAtIso: string
+  filtersSummary: string
+  totalGamesInScope: number
+  analyzedGamesInScope: number
+  analysisCoveragePct: number
+  methodology: string
+  dataSource: string
+  fairPlayNotice: string
+}
+
+export type GeneratedReport = {
+  metadata: ReportMetadata
+  format: string
+  suggestedFilename: string
+  mimeType: string
+  content: string
 }
 
 export function describeError(error: unknown) {

@@ -4,12 +4,18 @@ pub mod backup;
 pub mod catalog;
 pub mod coach;
 pub mod engine;
+pub mod engines_hub;
 pub mod intelligence;
 pub mod normalization;
 pub mod online;
 pub mod openings;
+pub mod opponents;
 pub mod persistence;
+pub mod pro_db;
 pub mod profiles;
+pub mod reports;
+pub mod syzygy;
+pub mod tournaments;
 
 use std::{
     path::PathBuf,
@@ -890,6 +896,238 @@ async fn apply_portable_backup_file(
     .await
 }
 
+// ============================================================================
+// Banco Profissional (FTS5, Posição Exata, Estrutura de Peões, Sequências)
+// ============================================================================
+
+#[tauri::command]
+async fn get_pro_index_status(app: AppHandle) -> AppResult<pro_db::ProIndexStatus> {
+    let path = database(&app)?;
+    background(move || pro_db::get_pro_index_status(&path)).await
+}
+
+#[tauri::command]
+async fn index_pro_database(
+    app: AppHandle,
+    batch_limit: Option<usize>,
+) -> AppResult<pro_db::ProIndexReport> {
+    let path = database(&app)?;
+    let lim = batch_limit.unwrap_or(500);
+    background(move || pro_db::index_pro_database(&path, lim)).await
+}
+
+#[tauri::command]
+async fn search_pro_database(
+    app: AppHandle,
+    query: pro_db::ProSearchQuery,
+) -> AppResult<pro_db::ProSearchResult> {
+    let path = database(&app)?;
+    background(move || pro_db::search_pro_database(&path, query)).await
+}
+
+// ============================================================================
+// Preparação para Torneios
+// ============================================================================
+
+#[tauri::command]
+async fn list_tournaments(app: AppHandle) -> AppResult<Vec<tournaments::TournamentSummary>> {
+    let path = database(&app)?;
+    background(move || tournaments::list_tournaments(&path)).await
+}
+
+#[tauri::command]
+async fn save_tournament(
+    app: AppHandle,
+    input: tournaments::TournamentInput,
+) -> AppResult<tournaments::TournamentDetail> {
+    let path = database(&app)?;
+    background(move || tournaments::save_tournament(&path, input)).await
+}
+
+#[tauri::command]
+async fn get_tournament_detail(
+    app: AppHandle,
+    tournament_id: i64,
+) -> AppResult<tournaments::TournamentDetail> {
+    let path = database(&app)?;
+    background(move || tournaments::get_tournament_detail(&path, tournament_id)).await
+}
+
+#[tauri::command]
+async fn regenerate_tournament_prep_plan(
+    app: AppHandle,
+    tournament_id: i64,
+) -> AppResult<tournaments::TournamentDetail> {
+    let path = database(&app)?;
+    background(move || tournaments::regenerate_tournament_prep_plan(&path, tournament_id)).await
+}
+
+#[tauri::command]
+async fn update_tournament_prep_item(
+    app: AppHandle,
+    request: tournaments::UpdatePrepItemRequest,
+) -> AppResult<tournaments::TournamentDetail> {
+    let path = database(&app)?;
+    background(move || tournaments::update_tournament_prep_item(&path, request)).await
+}
+
+#[tauri::command]
+async fn save_tournament_round(
+    app: AppHandle,
+    input: tournaments::TournamentRoundInput,
+) -> AppResult<tournaments::TournamentDetail> {
+    let path = database(&app)?;
+    background(move || tournaments::save_tournament_round(&path, input)).await
+}
+
+#[tauri::command]
+async fn delete_tournament(app: AppHandle, id: i64) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || tournaments::delete_tournament(&path, id)).await
+}
+
+// ============================================================================
+// Preparação contra Adversários
+// ============================================================================
+
+#[tauri::command]
+async fn list_opponents(app: AppHandle) -> AppResult<Vec<opponents::OpponentProfile>> {
+    let path = database(&app)?;
+    background(move || opponents::list_opponents(&path)).await
+}
+
+#[tauri::command]
+async fn save_opponent(
+    app: AppHandle,
+    input: opponents::OpponentInput,
+) -> AppResult<opponents::OpponentProfile> {
+    let path = database(&app)?;
+    background(move || opponents::save_opponent(&path, input)).await
+}
+
+#[tauri::command]
+async fn delete_opponent(app: AppHandle, id: i64) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || opponents::delete_opponent(&path, id)).await
+}
+
+#[tauri::command]
+async fn import_opponent_games(
+    app: AppHandle,
+    opponent_id: i64,
+    games: Vec<catalog::GameInput>,
+) -> AppResult<opponents::OpponentImportReport> {
+    let path = database(&app)?;
+    background(move || opponents::import_opponent_games(&path, opponent_id, games)).await
+}
+
+#[tauri::command]
+async fn generate_opponent_prep_report(
+    app: AppHandle,
+    opponent_id: i64,
+    modality: Option<String>,
+) -> AppResult<opponents::OpponentPrepReport> {
+    let path = database(&app)?;
+    background(move || {
+        opponents::generate_opponent_prep_report(&path, opponent_id, modality.as_deref())
+    })
+    .await
+}
+
+// ============================================================================
+// Múltiplas Engines UCI e Tablebases Syzygy Locais
+// ============================================================================
+
+#[tauri::command]
+async fn list_configured_engines(app: AppHandle) -> AppResult<Vec<engines_hub::ConfiguredEngine>> {
+    let path = database(&app)?;
+    background(move || engines_hub::list_configured_engines(&path)).await
+}
+
+#[tauri::command]
+async fn save_configured_engine(
+    app: AppHandle,
+    input: engines_hub::ConfiguredEngineInput,
+) -> AppResult<engines_hub::ConfiguredEngine> {
+    let path = database(&app)?;
+    background(move || engines_hub::save_configured_engine(&path, input)).await
+}
+
+#[tauri::command]
+async fn delete_configured_engine(app: AppHandle, id: i64) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || engines_hub::delete_configured_engine(&path, id)).await
+}
+
+#[tauri::command]
+async fn compare_engines_on_position(
+    app: AppHandle,
+    request: engines_hub::CompareEnginesRequest,
+) -> AppResult<engines_hub::EngineComparisonReport> {
+    let path = database(&app)?;
+    background(move || engines_hub::compare_engines_on_position(&path, request)).await
+}
+
+#[tauri::command]
+async fn play_sparring_move(
+    app: AppHandle,
+    request: engines_hub::SparringMoveRequest,
+) -> AppResult<engines_hub::SparringMoveResponse> {
+    let path = database(&app)?;
+    background(move || engines_hub::play_sparring_move(&path, request)).await
+}
+
+#[tauri::command]
+async fn inspect_syzygy_inventory(app: AppHandle) -> AppResult<syzygy::SyzygyInventory> {
+    let path = database(&app)?;
+    background(move || syzygy::inspect_syzygy_inventory(&path)).await
+}
+
+#[tauri::command]
+async fn save_syzygy_settings(
+    app: AppHandle,
+    settings: syzygy::SyzygySettings,
+) -> AppResult<syzygy::SyzygyInventory> {
+    let path = database(&app)?;
+    background(move || syzygy::save_syzygy_settings(&path, settings)).await
+}
+
+#[tauri::command]
+async fn probe_syzygy_position(
+    app: AppHandle,
+    fen: String,
+    fifty_move_rule: Option<bool>,
+) -> AppResult<syzygy::SyzygyProbeResult> {
+    let path = database(&app)?;
+    background(move || syzygy::probe_syzygy_position(&path, &fen, fifty_move_rule)).await
+}
+
+// ============================================================================
+// Relatórios Exportáveis
+// ============================================================================
+
+#[tauri::command]
+async fn generate_competitive_report(
+    app: AppHandle,
+    request: reports::ExportReportRequest,
+) -> AppResult<reports::GeneratedReport> {
+    let path = database(&app)?;
+    background(move || reports::generate_competitive_report(&path, request)).await
+}
+
+#[tauri::command]
+async fn save_competitive_report_to_file(
+    app: AppHandle,
+    request: reports::ExportReportRequest,
+    output_path: String,
+) -> AppResult<reports::GeneratedReport> {
+    let path = database(&app)?;
+    background(move || {
+        reports::save_report_to_file(&path, request, std::path::Path::new(&output_path))
+    })
+    .await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let shutdown_started = AtomicBool::new(false);
@@ -978,7 +1216,32 @@ pub fn run() {
             inspect_portable_backup_json,
             inspect_portable_backup_file,
             apply_portable_backup_json,
-            apply_portable_backup_file
+            apply_portable_backup_file,
+            get_pro_index_status,
+            index_pro_database,
+            search_pro_database,
+            list_tournaments,
+            save_tournament,
+            get_tournament_detail,
+            regenerate_tournament_prep_plan,
+            update_tournament_prep_item,
+            save_tournament_round,
+            delete_tournament,
+            list_opponents,
+            save_opponent,
+            delete_opponent,
+            import_opponent_games,
+            generate_opponent_prep_report,
+            list_configured_engines,
+            save_configured_engine,
+            delete_configured_engine,
+            compare_engines_on_position,
+            play_sparring_move,
+            inspect_syzygy_inventory,
+            save_syzygy_settings,
+            probe_syzygy_position,
+            generate_competitive_report,
+            save_competitive_report_to_file
         ])
         .build(tauri::generate_context!())
         .expect("Falha ao iniciar ChessForge")

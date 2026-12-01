@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   MoreHorizontal,
   Settings2,
+  Trophy,
   X,
 } from 'lucide-react'
 import type { View } from './Sidebar'
@@ -26,6 +27,7 @@ const MORE_ITEMS: { key: View; label: string; description: string; Icon: typeof 
   { key: 'intelligence', label: 'Player Intelligence', description: 'Diagnósticos, fraquezas e evolução', Icon: Brain },
   { key: 'openings', label: 'Aberturas e repertório', description: 'Explorador ECO, árvore e FSRS-5', Icon: BookOpen },
   { key: 'coach', label: 'Treinador adaptativo', description: 'Plano diário, semanal e aderência', Icon: Compass },
+  { key: 'proprep', label: 'Preparação Pro', description: 'Busca FTS5/posicional, torneios, adversários, Syzygy e relatórios', Icon: Trophy },
   { key: 'integrations', label: 'Integrações', description: 'Sincronização Chess.com e Lichess', Icon: CloudDownload },
   { key: 'settings', label: 'Configurações', description: 'Tema, engine e sincronização', Icon: Settings2 },
 ]

@@ -4,6 +4,7 @@ import type { Square } from 'chess.js'
 import { AcademyView } from './components/AcademyView'
 import { AdaptiveCoachView } from './components/AdaptiveCoachView'
 import { Board } from './components/Board'
+import { CompetitivePrepView } from './components/CompetitivePrepView'
 import { EnginePanel, resolveProfileOptions, type AnyEngineProfile } from './components/EnginePanel'
 import { EvalBar } from './components/EvalBar'
 import { GameCatalog } from './components/GameCatalog'
@@ -45,6 +46,7 @@ const content = {
   openings: { title: 'Aberturas e repertório', description: 'Explore aberturas com transposições, construa repertórios persistentes e treine com FSRS-5.' },
   academy: { title: 'ChessForge Academy', description: 'Laboratórios táticos, cálculo sem mover peças, finais, defesa, conversão, prática vs. engine e base Lichess CC0.' },
   coach: { title: 'Treinador adaptativo', description: 'Planos diários, semanais e mensais adaptados às suas partidas, diagnósticos e revisões FSRS-5.' },
+  proprep: { title: 'Preparação Competitiva Pro', description: 'Banco posicional/FTS5, preparação para torneios, relatórios de adversários, múltiplas engines UCI, Syzygy local e relatórios exportáveis.' },
   catalog: { title: 'Banco de partidas', description: 'Importe, encontre e abra suas partidas para estudo.' },
   integrations: { title: 'Integrações', description: 'Sincronize partidas públicas do Chess.com e do Lichess com seu catálogo local.' },
   settings: { title: 'Configurações', description: 'Personalize seu espaço e configure o motor de análise local.' },
@@ -818,6 +820,23 @@ export function App() {
         <div hidden={view !== 'integrations'}>
           <OnlineSync onCatalog={() => navigate('catalog')} onRefresh={() => setOnlineRevision((revision) => revision + 1)} />
         </div>
+        {view === 'proprep' && (
+          <CompetitivePrepView
+            currentFen={fen}
+            platformCaps={platformCaps}
+            onOpenGame={async (gameId, targetPly) => {
+              try {
+                const pgn = await desktop.loadCatalogGame(gameId)
+                const parsed = importStudy(pgn, 'pgn')
+                const nextCursor = targetPly != null ? Math.min(targetPly, parsed.moves.length) : 0
+                updateStudy(parsed, nextCursor)
+                navigate('analysis')
+              } catch (err) {
+                setMessage({ text: describeError(err), error: true })
+              }
+            }}
+          />
+        )}
         {view === 'settings' && <SettingsView
           settings={settings}
           busy={loading || settingsBusy}

@@ -63,3 +63,15 @@ Qualquer entrada corrompida (JSON inválido em `lines_json`) é removida automat
 
 - A chave SHA-256 (`chessforge-local-game-v1`) e a desambiguação remota (`chessforge-remote-game-v2`) preservam o PGN original sem mutação (a exportação de PGN anotado gera um novo arquivo a partir de `game_analyses`/`game_move_analyses`).
 - `catalog::list` combina simultaneamente filtros por busca livre, perfil, conta, propriedade, plataforma, modalidade, período, resultado absoluto e relativo, cor, rating, abertura/ECO, adversário e status de análise (`pending`/`analyzed`), com paginação keyset determinística (`PageCursor { sortValue, id }`).
+
+
+### Migração v11 — Preparação Competitiva Pro (`011_competitive_prep_pro.sql`)
+
+| Tabela / Índice | Responsabilidade |
+| --- | --- |
+| `game_position_hashes` | Índices B-tree de 64 bits (`pos_hash`, `pawn_hash`) acompanhados das chaves canônicas completas (`pos_key`, `pawn_key`) por `(game_id, ply)` para busca por posição exata e estrutura de peões com zero falsos positivos por colisão |
+| `game_move_sequences` | Sequência canônica UCI validada (`moves_uci`), classificação de abertura CC0 (`opening_pos_key`, `opening_eco`, `opening_name`) e versão de indexação incremental (`indexed_version`) |
+| `games_fts` (**SQLite FTS5**) | Tabela virtual `fts5` com `tokenize='unicode61 remove_diacritics 2'` para busca textual tolerante a acentos em bases grandes, sincronizada incrementalmente e limpa na exclusão de partidas |
+| `tournaments`, `tournament_prep_items`, `tournament_rounds` | Cadastro de torneios, checklist pré-torneio gerado por evidências reais e acompanhamento/revisão pós-rodada |
+| `opponent_profiles`, `opponent_game_links` | Perfis de adversários vinculados exclusivamente a partidas `games.ownership = 'opponent'`, mantendo isolamento total das métricas pessoais |
+| `configured_engines`, `syzygy_settings` | Cadastro máquina-local de múltiplas engines UCI (com perfis de recursos, `UCI_Elo` e `Skill Level`) e pastas locais de tablebases Syzygy (`.rtbw`/`.rtbz`) |
