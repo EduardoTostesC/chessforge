@@ -16,6 +16,7 @@ Tauri 2 hospeda o React 19 no WebView2 do Windows. Vite empacota a interface e f
 | Normalização e Perfis | `src-tauri/src/normalization.rs`, `src-tauri/src/profiles.rs` | Classificação transparente de modalidades (`Classical`..`Unknown`), controles de tempo simples/compostos, extração de `[%clk]`/aberturas/datas/URLs, perfis locais, múltiplas contas e reconciliação de propriedade/cor |
 | Persistência e catálogo | `src-tauri/src/persistence.rs`, `src-tauri/src/catalog.rs`, `src-tauri/migrations` | Conexão SQLite WAL, migrações não destrutivas v1–v10, busca sem acentos, deduplicação segura, tombstones restauráveis, filtros combináveis e paginação keyset estável |
 | Sincronização online | `src-tauri/src/online/*` | Cliente HTTPS (`http.rs`), provedores Chess.com e Lichess (`providers.rs`), checkpoints/histórico `sync_runs`/rejeitadas/cooldowns (`storage.rs`) e coordenação com Web Worker (`mod.rs`) |
+| Backup portátil e intercâmbio | `src-tauri/src/backup/*`, `src/components/BackupPanel.tsx` | Formato versionado `cf-backup-v1` (`.cfbackup`) com snapshot consistente SQLite Online Backup API (`export.rs`), criptografia opcional Argon2id + XChaCha20-Poly1305 com AAD (`crypto.rs`), inspeção SHA-256/FEN, modos `import`/`merge`/`restore` com confirmação explícita, resolução determinística de conflitos, preservação absoluta de `engine_path` e snapshot `.pre-restore.bak` (`mod.rs`, `schema.rs`) |
 
 ### Fluxos críticos de dados
 

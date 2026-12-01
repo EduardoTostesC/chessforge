@@ -1,5 +1,5 @@
 import { Channel, invoke, isTauri } from '@tauri-apps/api/core'
-import { open } from '@tauri-apps/plugin-dialog'
+import { open, save } from '@tauri-apps/plugin-dialog'
 import {
   detectPlatformCapabilities,
   exportTextDocument,
@@ -915,6 +915,40 @@ export const desktop = {
   getCoachReport: () => invoke<CoachEvolutionReport>('get_coach_report'),
   logCoachSession: (request: LogCoachSessionRequest) =>
     invoke<CoachSessionLogRow>('log_coach_session', { request }),
+  exportPortableBackupJson: (passphrase?: string | null) =>
+    invoke<BackupJsonExport>('export_portable_backup_json', {
+      passphrase: passphrase?.trim() ? passphrase : null,
+    }),
+  exportPortableBackupToFile: (outputPath: string, passphrase?: string | null) =>
+    invoke<BackupExportReport>('export_portable_backup_to_file', {
+      outputPath,
+      passphrase: passphrase?.trim() ? passphrase : null,
+    }),
+  inspectPortableBackupJson: (rawJson: string, passphrase?: string | null) =>
+    invoke<BackupPreviewReport>('inspect_portable_backup_json', {
+      rawJson,
+      passphrase: passphrase?.trim() ? passphrase : null,
+    }),
+  inspectPortableBackupFile: (filePath: string, passphrase?: string | null) =>
+    invoke<BackupPreviewReport>('inspect_portable_backup_file', {
+      filePath,
+      passphrase: passphrase?.trim() ? passphrase : null,
+    }),
+  applyPortableBackupJson: (rawJson: string, options: ApplyBackupOptions) =>
+    invoke<BackupApplyReport>('apply_portable_backup_json', { rawJson, options }),
+  applyPortableBackupFile: (filePath: string, options: ApplyBackupOptions) =>
+    invoke<BackupApplyReport>('apply_portable_backup_file', { filePath, options }),
+  chooseBackupSavePath: (defaultName?: string) =>
+    save({
+      title: 'Exportar backup portátil do ChessForge (.cfbackup)',
+      defaultPath: defaultName,
+      filters: [{ name: 'Backup Portátil ChessForge', extensions: ['cfbackup', 'json'] }],
+    }),
+  chooseBackupOpenPath: () =>
+    open({
+      title: 'Selecionar backup portátil do ChessForge (.cfbackup)',
+      filters: [{ name: 'Backup Portátil ChessForge', extensions: ['cfbackup', 'json'] }],
+    }),
   chooseStockfish: () => open({ title: 'Selecionar Stockfish', filters: [{ name: 'Executável Windows', extensions: ['exe'] }] }),
 }
 
@@ -1259,6 +1293,105 @@ export type CoachEvolutionReport = {
   weeklyGamesProgressPct: number
   recentSessions: CoachSessionLogRow[]
   adaptationNotices: string[]
+}
+
+export type BackupMode = 'import' | 'merge' | 'restore'
+
+export type BackupRecordCounts = {
+  profiles: number
+  accounts: number
+  games: number
+  gameSources: number
+  tombstones: number
+  analyses: number
+  moveAnalyses: number
+  intelligenceTags: number
+  repertoires: number
+  repertoireNodes: number
+  repertoireEdges: number
+  srsCards: number
+  srsReviewLogs: number
+  academyExercises: number
+  academyAttempts: number
+  coachPlans: number
+  coachSessions: number
+}
+
+export type BackupManifest = {
+  formatVersion: string
+  appVersion: string
+  schemaVersion: number
+  minCompatibleSchema: number
+  sourcePlatform: string
+  createdAtMs: number
+  encrypted: boolean
+  kdf: string | null
+  cipher: string | null
+  saltB64: string | null
+  nonceB64: string | null
+  payloadSha256: string
+  payloadBytes: number
+  recordCounts: BackupRecordCounts
+  excludedFields: string[]
+}
+
+export type BackupExportReport = {
+  formatVersion: string
+  schemaVersion: number
+  encrypted: boolean
+  payloadSha256: string
+  fileBytes: number
+  outputPath: string | null
+  recordCounts: BackupRecordCounts
+  excludedFields: string[]
+}
+
+export type BackupJsonExport = {
+  json: string
+  report: BackupExportReport
+}
+
+export type BackupPreviewReport = {
+  manifest: BackupManifest
+  checksumVerified: boolean
+  schemaCompatible: boolean
+  requiresPassphrase: boolean
+  requiresConfirmation: boolean
+  newGames: number
+  duplicateGames: number
+  newRepertoires: number
+  overlappingRepertoires: number
+  newExercises: number
+  overlappingExercises: number
+  existingLocalGames: number
+  warnings: string[]
+}
+
+export type ApplyBackupOptions = {
+  mode: BackupMode
+  passphrase?: string | null
+  applyPreferences?: boolean
+  confirmed: boolean
+}
+
+export type BackupApplyReport = {
+  mode: BackupMode
+  profilesAdded: number
+  accountsAdded: number
+  gamesAdded: number
+  gamesSkippedDuplicate: number
+  gamesMerged: number
+  analysesApplied: number
+  repertoiresApplied: number
+  srsCardsApplied: number
+  srsLogsAdded: number
+  exercisesApplied: number
+  attemptsAdded: number
+  coachItemsApplied: number
+  conflictsResolved: number
+  preferencesApplied: boolean
+  enginePathPreserved: boolean
+  safetySnapshotCreated: boolean
 }
 
 export function describeError(error: unknown) {

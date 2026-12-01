@@ -3,5 +3,5 @@
   "description": "Permissões mínimas da janela principal no Windows e Android",
   "windows": ["main"],
   "platforms": ["windows", "linux", "macOS", "android", "iOS"],
-  "permissions": ["core:default", "dialog:allow-open"]
+  "permissions": ["core:default", "dialog:allow-open", "dialog:allow-save"]
 }

@@ -19,6 +19,9 @@
 | serde e serde_json | Runtime Rust | MIT ou Apache-2.0 |
 | tokio | Runtime Rust | MIT |
 | sha2 | Runtime Rust | MIT ou Apache-2.0 |
+| argon2 | Runtime Rust (KDF Argon2id v19 para backup `.cfbackup`) | MIT ou Apache-2.0 |
+| chacha20poly1305 | Runtime Rust (cifra autenticada XChaCha20-Poly1305 para backup `.cfbackup`) | MIT ou Apache-2.0 |
+| base64 | Runtime Rust (codificação Base64 de fingerprints/salt/nonce/ciphertext) | MIT ou Apache-2.0 |
 | time | Runtime Rust | MIT ou Apache-2.0 |
 | Vite, Tailwind CSS (`@tailwindcss/vite`) e Vitest | Build / Testes | MIT |
 | TypeScript e Playwright | Build / Testes | Apache-2.0 |

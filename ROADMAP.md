@@ -68,7 +68,7 @@ Consulte [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) para o estado veri
 - [ ] Suporte a múltiplas engines UCI configuráveis (comparação de avaliações e modo *jogar contra engines* com força ajustável).
 - [ ] Consulta local a tablebases Syzygy (finais com até 5–7 peças).
 - [ ] Preparação para torneios e análise de oponentes (relatório de repertório e tendências a partir do banco local).
-- [ ] Backup e restauração verificados do banco `chessforge.sqlite3` (tombstones para exclusões sincronizadas já entregues na `0.4.1`).
+- [x] Backup e restauração verificados do banco local (`cf-backup-v1` com snapshot SQLite Online Backup API, SHA-256, criptografia opcional Argon2id + XChaCha20-Poly1305, modos `import`/`merge`/`restore`, confirmação explícita e recuperação `.pre-restore.bak`; [BACKUP_FORMAT.md](BACKUP_FORMAT.md)).
 - [ ] Assistência por IA opcional (opt-in explícito, preservando 100% do uso offline das rotinas principais).
 
 ### Fase 7 — Versão Mobile (Android e iOS) *(Android implementado — validação em dispositivo físico e iOS pendentes; detalhes em [MOBILE.md](MOBILE.md) e [BUILD_ANDROID.md](BUILD_ANDROID.md))*
@@ -76,7 +76,8 @@ Consulte [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) para o estado veri
 - [x] **Interface e tabuleiro mobile-first:** navegação inferior (`MobileBottomNav`), modo retrato e paisagem, `Board.tsx` migrado para *Pointer Events* (arraste com dedo, toque-para-mover e `pointercancel`), promoção tátil, barra de avaliação horizontal no retrato, safe areas, suporte ao botão Voltar (`popstate`) e indicador offline.
 - [x] **Motor de análise mobile e gestão de ciclo de vida:** `AndroidNativeLibraryBackend` (`libstockfish.so` compatível com W^X/SELinux), perfis `Econômico`/`Equilibrado`/`Profundo`, pausa automática em segundo plano (`visibilitychange`) e redução térmica/bateria (`MobileThermalController`).
 - [x] **Build APK `arm64-v8a` e CI Android:** `BUILD_ANDROID.md`, assinatura de release por variáveis de ambiente (sem versionar segredos), geração real de APK `arm64-v8a` e workflow `.github/workflows/android.yml`.
-- [ ] **Validação em emulador/dispositivo físico Android real**, empacotamento opcional de `libstockfish.so` com pacote GPLv3 correspondente, suporte iOS (`tauri ios`) e backup portátil criptografado Desktop ↔ Mobile.
+- [x] **Backup portátil criptografado Windows ↔ Android (`cf-backup-v1`):** transporte local-first de todos os 12 domínios sem servidor obrigatório ([BACKUP_FORMAT.md](BACKUP_FORMAT.md)).
+- [ ] **Validação em emulador/dispositivo físico Android real**, empacotamento opcional de `libstockfish.so` com pacote GPLv3 correspondente, suporte iOS (`tauri ios`) e sincronização LAN P2P / nuvem E2EE *opt-in* futura.
 
 ### Fase 8 — Lançamento *(Planejada)*
 - [ ] Auditoria completa de segurança, privacidade, acessibilidade (WCAG AA) e desempenho (startup, uso de RAM e bancos grandes).

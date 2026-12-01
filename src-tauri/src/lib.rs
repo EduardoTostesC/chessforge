@@ -1,5 +1,6 @@
 pub mod academy;
 pub mod analysis;
+pub mod backup;
 pub mod catalog;
 pub mod coach;
 pub mod engine;
@@ -789,6 +790,106 @@ async fn log_coach_session(
     background(move || coach::log_coach_session(&path, request)).await
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BackupJsonExport {
+    json: String,
+    report: backup::schema::BackupExportReport,
+}
+
+#[tauri::command]
+async fn export_portable_backup_json(
+    app: AppHandle,
+    passphrase: Option<String>,
+) -> AppResult<BackupJsonExport> {
+    let path = database(&app)?;
+    background(move || {
+        let (json, report) = backup::export::export_backup_json(&path, passphrase.as_deref())?;
+        Ok(BackupJsonExport { json, report })
+    })
+    .await
+}
+
+#[tauri::command]
+async fn export_portable_backup_to_file(
+    app: AppHandle,
+    output_path: String,
+    passphrase: Option<String>,
+) -> AppResult<backup::schema::BackupExportReport> {
+    let path = database(&app)?;
+    background(move || {
+        backup::export::export_backup_to_file(
+            &path,
+            std::path::Path::new(&output_path),
+            passphrase.as_deref(),
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+async fn inspect_portable_backup_json(
+    app: AppHandle,
+    raw_json: String,
+    passphrase: Option<String>,
+) -> AppResult<backup::schema::BackupPreviewReport> {
+    let path = database(&app)?;
+    background(move || backup::inspect_backup_json(&path, &raw_json, passphrase.as_deref())).await
+}
+
+#[tauri::command]
+async fn inspect_portable_backup_file(
+    app: AppHandle,
+    file_path: String,
+    passphrase: Option<String>,
+) -> AppResult<backup::schema::BackupPreviewReport> {
+    let path = database(&app)?;
+    background(move || {
+        backup::inspect_backup_file(
+            &path,
+            std::path::Path::new(&file_path),
+            passphrase.as_deref(),
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+async fn apply_portable_backup_json(
+    app: AppHandle,
+    queue: State<'_, analysis::AnalysisQueueState>,
+    raw_json: String,
+    options: backup::ApplyBackupOptions,
+) -> AppResult<backup::schema::BackupApplyReport> {
+    let path = database(&app)?;
+    let queue_handle = queue.inner().clone();
+    background(move || {
+        if matches!(options.mode, backup::schema::BackupMode::Restore) {
+            let _ = queue_handle.pause(&path);
+        }
+        backup::apply_backup_json(&path, &raw_json, options)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn apply_portable_backup_file(
+    app: AppHandle,
+    queue: State<'_, analysis::AnalysisQueueState>,
+    file_path: String,
+    options: backup::ApplyBackupOptions,
+) -> AppResult<backup::schema::BackupApplyReport> {
+    let path = database(&app)?;
+    let queue_handle = queue.inner().clone();
+    background(move || {
+        if matches!(options.mode, backup::schema::BackupMode::Restore) {
+            let _ = queue_handle.pause(&path);
+        }
+        backup::apply_backup_file(&path, std::path::Path::new(&file_path), options)
+    })
+    .await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let shutdown_started = AtomicBool::new(false);
@@ -871,7 +972,13 @@ pub fn run() {
             save_coach_profile,
             generate_adaptive_coach_plan,
             get_coach_report,
-            log_coach_session
+            log_coach_session,
+            export_portable_backup_json,
+            export_portable_backup_to_file,
+            inspect_portable_backup_json,
+            inspect_portable_backup_file,
+            apply_portable_backup_json,
+            apply_portable_backup_file
         ])
         .build(tauri::generate_context!())
         .expect("Falha ao iniciar ChessForge")

@@ -826,6 +826,22 @@ export function App() {
           platformInfo={platformInfo}
           onChoose={() => updateSettings(settings, true)}
           onChange={updateSettings}
+          onBackupApplied={() => {
+            setOnlineRevision((revision) => revision + 1)
+            if (desktopAvailable) {
+              void desktop.load().then(({ settings: reloadedSettings, workspace }) => {
+                setSettings(reloadedSettings)
+                if (workspace) {
+                  const parsed = importStudy(workspace.pgn, 'pgn')
+                  const clampedCursor = Math.min(workspace.cursor, parsed.moves.length)
+                  setStudy(parsed)
+                  setCursor(clampedCursor)
+                  setFlipped(workspace.flipped)
+                  setSaved({ ...workspace, cursor: clampedCursor })
+                }
+              }).catch(() => undefined)
+            }
+          }}
         />}
       </main>
     </div>

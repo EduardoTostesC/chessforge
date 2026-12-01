@@ -2,10 +2,12 @@ import { CloudDownload, Cpu, FolderOpen, MonitorCog, Moon, Sun } from 'lucide-re
 import {
   desktopAvailable,
   initialPlatformCapabilities,
+  type BackupApplyReport,
   type PlatformCapabilities,
   type PlatformInfo,
   type Settings,
 } from '../infrastructure/desktop'
+import { BackupPanel } from './BackupPanel'
 
 export function SettingsView({
   settings,
@@ -15,6 +17,7 @@ export function SettingsView({
   platformInfo = null,
   onChoose,
   onChange,
+  onBackupApplied,
 }: {
   settings: Settings
   busy: boolean
@@ -23,6 +26,7 @@ export function SettingsView({
   platformInfo?: PlatformInfo | null
   onChoose: () => void
   onChange: (settings: Settings) => void
+  onBackupApplied?: (report: BackupApplyReport) => void
 }) {
   const lockEngine = busy || Boolean(engineBusy)
   const isMobile = platformCaps.isMobile
@@ -147,5 +151,6 @@ export function SettingsView({
         </label>
       </div>
     </section>
+    <BackupPanel busy={busy} platformCaps={platformCaps} onApplied={onBackupApplied} />
   </div>
 }

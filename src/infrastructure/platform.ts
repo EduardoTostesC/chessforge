@@ -42,7 +42,7 @@ function detectOsFromNavigator(): PlatformOs {
  * Detecta capacidades reais da plataforma sem assumir que toda execução Tauri é desktop Windows.
  */
 export function detectPlatformCapabilities(nativeInfo?: PlatformInfo | null): PlatformCapabilities {
-  const isNative = isTauri()
+  const isNative = isTauri() || Boolean(nativeInfo)
   const detectedOs: PlatformOs = nativeInfo
     ? ((nativeInfo.os as PlatformOs) || detectOsFromNavigator())
     : detectOsFromNavigator()
@@ -64,8 +64,8 @@ export function detectPlatformCapabilities(nativeInfo?: PlatformInfo | null): Pl
     isAndroid,
     isWindows,
     isTouchPrimary,
-    supportsExternalEngineExe: isNative && !isMobile,
-    supportsEmbeddedMobileEngine: isNative && isMobile,
+    supportsExternalEngineExe: nativeInfo ? nativeInfo.supportsExternalEngineExe : isNative && !isMobile,
+    supportsEmbeddedMobileEngine: nativeInfo ? nativeInfo.supportsEmbeddedMobileEngine : isNative && isMobile,
     usesStorageAccessFramework: isAndroid,
     supportsWebShare:
       typeof navigator !== 'undefined' && typeof navigator.share === 'function',
