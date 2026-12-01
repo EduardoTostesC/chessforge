@@ -1,4 +1,4 @@
-import { invoke, isTauri } from '@tauri-apps/api/core'
+import { Channel, invoke, isTauri } from '@tauri-apps/api/core'
 import { open } from '@tauri-apps/plugin-dialog'
 import type {
   AccountInput,
@@ -20,6 +20,9 @@ export type Settings = {
   enginePath: string | null
   theme: 'dark' | 'light'
   syncOnStartup?: boolean
+  analysisThreads?: number
+  analysisHashMb?: number
+  backgroundAnalysisThreads?: number
 }
 export type Workspace = { pgn: string; cursor: number; flipped: boolean }
 type LocalData = { settings: Settings; workspace: Workspace | null }
@@ -29,25 +32,237 @@ export type PositionHistory = { rootFen: string; moves: string[] }
 export type EngineOptions = {
   depth: number
   timeMs: number
+  nodes?: number | null
   multiPv: number
   threads: number
   hashMb: number
 }
 
+export type EngineScore = { kind: 'cp' | 'mate'; value: number }
+
 export type EngineLine = {
   rank: number
   depth: number
-  score: { kind: 'cp' | 'mate'; value: number }
+  seldepth?: number | null
+  score: EngineScore
   bound: 'upper' | 'lower' | null
   pv: string[]
   nodes: number | null
   nps: number | null
+  timeMs?: number | null
   wdl: [number, number, number] | null
 }
 
-export type Analysis = { engine: string; bestMove: string | null; lines: EngineLine[] }
+export type Analysis = {
+  requestId?: number
+  engine: string
+  nnueNetwork?: string | null
+  bestMove: string | null
+  depth?: number
+  seldepth?: number | null
+  nodes?: number | null
+  nps?: number | null
+  elapsedMs?: number
+  lines: EngineLine[]
+}
 
-export const defaultSettings: Settings = { enginePath: null, theme: 'dark', syncOnStartup: false }
+export type AnalysisStreamEvent =
+  | { event: 'started'; requestId: number; engine: string; nnueNetwork: string | null }
+  | {
+      event: 'progress'
+      requestId: number
+      engine: string
+      nnueNetwork: string | null
+      depth: number
+      seldepth: number | null
+      nodes: number | null
+      nps: number | null
+      elapsedMs: number
+      bestMove: string | null
+      lines: EngineLine[]
+    }
+  | { event: 'completed'; requestId: number; analysis: Analysis }
+  | { event: 'cancelled'; requestId: number }
+  | { event: 'error'; requestId: number; message: string }
+
+export type EngineStatusSnapshot = {
+  backend: string
+  sessionAlive: boolean
+  engineName: string | null
+  nnueNetwork: string | null
+  executable: string | null
+  pid: number | null
+  activeRequestId: number | null
+  activePriority: string | null
+  searchesCompleted: number
+  restarts: number
+}
+
+export type MoveClassification = 'best' | 'good' | 'inaccuracy' | 'mistake' | 'blunder' | 'incomplete'
+
+export type CategoryCounts = {
+  best: number
+  good: number
+  inaccuracy: number
+  mistake: number
+  blunder: number
+  incomplete: number
+}
+
+export type EvalSnapshot = {
+  whiteScore: EngineScore
+  bound: 'upper' | 'lower' | null
+  depth: number
+  nodes: number | null
+  wdlWhite: [number, number, number] | null
+}
+
+export type MoveAlternative = {
+  rank: number
+  moveUci: string
+  moveSan: string
+  pvUci: string[]
+  pvSan: string
+  whiteScore: EngineScore
+  depth: number
+  bound: 'upper' | 'lower' | null
+  wdlWhite: [number, number, number] | null
+}
+
+export type PlyEvaluation = {
+  ply: number
+  side: 'white' | 'black'
+  moveUci: string
+  moveSan: string
+  fenBefore: string
+  fenAfter: string
+  evalBefore: EvalSnapshot | null
+  evalAfter: EvalSnapshot | null
+  depthBefore: number | null
+  depthAfter: number | null
+  winPctBefore: number | null
+  winPctAfter: number | null
+  winPctLoss: number | null
+  wdlExpectedBefore: number | null
+  wdlExpectedAfter: number | null
+  cpl: number | null
+  accuracy: number | null
+  classification: MoveClassification
+  bestMoveUci: string | null
+  alternatives: MoveAlternative[]
+  reason: string
+  isCritical: boolean
+  lowConfidence: boolean
+  budgetComparable: boolean
+  clockSec: number | null
+  timeSpentSec: number | null
+}
+
+export type GameMetricsSummary = {
+  totalPlies: number
+  evaluatedPlies: number
+  coveragePct: number
+  lowConfidencePlies: number
+  whiteAccuracy: number | null
+  blackAccuracy: number | null
+  whiteAcpl: number | null
+  blackAcpl: number | null
+  whiteAcplSamples: number
+  blackAcplSamples: number
+  whiteCounts: CategoryCounts
+  blackCounts: CategoryCounts
+  criticalPlies: number[]
+}
+
+export type AnalysisBudget = {
+  profileName: string
+  depth: number
+  timeMs: number
+  nodes?: number | null
+  multiPv: number
+}
+
+export type GameAnalysisDetail = {
+  id: number
+  gameId: number
+  white: string
+  black: string
+  whiteElo: number | null
+  blackElo: number | null
+  result: string
+  playedOn: string
+  openingName: string
+  eco: string
+  timeControlRaw: string
+  pgn: string
+  engineName: string
+  nnueNetwork: string | null
+  algoVersion: string
+  profileName: string
+  budget: AnalysisBudget
+  status: string
+  summary: GameMetricsSummary
+  elapsedMs: number
+  totalNodes: number
+  cacheHits: number
+  errorMessage: string
+  createdAtMs: number
+  updatedAtMs: number
+  moves: PlyEvaluation[]
+}
+
+export type AnalysisQueueJob = {
+  id: number
+  gameId: number
+  white: string
+  black: string
+  playedOn: string
+  profileName: string
+  options: EngineOptions
+  priorityScore: number
+  status: 'queued' | 'running' | 'paused' | 'completed' | 'cancelled' | 'failed'
+  currentPly: number
+  totalPlies: number
+  forceReprocess: boolean
+  errorMessage: string
+  createdAtMs: number
+  updatedAtMs: number
+}
+
+export type CacheStats = {
+  entries: number
+  totalHits: number
+  analyzedGames: number
+}
+
+export type QueueSnapshot = {
+  paused: boolean
+  interactivePreempted: boolean
+  activeJobId: number | null
+  activeGameId: number | null
+  activePly: number
+  activeTotalPlies: number
+  jobs: AnalysisQueueJob[]
+  cacheStats: CacheStats
+  algoVersion: string
+}
+
+export type EnqueueAnalysisRequest = {
+  gameIds: number[]
+  profileName: string
+  options: EngineOptions
+  forceReprocess?: boolean
+  prioritize?: boolean
+}
+
+export const defaultSettings: Settings = {
+  enginePath: null,
+  theme: 'dark',
+  syncOnStartup: false,
+  analysisThreads: 2,
+  analysisHashMb: 64,
+  backgroundAnalysisThreads: 1,
+}
 export const desktopAvailable = isTauri()
 
 export const desktop = {
@@ -73,9 +288,46 @@ export const desktop = {
   restoreDeletedTombstone: (platform: 'chesscom' | 'lichess', externalId: string, game: GameInput | null) =>
     invoke<boolean>('restore_deleted_tombstone', { platform, externalId, game }),
   saveSettings: (settings: Settings) => invoke<void>('save_settings', { settings }),
-  analyze: (fen: string, options: EngineOptions, history?: PositionHistory) =>
-    invoke<Analysis>('analyze_position', history?.moves.length ? { fen, options, history } : { fen, options }),
-  cancel: () => invoke<void>('cancel_analysis'),
+  analyze: (
+    fen: string,
+    options: EngineOptions,
+    history?: PositionHistory,
+    extras?: {
+      requestId?: number
+      newGame?: boolean
+      onEvent?: (event: AnalysisStreamEvent) => void
+    },
+  ) => {
+    const channel = new Channel<AnalysisStreamEvent>()
+    if (extras?.onEvent) {
+      channel.onmessage = extras.onEvent
+    }
+    const payload: Record<string, unknown> = {
+      fen,
+      options,
+      updates: channel,
+    }
+    if (history?.moves.length) payload.history = history
+    if (extras?.requestId != null) payload.requestId = extras.requestId
+    if (extras?.newGame) payload.newGame = true
+    return invoke<Analysis>('analyze_position', payload)
+  },
+  cancel: (requestId?: number) =>
+    invoke<void>('cancel_analysis', requestId != null ? { requestId } : {}),
+  engineStatus: () => invoke<EngineStatusSnapshot>('engine_status'),
+  loadGameAnalysis: (gameId: number) => invoke<GameAnalysisDetail | null>('load_game_analysis', { gameId }),
+  exportAnnotatedPgn: (gameId: number) => invoke<string>('export_annotated_pgn', { gameId }),
+  enqueueAnalysisGames: (request: EnqueueAnalysisRequest) =>
+    invoke<number>('enqueue_analysis_games', { request }),
+  enqueueUnanalyzedGames: (profileName: string, options: EngineOptions, limit = 100) =>
+    invoke<number>('enqueue_unanalyzed_games', { profileName, options, limit }),
+  getAnalysisQueue: () => invoke<QueueSnapshot>('get_analysis_queue'),
+  pauseAnalysisQueue: () => invoke<void>('pause_analysis_queue'),
+  resumeAnalysisQueue: () => invoke<void>('resume_analysis_queue'),
+  cancelAnalysisJob: (jobId: number) => invoke<void>('cancel_analysis_job', { jobId }),
+  cancelAllAnalysisJobs: () => invoke<number>('cancel_all_analysis_jobs'),
+  clearFinishedAnalysisJobs: () => invoke<number>('clear_finished_analysis_jobs'),
+  clearPositionEvalCache: () => invoke<number>('clear_position_eval_cache'),
   chooseStockfish: () => open({ title: 'Selecionar Stockfish', filters: [{ name: 'Executável Windows', extensions: ['exe'] }] }),
 }
 

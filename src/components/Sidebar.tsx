@@ -1,6 +1,6 @@
-import { ChartNoAxesCombined, ChevronDown, CloudDownload, Crosshair, Database, Flame, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Settings2 } from 'lucide-react'
+import { Activity, ChartNoAxesCombined, ChevronDown, CloudDownload, Crosshair, Database, Flame, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Settings2 } from 'lucide-react'
 
-export type View = 'overview' | 'analysis' | 'catalog' | 'integrations' | 'settings'
+export type View = 'overview' | 'analysis' | 'review' | 'catalog' | 'integrations' | 'settings'
 
 const modules = ['Treinador pessoal', 'Plano de treinamento', 'Calendário', 'Academia', 'Biblioteca de livros', 'Laboratório de tática',
   'Laboratório de cálculo', 'Explorador de aberturas', 'Repertório pessoal', 'Treinamento de meio-jogo', 'Treinamento de finais',
@@ -12,6 +12,7 @@ export function Sidebar({ view, setView, collapsed, toggle }: {
   const buttons = [
     { key: 'overview', label: 'Visão geral', Icon: LayoutDashboard },
     { key: 'analysis', label: 'Análise de partidas', Icon: ChartNoAxesCombined },
+    { key: 'review', label: 'Revisão e fila', Icon: Activity },
     { key: 'catalog', label: 'Banco de partidas', Icon: Database },
     { key: 'integrations', label: 'Integrações', Icon: CloudDownload },
     { key: 'settings', label: 'Configurações', Icon: Settings2 },

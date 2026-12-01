@@ -29,6 +29,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/004_catalog_metadata.sql"),
     include_str!("../migrations/005_sync_tombstones.sql"),
     include_str!("../migrations/006_profiles_history_and_normalization.sql"),
+    include_str!("../migrations/007_analysis_engine_queue_and_cache.sql"),
 ];
 pub const MAX_PGN_BYTES: usize = 256 * 1024;
 
@@ -167,13 +168,31 @@ pub(crate) fn pgn_tag_value(pgn: &str, tag: &str) -> Option<String> {
     }
 }
 
-#[derive(Debug, Deserialize, Serialize, PartialEq)]
+fn default_analysis_threads() -> u8 {
+    2
+}
+
+fn default_analysis_hash_mb() -> u16 {
+    64
+}
+
+fn default_background_analysis_threads() -> u8 {
+    1
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
     pub engine_path: Option<String>,
     pub theme: Theme,
     #[serde(default)]
     pub sync_on_startup: bool,
+    #[serde(default = "default_analysis_threads")]
+    pub analysis_threads: u8,
+    #[serde(default = "default_analysis_hash_mb")]
+    pub analysis_hash_mb: u16,
+    #[serde(default = "default_background_analysis_threads")]
+    pub background_analysis_threads: u8,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq)]
@@ -580,7 +599,8 @@ fn backfill_catalog_v6(transaction: &rusqlite::Transaction<'_>) -> AppResult<()>
 fn read_settings(connection: &Connection) -> AppResult<Settings> {
     connection
         .query_row(
-            "SELECT engine_path, theme, sync_on_startup FROM application_settings WHERE id = 1",
+            "SELECT engine_path, theme, sync_on_startup, analysis_threads, analysis_hash_mb, background_analysis_threads
+             FROM application_settings WHERE id = 1",
             [],
             |row| {
                 let theme: String = row.get(1)?;
@@ -592,6 +612,9 @@ fn read_settings(connection: &Connection) -> AppResult<Settings> {
                         Theme::Dark
                     },
                     sync_on_startup: row.get::<_, i64>(2)? != 0,
+                    analysis_threads: row.get::<_, u8>(3).unwrap_or(2).clamp(1, 16),
+                    analysis_hash_mb: row.get::<_, u16>(4).unwrap_or(64).clamp(16, 1024),
+                    background_analysis_threads: row.get::<_, u8>(5).unwrap_or(1).clamp(1, 8),
                 })
             },
         )
@@ -629,10 +652,23 @@ pub fn save_settings(path: &Path, settings: &Settings) -> AppResult<()> {
         Theme::Dark => "dark",
         Theme::Light => "light",
     };
+    let analysis_threads = settings.analysis_threads.clamp(1, 16);
+    let analysis_hash_mb = settings.analysis_hash_mb.clamp(16, 1024);
+    let background_analysis_threads = settings.background_analysis_threads.clamp(1, 8);
     connect(path)?
         .execute(
-            "UPDATE application_settings SET engine_path = ?1, theme = ?2, sync_on_startup = ?3 WHERE id = 1",
-            params![settings.engine_path, theme, i64::from(settings.sync_on_startup)],
+            "UPDATE application_settings
+             SET engine_path = ?1, theme = ?2, sync_on_startup = ?3,
+                 analysis_threads = ?4, analysis_hash_mb = ?5, background_analysis_threads = ?6
+             WHERE id = 1",
+            params![
+                settings.engine_path,
+                theme,
+                i64::from(settings.sync_on_startup),
+                analysis_threads,
+                analysis_hash_mb,
+                background_analysis_threads,
+            ],
         )
         .map_err(db_error)?;
     Ok(())
@@ -678,6 +714,9 @@ mod tests {
                 engine_path: None,
                 theme: Theme::Dark,
                 sync_on_startup: false,
+                analysis_threads: 2,
+                analysis_hash_mb: 64,
+                background_analysis_threads: 1,
             }
         );
         db.pragma_update(None, "user_version", (MIGRATIONS.len() + 1) as i64)
@@ -703,6 +742,9 @@ mod tests {
             engine_path: None,
             theme: Theme::Light,
             sync_on_startup: true,
+            analysis_threads: 4,
+            analysis_hash_mb: 128,
+            background_analysis_threads: 2,
         };
         save_settings(&path, &settings).unwrap();
         let stored = load(&path).unwrap();

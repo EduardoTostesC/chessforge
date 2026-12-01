@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
-import { ArrowRight, ChevronLeft, ChevronRight, Clock, Database, FileUp, RotateCcw, Search, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { Activity, ArrowRight, ChevronLeft, ChevronRight, Clock, Database, FileUp, Play, RotateCcw, Search, SlidersHorizontal, Trash2 } from 'lucide-react'
 import {
   formatModality,
   formatModalityTooltip,
@@ -77,14 +77,19 @@ export function GameCatalog({
   active,
   onlineRevision,
   onOpen,
+  onReview,
+  onAnalyzeBatch,
   onCatalogChange,
 }: {
   active: boolean
   onlineRevision: number
-  onOpen: (pgn: string) => void
+  onOpen: (pgn: string, gameId: number) => void
+  onReview?: (gameId: number) => void
+  onAnalyzeBatch?: (gameIds: number[] | 'unanalyzed') => void
   onCatalogChange?: () => void
 }) {
   const [profiles, setProfiles] = useState<PlayerProfile[]>([])
+  const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [importOwnership, setImportOwnership] = useState<'auto' | GameOwnership>('auto')
   const [searchInput, setSearchInput] = useState('')
   const [openingInput, setOpeningInput] = useState('')
@@ -241,7 +246,7 @@ export function GameCatalog({
     setOpenError('')
     try {
       const pgn = await desktop.loadCatalogGame(id)
-      if (currentView.current) onOpen(pgn)
+      if (currentView.current) onOpen(pgn, id)
     } catch (error) {
       setOpenError(describeError(error))
     } finally {
@@ -571,6 +576,37 @@ export function GameCatalog({
         </form>
 
         {openError && <p className="panel-body error" role="alert">{openError}</p>}
+        {onAnalyzeBatch && page && page.games.length > 0 && (
+          <div className="panel-body row between wrap catalog-batch-bar">
+            <span className="muted">
+              {selectedIds.length > 0
+                ? `${selectedIds.length} ${selectedIds.length === 1 ? 'partida selecionada' : 'partidas selecionadas'}`
+                : 'Selecione partidas para análise em lote com Stockfish ou analise todas as pendentes.'}
+            </span>
+            <div className="row wrap">
+              {selectedIds.length > 0 && (
+                <>
+                  <button
+                    type="button"
+                    className="control accent compact"
+                    onClick={() => {
+                      onAnalyzeBatch(selectedIds)
+                      setSelectedIds([])
+                    }}
+                  >
+                    <Play size={14} /> Analisar selecionadas ({selectedIds.length})
+                  </button>
+                  <button type="button" className="control subtle compact" onClick={() => setSelectedIds([])}>
+                    Limpar seleção
+                  </button>
+                </>
+              )}
+              <button type="button" className="control compact" onClick={() => onAnalyzeBatch('unanalyzed')}>
+                <Activity size={14} /> Analisar não avaliadas
+              </button>
+            </div>
+          </div>
+        )}
         {listError ? (
           <div className="panel-body">
             <p className="error" role="alert">{listError}</p>
@@ -589,6 +625,23 @@ export function GameCatalog({
             <table className="catalog-table">
               <thead>
                 <tr>
+                  {onAnalyzeBatch && (
+                    <th scope="col" className="catalog-check-col">
+                      <input
+                        type="checkbox"
+                        aria-label="Selecionar todas da página"
+                        checked={page.games.length > 0 && page.games.every((g) => selectedIds.includes(g.id))}
+                        onChange={(event) => {
+                          const pageIds = page.games.map((g) => g.id)
+                          if (event.target.checked) {
+                            setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])))
+                          } else {
+                            setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)))
+                          }
+                        }}
+                      />
+                    </th>
+                  )}
                   <th scope="col">Brancas</th>
                   <th scope="col">Pretas</th>
                   <th scope="col">Abertura, ritmo e evento</th>
@@ -609,6 +662,20 @@ export function GameCatalog({
                   const tempoInfo = [modalityLabel, tc, game.termination].filter(Boolean).join(' · ')
                   return (
                     <tr key={game.id}>
+                      {onAnalyzeBatch && (
+                        <td className="catalog-check-col">
+                          <input
+                            type="checkbox"
+                            aria-label={`Selecionar ${game.white || 'Brancas'} × ${game.black || 'Pretas'}`}
+                            checked={selectedIds.includes(game.id)}
+                            onChange={(event) => {
+                              setSelectedIds((prev) => event.target.checked
+                                ? [...prev, game.id]
+                                : prev.filter((id) => id !== game.id))
+                            }}
+                          />
+                        </td>
+                      )}
                       <td>
                         <span className="catalog-player">{game.white || '—'}</span>
                         {game.whiteRating != null && <span className="catalog-elo">{game.whiteRating}</span>}
@@ -644,6 +711,9 @@ export function GameCatalog({
                               {formatOwnership(game.ownership, game.playerColor)}
                             </span>
                           )}
+                          {game.analysisStatus === 'analyzed' && (
+                            <span className="source-pill status-analyzed-pill">Analisada</span>
+                          )}
                           {game.sources.length
                             ? game.sources.map((source) => (
                               <span key={source} className={`source-pill source-${source}`}>
@@ -656,6 +726,17 @@ export function GameCatalog({
                       <td className="catalog-number" title={`${game.plyCount} meios-lances`}>{fullMoves}</td>
                       <td>
                         <div className="row catalog-row-actions">
+                          {onReview && (
+                            <button
+                              type="button"
+                              className="control subtle compact"
+                              disabled={opening !== null || deleting !== null}
+                              onClick={() => onReview(game.id)}
+                              title="Abrir revisão e análise lance a lance desta partida"
+                            >
+                              <Activity size={14} /> {game.analysisStatus === 'analyzed' ? 'Revisar' : 'Analisar'}
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="control compact"

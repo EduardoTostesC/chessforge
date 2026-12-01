@@ -56,7 +56,10 @@ export function EnginePanel({
           <span className="panel-symbol"><Cpu size={19} /></span>
           <div>
             <h2>Engine de análise</h2>
-            <p>{result?.engine ?? 'Stockfish via UCI'}</p>
+            <p>
+              {result?.engine ?? 'Stockfish via UCI'}
+              {result?.nnueNetwork ? ` · ${result.nnueNetwork}` : ''}
+            </p>
           </div>
         </div>
         <button type="button" className="icon-button settings-control" aria-label="Configurações da engine" onClick={onSettings}>
@@ -98,13 +101,23 @@ export function EnginePanel({
           </div>
         )}
         <div aria-live="polite">
-          {status === 'running' && <p className="muted engine-feedback">Analisando a posição no seu computador…</p>}
+          {status === 'running' && (
+            <p className="muted engine-feedback">
+              {main
+                ? `Analisando em tempo real · Prof. ${main.depth}${main.seldepth ? `/${main.seldepth}` : ''}${main.nps != null ? ` · ${main.nps.toLocaleString('pt-BR')} nós/s` : ''}…`
+                : 'Analisando a posição no seu computador…'}
+            </p>
+          )}
           {error && <p className="error engine-feedback">{error}</p>}
           {result && (
             <div className="engine-results" onMouseLeave={() => onHoverArrow?.(null)}>
               <div className="row between">
                 <h3>Linhas da engine</h3>
-                {main && <span className="muted mono-tag">Prof. {main.depth}</span>}
+                {main && (
+                  <span className="muted mono-tag">
+                    Prof. {main.depth}{main.seldepth ? `/${main.seldepth}` : ''}
+                  </span>
+                )}
               </div>
               {result.lines.map((line) => {
                 const firstMove = line.pv[0]

@@ -1,4 +1,4 @@
-# Testes
+# Testes e Benchmarks
 
 No Windows, com Node.js 24 LTS, Rust estável, Visual Studio Build Tools e Microsoft Edge disponíveis:
 
@@ -14,36 +14,55 @@ cargo test --locked --manifest-path src-tauri/Cargo.toml
 
 ## Camadas de teste automatizado
 
-- **Vitest (19 testes em 4 arquivos — `src/domain/*.test.ts`):** cobre regras de xadrez, roque, en passant, promoção, mate, empate, `SetUp "1"`, scanner PGN para variantes e NAGs, reconstrução de histórico, sinais/limites/`mate 0`, curva logística da barra de avaliação, cálculo de material/capturas, fixtures representativas Chess.com/Lichess/PGN presencial composto (`40/5400+30:1800+30`), preservação de controles desconhecidos e parser streaming PGN (bytes UTF-8, whitespace final, CR-only, stubs e aspas abertas).
-- **Playwright (9 fluxos no Microsoft Edge sobre `vite preview` — `tests/*.spec.ts`):** testa o bundle de produção e os Web Workers compilados reais (simulando a ponte `__TAURI_INTERNALS__`). Cobre tabuleiro, promoção, bloqueio de atalhos no modal de promoção, salvamento de estudo, exportação, navegação, tema, cancelamento automático de engine, exploração temporária (inclusive clique em PV), *en passant*, catálogo com metadados/exclusão, visão geral, sincronização online + cancelamento e fluxo completo de criação de perfil local, vínculo de múltiplas contas (Chess.com e Lichess), histórico de sincronizações e retomada após HTTP 429.
-- **Rust unitários (23 testes + 1 `stockfish_smoke` em `src-tauri/src/`):** cobre normalização explícita Chess.com/Lichess/OTB simples e composta, extração de `[%clk]`/datas/aberturas/términos, migrações v1→v6, revalidação de banco substituído, persistência de sessão e `sync_on_startup`, deduplicação local/remota, buscas, `MultiPvTracker`, `PositionHistory`, `Retry-After`, isolamento de NDJSON inválido, janelas incremental/reconciliação/retomada e persistência de `sync_runs`/`sync_rejected_games`.
-- **Rust integração nativa real (9 testes + 1 teste integrado com Stockfish em `src-tauri/tests/`):**
-  - [`native_integration.rs`](src-tauri/tests/native_integration.rs) (5 testes + 1 Stockfish): contratos JSON camelCase TS ↔ Rust, caminho com acentos, validações defensivas IPC, revanches no mesmo dia com lances idênticos, tombstones + reimportação manual PGN, migração v3 multi-tag → v6 e concorrência multi-thread SQLite WAL.
-  - [`personal_history_sync.rs`](src-tauri/tests/personal_history_sync.rs) (4 testes): perfis locais + múltiplas contas Chess.com/Lichess + detecção automática de cor + fixtures Clássica/Rápida/Blitz/OTB composto/desconhecido + filtros combináveis + reconciliação ao desvincular/revincular contas; arquivo mensal grande (95 partidas) + paginação keyset estável em todas as 4 ordenações sem pulos/duplicatas; ciclo completo de partida rejeitada com nova tentativa e restauração imediata de tombstone; migração não destrutiva v5→v6 com backfill de relógios/modalidade, `sync_on_startup` e preservação de `resume_cursor` após erro HTTP 429.
+- **Vitest (20 testes em 4 arquivos — `src/domain/*.test.ts`):** regras de xadrez, roque, *en passant*, promoção, mate, empate, `SetUp "1"`, scanner PGN, inversão de perspectiva/limites/WDL, probabilidade esperada logística, formatação de relógios/durações/classificações (`evaluation.test.ts`), cálculo material, fixtures Chess.com/Lichess/OTB composto (`40/5400+30:1800+30`) e parser streaming PGN.
+- **Playwright (10 fluxos no Microsoft Edge sobre `vite preview` — `tests/*.spec.ts`):**
+  - `tests/studio.spec.ts`: tabuleiro, promoção, bloqueio de atalhos em modal, salvamento de estudo, exportação, navegação, tema, cancelamento automático, streaming via `Channel` com descarte explícito de evento obsoleto (`requestId` divergente), exploração temporária e *en passant*.
+  - `tests/catalog.spec.ts`: importação em lote via Web Worker, metadados, exclusão e visão geral.
+  - `tests/sync.spec.ts`: sincronização online, cancelamento, perfis locais, vínculo de múltiplas contas Chess.com/Lichess, histórico e retomada após HTTP 429.
+  - `tests/review.spec.ts`: tela completa de revisão (fila persistente, precisão individual, ACPL, cobertura 100%, navegação para momento crítico, motivo objetivo, relógio restante e tempo gasto, exploração de alternativa sem mutar a partida e exportação de PGN anotado).
+- **Rust unitários (31 testes em `src-tauri/src/`):**
+  - `engine.rs`: validação FEN/histórico, parser UCI/WDL/seldepth/NNUE/terminais, `MultiPvTracker`, reutilização de sessão persistente com diff mínimo de `setoption` + `ucinewgame`, recuperação automática após crash e preempção de busca em segundo plano por busca interativa sem vazamento de respostas obsoletas.
+  - `analysis/`: parser PGN nativo com relógios/variantes/roque e diferenciação de impressão digital de repetição/50 lances (`pgn_parser.rs`), inversão de perspectiva das pretas, guarda de profundidades incompatíveis (`incomplete`), tratamento dedicado de mates (`metrics.rs`), e sensibilidade da chave de cache a histórico, 50 lances, engine, NNUE e versão do algoritmo (`cache.rs`).
+  - `normalization.rs`, `persistence.rs`, `catalog.rs`, `online/*`: normalização de ritmos, migrações v1→v7, deduplicação, filtros, `Retry-After` e checkpoints.
+- **Rust integração nativa real (13 testes + 2 testes reais com Stockfish 19 em `src-tauri/tests/`):**
+  - [`analysis_subsystem.rs`](src-tauri/tests/analysis_subsystem.rs) (4 testes + 1 benchmark Stockfish real): troca rápida de posições + cancelamento sem vazamento de `request_id` obsoleto; recuperação após crash + timeout sem deadlock; isolamento de cache para repetição e regra dos 50 lances com o mesmo FEN de 4 campos; ciclo completo da fila persistente (priorização de recentes, pausa, sobrevivência a reinício, salto de já concluídas, reprocessamento forçado, cálculo de precisão/blunder/relógios e exportação de PGN anotado preservando o PGN original intacto).
+  - [`native_integration.rs`](src-tauri/tests/native_integration.rs) (5 testes + 1 Stockfish real): contratos IPC, caminhos com acentos, revanches idênticas no mesmo dia, tombstones, migração legada v3→v7 e WAL multi-thread.
+  - [`personal_history_sync.rs`](src-tauri/tests/personal_history_sync.rs) (4 testes): perfis/múltiplas contas/cor/reconciliação, arquivo mensal grande (95 partidas) + paginação keyset estável, rejeitadas + restauração imediata de tombstone, migração v5→v7 + `sync_on_startup` + HTTP 429 resume.
 
-### Validação com Stockfish oficial real
+## Validação e benchmarks reais com Stockfish 19 oficial
+
+Comando executável para reproduzir os benchmarks reais:
 
 ```powershell
-$env:CHESSFORGE_TEST_STOCKFISH = 'C:\caminho\stockfish.exe'
-cargo test --locked --manifest-path src-tauri/Cargo.toml -- --ignored
+$env:CHESSFORGE_TEST_STOCKFISH = 'C:\caminho\stockfish-windows-x86-64-universal.exe'
+cargo test --locked --manifest-path src-tauri/Cargo.toml -- --ignored --nocapture
 ```
+
+### Resultados medidos neste ambiente (sem números estimados)
+
+- **Hardware e sistema:** AMD Ryzen 7 5700X (8 núcleos físicos / 16 threads lógicos), 31,89 GiB RAM, Windows 11 Pro (`10.0.26300`).
+- **Engine e rede NNUE:** `Stockfish 19` (`stockfish-windows-x86-64-universal.exe`), rede detectada automaticamente `nn-1a298aa575a0.nnue`.
+- **Configuração medida:** `depth = 12`, `time_ms = 2000`, `multi_pv = 2`, `threads = 2`, `hash_mb = 64` (perfil `Rápido` em 2 threads / 64 MiB Hash).
+
+| Cenário medido | Escopo | Tempo total | Nós totais | Cache hits | Observações reais |
+| --- | --- | --- | --- | --- | --- |
+| **Análise individual (cache frio)** | 1 partida (16 meios-lances / 17 posições) | `1.096 ms` (~64 ms/posição) | `1.522.989` | `0` | Cobertura 100%; precisão Brancas `100,0%` (ACPL `0,0`), Pretas `98,5%` (ACPL `3,6`) |
+| **Análise em lote (2 partidas seguintes)** | 2 partidas (32 meios-lances / 34 posições) | `980 ms` (~29 ms/posição) | `2.750.815` (`1.689.556` + `1.061.259`) | `11` (`10` na Ruy Lopez compartilhada + `1` posição inicial) | Aceleração real por reaproveitamento de abertura no cache + processo persistente |
+| **Sessão persistente** | 40 buscas UCI consecutivas no total | — | — | `40` entradas gravadas, `11` acertos | Mesmo PID (`2480`) do início ao fim, **`0` reinícios** |
 
 ## Limites de verificação em ambiente real
 
-Os testes Playwright simulam `__TAURI_INTERNALS__` em `vite preview` (sem CSP do WebView2, sem diálogo nativo e sem rede pública). As suítes `src-tauri/tests/` exercitam SQLite real, migrações, contratos Serde, perfis/contas, normalização, paginação, tombstones, rejeitadas, WAL concorrente e Stockfish real, permanecendo como validação manual de distribuição:
+Os testes Playwright simulam `__TAURI_INTERNALS__` em `vite preview` (sem CSP do WebView2, sem diálogo nativo e sem rede pública). As suítes `src-tauri/tests/` exercitam SQLite real, migrações v1→v7, fila persistente, cache, métricas e Stockfish 19 oficial real, permanecendo como validação manual de distribuição:
 
-- Execução da janela nativa WebView2 do `chessforge.exe` e instalação/desinstalação de `ChessForge_0.4.1_x64-setup.exe` em máquina Windows limpa.
-- Sincronização ao vivo contra APIs públicas reais do Chess.com e do Lichess (dependente de rede externa e sujeita a rate limit real).
+- Execução interativa da janela nativa WebView2 do `chessforge.exe` e instalação/desinstalação de `ChessForge_0.4.1_x64-setup.exe` em máquina Windows limpa.
+- Sincronização ao vivo contra APIs públicas reais do Chess.com e do Lichess.
+- Empacotamento e execução em dispositivos Android reais (fase Mobile).
 
 ## Auditoria de dependências e empacotamento
 
 ```powershell
 npm audit --audit-level=low
-cargo install cargo-audit --locked --version 0.23.0
 cargo audit --file src-tauri/Cargo.lock
 pwsh -NoProfile -File scripts/prepare-nsis-tools.ps1
 npm run tauri -- build --bundles nsis
 ```
-
-- `npm audit --audit-level=low`: **0 vulnerabilidades**.
-- `cargo audit --file src-tauri/Cargo.lock`: **0 vulnerabilidades** e **0 crates yanked** (mantendo os 3 avisos informativos fora do alvo Windows x64: `chrono`, `proc-macro-error` e `glib`).

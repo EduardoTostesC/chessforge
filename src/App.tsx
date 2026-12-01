@@ -5,6 +5,7 @@ import { Board } from './components/Board'
 import { EnginePanel, profiles, type Profile } from './components/EnginePanel'
 import { EvalBar } from './components/EvalBar'
 import { GameCatalog } from './components/GameCatalog'
+import { GameReview } from './components/GameReview'
 import { MoveHistory, type ExplorationState } from './components/MoveHistory'
 import { NotationDialog } from './components/NotationDialog'
 import { OnlineSync } from './components/OnlineSync'
@@ -22,6 +23,7 @@ import '@fontsource-variable/geist-mono'
 const content = {
   overview: { title: 'Visão geral', description: 'Acompanhe sua sessão de análise e retome seu estudo.' },
   analysis: { title: 'Análise de partidas', description: 'Explore posições, revise seus lances e compare linhas com o Stockfish.' },
+  review: { title: 'Revisão e fila', description: 'Analise partidas lance a lance, acompanhe a precisão e gerencie a fila persistente.' },
   catalog: { title: 'Banco de partidas', description: 'Importe, encontre e abra suas partidas para estudo.' },
   integrations: { title: 'Integrações', description: 'Sincronize partidas públicas do Chess.com e do Lichess com seu catálogo local.' },
   settings: { title: 'Configurações', description: 'Personalize seu espaço e configure o motor de análise local.' },
@@ -36,6 +38,7 @@ function headerRating(value?: string): string | undefined {
 
 export function App() {
   const [view, setView] = useState<View>('analysis')
+  const [reviewGameId, setReviewGameId] = useState<number | null>(null)
   const [onlineRevision, setOnlineRevision] = useState(0)
   const [catalogRevision, setCatalogRevision] = useState(0)
   const [collapsed, setCollapsed] = useState(false)
@@ -60,6 +63,7 @@ export function App() {
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
   const runToken = useRef(0)
   const displayToken = useRef(0)
+  const activeRequestId = useRef<number | null>(null)
   const autoSkipKey = useRef<string | null>(null)
   const statusRef = useRef<'idle' | 'running' | 'cancelling'>('idle')
   statusRef.current = status
@@ -86,11 +90,12 @@ export function App() {
       autoSkipKey.current = `${fen}|${profile}`
     }
     if (statusRef.current === 'idle') return
+    const reqToCancel = activeRequestId.current ?? undefined
     displayToken.current += 1
     statusRef.current = 'cancelling'
     setStatus('cancelling')
     setEngineError('')
-    void desktop.cancel().catch((error) => {
+    void desktop.cancel(reqToCancel).catch((error) => {
       setEngineError(describeError(error))
       statusRef.current = 'idle'
       setStatus('idle')
@@ -185,6 +190,8 @@ export function App() {
   const analyze = useCallback(async () => {
     const run = ++runToken.current
     const display = ++displayToken.current
+    const requestId = run
+    activeRequestId.current = requestId
     const targetFen = fen
     const targetKey = `${targetFen}|${profile}`
     const uciMoves = exploration
@@ -194,13 +201,41 @@ export function App() {
       ]
       : study.moves.slice(0, cursor).map((move) => move.lan)
     const history = uciMoves.length > 0 ? { rootFen: study.root, moves: uciMoves } : undefined
+    const baseOptions = profiles[profile]
+    const boundedOptions = {
+      ...baseOptions,
+      threads: Math.min(baseOptions.threads, settings.analysisThreads ?? baseOptions.threads),
+      hashMb: Math.min(baseOptions.hashMb, settings.analysisHashMb ?? baseOptions.hashMb),
+    }
     autoSkipKey.current = null
     setResult(null)
     setEngineError('')
     statusRef.current = 'running'
     setStatus('running')
     try {
-      const data = await desktop.analyze(targetFen, profiles[profile], history)
+      const data = await desktop.analyze(targetFen, boundedOptions, history, {
+        requestId,
+        onEvent: (event) => {
+          if (displayToken.current !== display || event.requestId !== requestId) return
+          if (event.event === 'progress') {
+            setResult({
+              fen: targetFen,
+              data: {
+                requestId: event.requestId,
+                engine: event.engine,
+                nnueNetwork: event.nnueNetwork,
+                bestMove: event.bestMove,
+                depth: event.depth,
+                seldepth: event.seldepth,
+                nodes: event.nodes,
+                nps: event.nps,
+                elapsedMs: event.elapsedMs,
+                lines: event.lines,
+              },
+            })
+          }
+        },
+      })
       if (displayToken.current === display) setResult({ fen: targetFen, data })
     } catch (error) {
       const text = describeError(error)
@@ -210,11 +245,12 @@ export function App() {
       }
     } finally {
       if (runToken.current === run) {
+        activeRequestId.current = null
         statusRef.current = 'idle'
         setStatus('idle')
       }
     }
-  }, [fen, exploration, study.root, study.moves, cursor, profile])
+  }, [fen, exploration, study.root, study.moves, cursor, profile, settings.analysisThreads, settings.analysisHashMb])
 
   useEffect(() => {
     if (!autoAnalyze || !desktopAvailable || !settings.enginePath || view !== 'analysis') return
@@ -549,15 +585,66 @@ export function App() {
             }}
           />
         )}
+        {view === 'review' && (
+          <GameReview
+            active={view === 'review'}
+            gameId={reviewGameId}
+            settings={settings}
+            onSelectGameId={(id) => setReviewGameId(id)}
+            onOpenSettings={() => navigate('settings')}
+            onOpenCatalog={() => navigate('catalog')}
+            onAnalysisCompleted={() => setCatalogRevision((value) => value + 1)}
+          />
+        )}
         <div hidden={view !== 'catalog'}>
           <GameCatalog
             active={view === 'catalog'}
-            onlineRevision={onlineRevision}
+            onlineRevision={onlineRevision + catalogRevision}
             onCatalogChange={() => setCatalogRevision((value) => value + 1)}
-            onOpen={(pgn) => {
+            onOpen={(pgn, gameId) => {
               const game = importStudy(pgn, 'pgn')
+              setReviewGameId(gameId)
               updateStudy(game, 0)
               navigate('analysis')
+            }}
+            onReview={(gameId) => {
+              setReviewGameId(gameId)
+              navigate('review')
+            }}
+            onAnalyzeBatch={async (target) => {
+              if (!settings.enginePath) {
+                setMessage({ text: 'Configure o executável do Stockfish em Configurações antes de iniciar a análise em lote.', error: true })
+                navigate('settings')
+                return
+              }
+              try {
+                const base = profiles[profile]
+                const bounded = {
+                  ...base,
+                  threads: Math.min(base.threads, settings.analysisThreads ?? base.threads),
+                  hashMb: Math.min(base.hashMb, settings.analysisHashMb ?? base.hashMb),
+                }
+                const count = target === 'unanalyzed'
+                  ? await desktop.enqueueUnanalyzedGames(profile, bounded, 100)
+                  : await desktop.enqueueAnalysisGames({
+                    gameIds: target,
+                    profileName: profile,
+                    options: bounded,
+                    forceReprocess: false,
+                    prioritize: true,
+                  })
+                if (Array.isArray(target) && target.length > 0) {
+                  setReviewGameId(target[0]!)
+                }
+                navigate('review')
+                setMessage({
+                  text: count > 0
+                    ? `${count} ${count === 1 ? 'partida enviada' : 'partidas enviadas'} para a fila de análise.`
+                    : 'Nenhuma nova partida enfileirada (já analisadas ou já presentes na fila).',
+                })
+              } catch (error) {
+                setMessage({ text: describeError(error), error: true })
+              }
             }}
           />
         </div>

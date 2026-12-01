@@ -11,7 +11,7 @@ Consulte [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) para o estado veri
 | Fase | Entrega principal | Situação atual | Versão / Marco |
 | --- | --- | --- | --- |
 | **1. Fundação** | Aplicativo local Windows, SQLite WAL, navegação, tabuleiro, PGN/FEN, análise UCI de posição e build NSIS | **Concluída** (~98%; pendente apenas validação NSIS em máquina limpa) | `v0.1.0` → `v0.4.0` |
-| **2. Importação e análise** | Perfis locais, múltiplas contas, histórico pessoal completo Chess.com/Lichess, normalização de ritmos, banco com filtros/ordenação + **análise lance a lance, gráficos, classificação de falhas e precisão** | **Em andamento** (~80% entregue) | `v0.2.0` → `v0.5.0` |
+| **2. Importação e análise** | Perfis locais, múltiplas contas, histórico pessoal completo Chess.com/Lichess, normalização de ritmos, banco com filtros/ordenação, **engine Stockfish persistente com streaming, fila persistente, cache ciente de repetição/50 lances, análise lance a lance, revisão interativa, precisão e PGN anotado** | **Concluída** (100% do escopo técnico entregue; validação manual WebView2/APIs ao vivo pendente) | `v0.2.0` → `v0.5.0` |
 | **3. Academia** | Banco incremental de puzzles CC0, tática, cálculo, biblioteca curricular, cursos, meio-jogo, finais e exercícios das próprias partidas | **Não iniciada** (0%) | `v0.6.0` |
 | **4. Aberturas e revisão** | Explorador ECO, repertório, árvore de variantes persistente, transposições, revisão espaçada FSRS e partidas de referência | **Inicial** (~10%: exploração temporária e badges/busca ECO) | `v0.7.0` |
 | **5. Treinador adaptativo** | Diagnóstico baseado em amostras reais, recomendações explicáveis, plano de treinamento, calendário e relatórios | **Não iniciada** (0%) | `v0.8.0` |
@@ -32,19 +32,18 @@ Consulte [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) para o estado veri
 - [x] Workflow GitHub Actions Windows x64 (`.github/workflows/windows.yml`) separado em compilação e empacotamento NSIS com dupla validação criptográfica (`scripts/prepare-nsis-tools.ps1`).
 - [ ] Validação manual da instalação/desinstalação NSIS e WebView2 da `v0.4.1` em máquina Windows limpa.
 
-### Fase 2 — Importação e análise *(Em andamento — foco do próximo marco `v0.5.0`)*
-- [x] Banco local de partidas (migrações v2–v6) com importação PGN em lotes via Web Worker, contagem exata em bytes UTF-8, recuperação de erros no stream, deduplicação SHA-256 segura para revanches no mesmo dia preservando o PGN original e tombstones restauráveis (`deleted_game_sources`).
+### Fase 2 — Importação e análise *(Concluída — marco `v0.5.0`)*
+- [x] Banco local de partidas (migrações v2–v7) com importação PGN em lotes via Web Worker, contagem exata em bytes UTF-8, recuperação de erros no stream, deduplicação SHA-256 segura para revanches no mesmo dia preservando o PGN original e tombstones restauráveis (`deleted_game_sources`).
 - [x] Perfis locais de jogadores com vínculo persistente de múltiplas contas Chess.com e Lichess, detecção automática da cor do usuário, separação explícita entre partidas pessoais, de referência e de adversários e reconciliação automática ao alterar contas.
 - [x] Sincronização pública completa, incremental, reconciliação de partidas antigas e atualização opcional ao abrir (`sync_on_startup`), com histórico persistido (`sync_runs`), retomada de execuções interrompidas, registro de partidas rejeitadas com nova tentativa (`sync_rejected_games`) e priorização de Clássicas, Rápidas e Blitz mantendo todos os ritmos.
 - [x] Normalização transparente de modalidades (`Classical`, `Rapid`, `Blitz`, `Bullet`, `UltraBullet`, `Correspondence`, `Unknown`) e controles de tempo simples/compostos OTB (preservando valores brutos, origem e metodologia), extração de aberturas, motivos de término, URLs e relógios `[%clk ...]`.
-- [x] Filtros combináveis no catálogo (perfil, conta, propriedade, plataforma, modalidade, período, resultado absoluto e relativo ao jogador, cor, rating, abertura/ECO, adversário e status de análise) e ordenação estável por data real da partida, rating ou importação com paginação keyset consistente.
+- [x] Filtros combináveis no catálogo (perfil, conta, propriedade, plataforma, modalidade, período, resultado absoluto e relativo ao jogador, cor, rating, abertura/ECO, adversário e status de análise), seleção múltipla para análise em lote e ordenação estável por data real da partida, rating ou importação com paginação keyset consistente.
 - [x] Painel real de **Visão geral** com resumo do estudo, distribuição do banco por origem, status do Stockfish e 5 partidas recentes em um clique.
 - [x] Evoluções da mesa de análise: barra de avaliação vertical, faixas de jogadores com peças capturadas e saldo material, seta do melhor lance/preview, marcações e setas táticas com botão direito, barra visual WDL, PVs clicáveis em modo de exploração não destrutivo, análise automática opcional e **Linha de exploração** temporária não destrutiva.
-- [ ] **Engine Stockfish persistente + streaming via Tauri `Channel`:** eliminar o custo de abrir/fechar processo e recarregar NNUE a cada posição; reaproveitar tabela hash com `ucinewgame` e enviar atualizações graduais de profundidade/score/PV em tempo real.
-- [ ] **Análise lance a lance de partida completa:** fila em background cancelável e cache persistente de avaliações no SQLite (migração v7) registrando versão e parâmetros da engine.
-- [ ] **Gráfico de avaliação interativo:** curva clicável ao longo dos meios-lances destacando viradas críticas.
-- [ ] **Classificação de lances e métrica de precisão:** formalizar a fórmula em [ACCURACY_METRIC.md](ACCURACY_METRIC.md) (*Ótimo / Bom / Imprecisão / Erro / Capivarada*, tratando mates separadamente e documentando agregação e resultados incompletos).
-- [ ] **Visualização de comentários PGN e relógios (`[%clk ...]`) na mesa:** exibir na mesa de análise as anotações e o consumo de tempo por lance (já extraídos e armazenados em `clocks_json` na migração v6).
+- [x] **Engine Stockfish persistente (`EngineBackend` / `EngineSession`) + streaming via Tauri `Channel`:** processo Stockfish reutilizado entre buscas com diff de `setoption`, `ucinewgame`, detecção automática de rede NNUE, preempção interativa sobre fila de fundo, recuperação de crash/timeout e descarte de respostas obsoletas por `requestId`.
+- [x] **Análise lance a lance de partida completa e em lote (migração v7):** fila persistente no SQLite (`analysis_queue_jobs`) priorizando partidas recentes, pausa/cancelamento/retomada após reinício, limites configuráveis de recursos e cache persistente (`position_eval_cache`) sensível a repetição, regra dos 50 lances, engine, NNUE, opções, orçamento e versão da metodologia.
+- [x] **Tela de revisão completa (`GameReview.tsx`):** gráfico interativo de avaliação, navegação para momentos críticos, precisão individual e ACPL com tamanho da amostra, contagem por categoria, alternativas MultiPV exploráveis sem mutar a partida, motivos objetivos, relógios/tempo gasto (`[%clk ...]`) e exportação de PGN anotado sem substituir o original.
+- [x] **Classificação de lances e métrica de precisão (`cf-eval-v1`):** especificação formal em [ACCURACY_METRIC.md](ACCURACY_METRIC.md) inspirada na fórmula pública do Lichess, com tratamento dedicado de mates, guarda de orçamentos incompatíveis e cobertura percentual.
 
 ### Fase 3 — Academia *(Planejada)*
 - [ ] Importação incremental da base aberta de puzzles do Lichess sob CC0 ([DATA_SOURCES.md](DATA_SOURCES.md)), aplicando o primeiro lance ao FEN antes da exibição.
@@ -110,8 +109,8 @@ flowchart LR
 
 ---
 
-## Resumo objetivo: o que falta para o próximo salto imediato (`v0.5.0`)
+## Resumo objetivo: próximos passos imediatos (`v0.6.0`)
 
-1. **Refatorar `src-tauri/src/engine.rs` para Stockfish persistente** com streaming incremental via Tauri `Channel` (resolve o custo de spawn por posição da análise automática e desbloqueia análise de partidas inteiras).
-2. **Implementar a análise lance a lance** com fila em background, cache SQLite v5, gráfico de avaliação, classificação de lances e especificação formal em [ACCURACY_METRIC.md](ACCURACY_METRIC.md).
-3. **Preparar a camada `src/infrastructure/` e o `Board.tsx` (`Pointer Events`) para serem agnósticos de plataforma**, facilitando a entrada limpa da Fase 7 (Mobile) sem retrabalho no núcleo.
+1. **Fase 3 — Academia e exercícios gerados das próprias partidas:** gerar exercícios táticos reais diretamente a partir das `capivaradas` e `erros` salvos em `game_move_analyses`, somados à importação incremental de puzzles CC0 do Lichess.
+2. **Fase 4 — Aberturas e FSRS:** integrar a base aberta `lichess-org/chess-openings`, árvore de variantes persistente e revisão espaçada FSRS.
+3. **Fase 7 — Preparação Mobile (Android APK):** implementar o `EngineBackend` mobile (NDK/JNI) sobre o trait já isolado em `src-tauri/src/engine.rs` e adaptar `Board.tsx` para *Pointer Events* táteis.

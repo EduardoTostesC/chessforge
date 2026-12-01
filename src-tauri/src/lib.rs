@@ -1,3 +1,4 @@
+pub mod analysis;
 pub mod catalog;
 pub mod engine;
 pub mod normalization;
@@ -223,6 +224,8 @@ async fn save_settings(app: AppHandle, settings: persistence::Settings) -> AppRe
     .await
 }
 
+// Cada argumento corresponde a um campo explícito do contrato IPC enviado pela interface.
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 async fn analyze_position(
     app: AppHandle,
@@ -230,33 +233,170 @@ async fn analyze_position(
     fen: String,
     options: engine::Options,
     history: Option<engine::PositionHistory>,
+    request_id: Option<u64>,
+    new_game: Option<bool>,
+    updates: tauri::ipc::Channel<engine::AnalysisStreamEvent>,
 ) -> AppResult<engine::Analysis> {
     let path = database(&app)?;
-    let lease = state.reserve()?;
+    let engine_slot = state.inner().clone();
     background(move || {
-        let executable = persistence::settings(&path)?
+        let cfg = persistence::settings(&path)?;
+        let executable = cfg
             .engine_path
             .ok_or("Selecione o executável do Stockfish em Configurações.")?;
-        engine::analyze(
-            &executable,
-            &fen,
-            options,
-            history.as_ref(),
-            lease.cancel_flag(),
-        )
+        let mut bounded = options;
+        bounded.threads = bounded.threads.min(cfg.analysis_threads.max(1));
+        bounded.hash_mb = bounded.hash_mb.min(cfg.analysis_hash_mb.max(16));
+        let callback = Box::new(move |event: engine::AnalysisStreamEvent| {
+            let _ = updates.send(event);
+        }) as Box<dyn FnMut(engine::AnalysisStreamEvent) + Send>;
+        engine_slot.search(engine::SearchRequest {
+            request_id,
+            executable,
+            fen,
+            history,
+            options: bounded,
+            priority: engine::SearchPriority::Interactive,
+            new_game: new_game.unwrap_or(false),
+            external_cancel: None,
+            on_event: Some(callback),
+        })
     })
     .await
 }
 
 #[tauri::command]
-fn cancel_analysis(state: State<'_, engine::EngineSlot>) {
-    state.cancel();
+fn cancel_analysis(state: State<'_, engine::EngineSlot>, request_id: Option<u64>) {
+    state.cancel_request(request_id);
+}
+
+#[tauri::command]
+fn engine_status(state: State<'_, engine::EngineSlot>) -> engine::EngineStatusSnapshot {
+    state.status()
+}
+
+#[tauri::command]
+async fn load_game_analysis(
+    app: AppHandle,
+    game_id: i64,
+) -> AppResult<Option<analysis::cache::GameAnalysisDetail>> {
+    let path = database(&app)?;
+    background(move || analysis::cache::load_game_analysis(&path, game_id)).await
+}
+
+#[tauri::command]
+async fn export_annotated_pgn(app: AppHandle, game_id: i64) -> AppResult<String> {
+    let path = database(&app)?;
+    background(move || {
+        let detail = analysis::cache::load_game_analysis(&path, game_id)?
+            .ok_or("Esta partida ainda não possui análise salva para exportação anotada.")?;
+        Ok(analysis::pgn_export::export_annotated_pgn(&detail))
+    })
+    .await
+}
+
+#[tauri::command]
+async fn enqueue_analysis_games(
+    app: AppHandle,
+    queue: State<'_, analysis::AnalysisQueueState>,
+    request: analysis::EnqueueAnalysisRequest,
+) -> AppResult<usize> {
+    let path = database(&app)?;
+    let queue_state = queue.inner().clone();
+    background(move || queue_state.enqueue(&path, request)).await
+}
+
+#[tauri::command]
+async fn enqueue_unanalyzed_games(
+    app: AppHandle,
+    queue: State<'_, analysis::AnalysisQueueState>,
+    profile_name: String,
+    options: engine::Options,
+    limit: Option<usize>,
+) -> AppResult<usize> {
+    let path = database(&app)?;
+    let queue_state = queue.inner().clone();
+    background(move || {
+        queue_state.enqueue_unanalyzed(&path, &profile_name, options, limit.unwrap_or(100))
+    })
+    .await
+}
+
+#[tauri::command]
+async fn get_analysis_queue(
+    app: AppHandle,
+    queue: State<'_, analysis::AnalysisQueueState>,
+) -> AppResult<analysis::QueueSnapshot> {
+    let path = database(&app)?;
+    let queue_state = queue.inner().clone();
+    background(move || queue_state.snapshot(&path)).await
+}
+
+#[tauri::command]
+async fn pause_analysis_queue(
+    app: AppHandle,
+    queue: State<'_, analysis::AnalysisQueueState>,
+) -> AppResult<()> {
+    let path = database(&app)?;
+    let queue_state = queue.inner().clone();
+    background(move || queue_state.pause(&path)).await
+}
+
+#[tauri::command]
+async fn resume_analysis_queue(
+    app: AppHandle,
+    queue: State<'_, analysis::AnalysisQueueState>,
+) -> AppResult<()> {
+    let path = database(&app)?;
+    let queue_state = queue.inner().clone();
+    background(move || queue_state.resume(&path)).await
+}
+
+#[tauri::command]
+async fn cancel_analysis_job(
+    app: AppHandle,
+    queue: State<'_, analysis::AnalysisQueueState>,
+    job_id: i64,
+) -> AppResult<()> {
+    let path = database(&app)?;
+    let queue_state = queue.inner().clone();
+    background(move || queue_state.cancel_job(&path, job_id)).await
+}
+
+#[tauri::command]
+async fn cancel_all_analysis_jobs(
+    app: AppHandle,
+    queue: State<'_, analysis::AnalysisQueueState>,
+) -> AppResult<usize> {
+    let path = database(&app)?;
+    let queue_state = queue.inner().clone();
+    background(move || queue_state.cancel_all(&path)).await
+}
+
+#[tauri::command]
+async fn clear_finished_analysis_jobs(
+    app: AppHandle,
+    queue: State<'_, analysis::AnalysisQueueState>,
+) -> AppResult<usize> {
+    let path = database(&app)?;
+    let queue_state = queue.inner().clone();
+    background(move || queue_state.clear_finished(&path)).await
+}
+
+#[tauri::command]
+async fn clear_position_eval_cache(app: AppHandle) -> AppResult<u64> {
+    let path = database(&app)?;
+    background(move || analysis::cache::clear_eval_cache(&path)).await
 }
 
 pub fn run() {
     let shutdown_started = AtomicBool::new(false);
+    let engine_slot = engine::EngineSlot::default();
+    let analysis_queue = analysis::AnalysisQueueState::new(engine_slot.clone());
+
     tauri::Builder::default()
-        .manage(engine::EngineSlot::default())
+        .manage(engine_slot)
+        .manage(analysis_queue)
         .manage(online::SyncState::default())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
@@ -284,7 +424,19 @@ pub fn run() {
             restore_deleted_tombstone,
             save_settings,
             analyze_position,
-            cancel_analysis
+            cancel_analysis,
+            engine_status,
+            load_game_analysis,
+            export_annotated_pgn,
+            enqueue_analysis_games,
+            enqueue_unanalyzed_games,
+            get_analysis_queue,
+            pause_analysis_queue,
+            resume_analysis_queue,
+            cancel_analysis_job,
+            cancel_all_analysis_jobs,
+            clear_finished_analysis_jobs,
+            clear_position_eval_cache
         ])
         .build(tauri::generate_context!())
         .expect("Falha ao iniciar ChessForge")
@@ -294,6 +446,7 @@ pub fn run() {
                 tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit
             ) && !shutdown_started.swap(true, Ordering::SeqCst)
             {
+                app.state::<analysis::AnalysisQueueState>().shutdown();
                 app.state::<engine::EngineSlot>().shutdown();
                 app.state::<online::SyncState>().shutdown();
             }

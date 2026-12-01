@@ -26,6 +26,47 @@ export function SettingsView({ settings, busy, engineBusy, onChoose, onChange }:
           {settings.enginePath && <button type="button" className="control" disabled={lockEngine}
             onClick={() => onChange({ ...settings, enginePath: null })}>Remover engine</button>}
         </div>
+        <div className="settings-resources-grid">
+          <div className="catalog-field">
+            <label htmlFor="settings-threads">Teto de threads (análise interativa)</label>
+            <select
+              id="settings-threads"
+              value={settings.analysisThreads ?? 2}
+              disabled={!desktopAvailable || lockEngine}
+              onChange={(event) => onChange({ ...settings, analysisThreads: Number(event.target.value) })}
+            >
+              {[1, 2, 4, 6, 8, 12, 16].map((n) => (
+                <option key={n} value={n}>{n} {n === 1 ? 'thread' : 'threads'}</option>
+              ))}
+            </select>
+          </div>
+          <div className="catalog-field">
+            <label htmlFor="settings-bg-threads">Teto de threads (fila em segundo plano)</label>
+            <select
+              id="settings-bg-threads"
+              value={settings.backgroundAnalysisThreads ?? 1}
+              disabled={!desktopAvailable || lockEngine}
+              onChange={(event) => onChange({ ...settings, backgroundAnalysisThreads: Number(event.target.value) })}
+            >
+              {[1, 2, 4, 6, 8].map((n) => (
+                <option key={n} value={n}>{n} {n === 1 ? 'thread' : 'threads'}</option>
+              ))}
+            </select>
+          </div>
+          <div className="catalog-field">
+            <label htmlFor="settings-hash">Teto de memória Hash (MB)</label>
+            <select
+              id="settings-hash"
+              value={settings.analysisHashMb ?? 64}
+              disabled={!desktopAvailable || lockEngine}
+              onChange={(event) => onChange({ ...settings, analysisHashMb: Number(event.target.value) })}
+            >
+              {[16, 32, 64, 128, 256, 512, 1024].map((mb) => (
+                <option key={mb} value={mb}>{mb} MB</option>
+              ))}
+            </select>
+          </div>
+        </div>
       </div>
     </section>
     <section className="panel">
