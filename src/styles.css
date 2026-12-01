@@ -598,3 +598,35 @@ label.control { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+
+
+/* ===== ChessForge Academy & Adaptive Coach ===== */
+.academy-shell, .coach-shell { display: flex; flex-direction: column; gap: 1rem; }
+.academy-layout { display: flex; flex-direction: column; gap: 1rem; }
+.academy-split { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.academy-board-wrap { max-width: 440px; margin: 0.75rem auto; }
+.academy-list { max-height: 760px; overflow-y: auto; }
+.exercise-items { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.exercise-item { width: 100%; text-align: left; padding: 0.65rem 0.75rem; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-alt, transparent); color: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 0.35rem; }
+.exercise-item.active, .exercise-item:hover { border-color: var(--accent); }
+.exercise-item-top { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.exercise-item-meta { display: flex; gap: 0.65rem; font-size: 0.8rem; opacity: 0.8; flex-wrap: wrap; }
+.calc-box { margin-top: 0.75rem; display: flex; flex-direction: column; gap: 0.4rem; }
+.calc-box input { flex: 1; min-width: 240px; }
+.academy-sources-grid, .coach-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.audit-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
+.audit-grid > div { padding: 0.6rem; border-radius: 8px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 0.2rem; }
+.guides-grid, .allocation-grid, .weekly-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0.75rem; }
+.guide-card, .allocation-card, .week-day-card { padding: 0.75rem; border-radius: 10px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 0.4rem; }
+.guide-card ul, .rationale-list { margin: 0.35rem 0 0 1.1rem; display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.9rem; }
+.routine-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.65rem; }
+.routine-item { padding: 0.75rem; border-radius: 10px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 0.4rem; }
+.milestones-list { display: flex; flex-direction: column; gap: 0.6rem; }
+.progress-track { height: 8px; border-radius: 999px; background: var(--border); overflow: hidden; }
+.progress-fill { height: 100%; background: var(--accent); border-radius: 999px; }
+.banner-success { border-color: #2f9e44; background: rgba(47, 158, 68, 0.12); }
+
+@media (max-width: 960px) {
+  .academy-split, .academy-sources-grid, .coach-grid { grid-template-columns: 1fr; }
+  .audit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

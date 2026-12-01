@@ -1,5 +1,7 @@
+pub mod academy;
 pub mod analysis;
 pub mod catalog;
+pub mod coach;
 pub mod engine;
 pub mod intelligence;
 pub mod normalization;
@@ -619,6 +621,117 @@ async fn submit_srs_review(
     background(move || openings::training::submit_srs_review(&path, request)).await
 }
 
+#[tauri::command]
+async fn get_academy_overview(app: AppHandle) -> AppResult<academy::evaluator::AcademyOverview> {
+    let path = database(&app)?;
+    background(move || academy::evaluator::get_academy_overview(&path)).await
+}
+
+#[tauri::command]
+async fn list_academy_exercises(
+    app: AppHandle,
+    query: Option<academy::evaluator::AcademyQuery>,
+) -> AppResult<Vec<academy::AcademyExercise>> {
+    let path = database(&app)?;
+    let q = query.unwrap_or_default();
+    background(move || academy::evaluator::list_academy_exercises(&path, &q)).await
+}
+
+#[tauri::command]
+async fn import_lichess_puzzles_file(
+    app: AppHandle,
+    file_path: String,
+    filter: Option<academy::lichess_import::LichessImportFilter>,
+) -> AppResult<academy::lichess_import::LichessImportReport> {
+    let path = database(&app)?;
+    let f = filter.unwrap_or_default();
+    background(move || {
+        academy::lichess_import::import_lichess_puzzles_file(&path, &PathBuf::from(file_path), &f)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn import_lichess_puzzles_subset(
+    app: AppHandle,
+    filter: Option<academy::lichess_import::LichessImportFilter>,
+) -> AppResult<academy::lichess_import::LichessImportReport> {
+    let path = database(&app)?;
+    let f = filter.unwrap_or_default();
+    academy::lichess_import::import_lichess_puzzles_subset(&path, f).await
+}
+
+#[tauri::command]
+async fn generate_own_game_exercises(
+    app: AppHandle,
+    max_exercises: Option<usize>,
+) -> AppResult<academy::generator::ExerciseGenerationAudit> {
+    let path = database(&app)?;
+    let max_ex = max_exercises.unwrap_or(100);
+    background(move || academy::generator::generate_own_game_exercises(&path, max_ex)).await
+}
+
+#[tauri::command]
+async fn evaluate_academy_attempt(
+    app: AppHandle,
+    request: academy::evaluator::EvaluateAttemptRequest,
+) -> AppResult<academy::evaluator::EvaluateAttemptResult> {
+    let path = database(&app)?;
+    background(move || academy::evaluator::evaluate_exercise_attempt(&path, request)).await
+}
+
+#[tauri::command]
+async fn play_engine_practice_move(
+    app: AppHandle,
+    slot: State<'_, engine::EngineSlot>,
+    request: academy::evaluator::EnginePracticeMoveRequest,
+) -> AppResult<academy::evaluator::EnginePracticeMoveResponse> {
+    let path = database(&app)?;
+    let slot_clone = slot.inner().clone();
+    background(move || academy::evaluator::play_engine_practice_move(&path, &slot_clone, request))
+        .await
+}
+
+#[tauri::command]
+async fn get_coach_profile(app: AppHandle) -> AppResult<coach::CoachProfile> {
+    let path = database(&app)?;
+    background(move || coach::get_coach_profile(&path)).await
+}
+
+#[tauri::command]
+async fn save_coach_profile(
+    app: AppHandle,
+    profile: coach::CoachProfile,
+) -> AppResult<coach::AdaptiveCoachPlan> {
+    let path = database(&app)?;
+    background(move || coach::save_coach_profile(&path, profile)).await
+}
+
+#[tauri::command]
+async fn generate_adaptive_coach_plan(
+    app: AppHandle,
+    trigger_reason: Option<String>,
+) -> AppResult<coach::AdaptiveCoachPlan> {
+    let path = database(&app)?;
+    let reason = trigger_reason.unwrap_or_else(|| "manual_recalculate".into());
+    background(move || coach::generate_adaptive_plan(&path, &reason)).await
+}
+
+#[tauri::command]
+async fn get_coach_report(app: AppHandle) -> AppResult<coach::CoachEvolutionReport> {
+    let path = database(&app)?;
+    background(move || coach::get_coach_report(&path)).await
+}
+
+#[tauri::command]
+async fn log_coach_session(
+    app: AppHandle,
+    request: coach::LogCoachSessionRequest,
+) -> AppResult<coach::CoachSessionLogRow> {
+    let path = database(&app)?;
+    background(move || coach::log_coach_session(&path, request)).await
+}
+
 pub fn run() {
     let shutdown_started = AtomicBool::new(false);
     let engine_slot = engine::EngineSlot::default();
@@ -686,7 +799,19 @@ pub fn run() {
             export_repertoire_pgn,
             sync_srs_training_cards,
             list_srs_deck,
-            submit_srs_review
+            submit_srs_review,
+            get_academy_overview,
+            list_academy_exercises,
+            import_lichess_puzzles_file,
+            import_lichess_puzzles_subset,
+            generate_own_game_exercises,
+            evaluate_academy_attempt,
+            play_engine_practice_move,
+            get_coach_profile,
+            save_coach_profile,
+            generate_adaptive_coach_plan,
+            get_coach_report,
+            log_coach_session
         ])
         .build(tauri::generate_context!())
         .expect("Falha ao iniciar ChessForge")

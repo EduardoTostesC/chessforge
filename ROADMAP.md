@@ -12,9 +12,9 @@ Consulte [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) para o estado veri
 | --- | --- | --- | --- |
 | **1. Fundação** | Aplicativo local Windows, SQLite WAL, navegação, tabuleiro, PGN/FEN, análise UCI de posição e build NSIS | **Concluída** (~98%; pendente apenas validação NSIS em máquina limpa) | `v0.1.0` → `v0.4.0` |
 | **2. Importação e análise** | Perfis locais, múltiplas contas, histórico pessoal completo Chess.com/Lichess, normalização de ritmos, banco com filtros/ordenação, **engine Stockfish persistente com streaming, fila persistente, cache ciente de repetição/50 lances, análise lance a lance, revisão interativa, precisão e PGN anotado** | **Concluída** (100% do escopo técnico entregue; validação manual WebView2/APIs ao vivo pendente) | `v0.2.0` → `v0.5.0` |
-| **3. Academia** | Banco incremental de puzzles CC0, tática, cálculo, biblioteca curricular, cursos, meio-jogo, finais e exercícios das próprias partidas | **Não iniciada** (0%) | `v0.6.0` |
+| **3. Academia** | **ChessForge Academy**: importador streaming `.csv`/`.csv.zst` da base Lichess CC0, gerador de exercícios das próprias partidas (7 critérios), laboratórios (tática, cálculo sem mover peças, finais, defesa, conversão), prática vs. engine, FSRS-5 e conteúdo didático original | **Concluída** (~95%: núcleo técnico completo; biblioteca bibliográfica opcional fica na Fase 6) | `v0.6.0` |
 | **4. Aberturas e revisão** | **Opening Intelligence**: base oficial CC0 `lichess-org/chess-openings` (3.865 linhas), identificação por lances e transposições, explorador local, árvore de repertório persistente e editável com PGN aninhado `(...)`, partidas de referência e treino ativo **FSRS-5** integrado a erros reais de abertura | **Concluída** (100% do escopo técnico entregue; validação manual WebView2/Android pendente) | `v0.7.0` |
-| **5. Treinador adaptativo** | **Player Intelligence** (diagnóstico verificável em 19 padrões, evidências clicáveis, prioridades explicáveis e evolução longitudinal) + plano de treinamento, calendário e relatórios | **Em andamento** (~65%: núcleo Player Intelligence entregue; faltam plano/calendário) | `v0.8.0` |
+| **5. Treinador adaptativo** | **Player Intelligence** (`cf-intel-v1`) + **ChessForge Adaptive Coach** (`cf-coach-v1`): configuração completa, alocação matemática baseada em evidências/SRS/torneio, rotinas diárias/semanais/mensais, metas configuráveis, aderência e adaptação automática | **Concluída** (100% do escopo técnico entregue; exportação PDF/CSV opcional futura) | `v0.8.0` |
 | **6. Ferramentas profissionais** | Banco avançado (busca posicional/FTS5/ordenação), múltiplas engines, tablebases Syzygy, preparação de torneios, backup e IA opcional | **Inicial** (~5%: busca multi-termo sem acentos e filtros básicos) | `v0.9.0` |
 | **7. Versão Mobile (Android e iOS)** | Aplicativo mobile local-first em Tauri 2 Mobile, tabuleiro e UX táteis, engine adaptada para mobile, sincronização offline e intercâmbio portátil de dados | **Planejada** (0%; núcleo domínio/Rust já desacoplado para reuso) | `v0.10.0` |
 | **8. Lançamento** | Auditoria final, qualidade, desempenho, testes em Windows 10/11 e dispositivos reais, inventário completo de licenças, assinatura de código e empacotamento | **Parcial** (~30%: CI Windows, auditorias de segurança e testes automatizados em vigor) | `v1.0.0` |
@@ -45,12 +45,12 @@ Consulte [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) para o estado veri
 - [x] **Tela de revisão completa (`GameReview.tsx`):** gráfico interativo de avaliação, navegação para momentos críticos, precisão individual e ACPL com tamanho da amostra, contagem por categoria, alternativas MultiPV exploráveis sem mutar a partida, motivos objetivos, relógios/tempo gasto (`[%clk ...]`) e exportação de PGN anotado sem substituir o original.
 - [x] **Classificação de lances e métrica de precisão (`cf-eval-v1`):** especificação formal em [ACCURACY_METRIC.md](ACCURACY_METRIC.md) inspirada na fórmula pública do Lichess, com tratamento dedicado de mates, guarda de orçamentos incompatíveis e cobertura percentual.
 
-### Fase 3 — Academia *(Planejada)*
-- [ ] Importação incremental da base aberta de puzzles do Lichess sob CC0 ([DATA_SOURCES.md](DATA_SOURCES.md)), aplicando o primeiro lance ao FEN antes da exibição.
-- [ ] Laboratório de tática com temas, filtros por dificuldade e validação de alternativas equivalentes ([TRAINING_ALGORITHM.md](TRAINING_ALGORITHM.md)).
-- [ ] Exercícios gerados automaticamente a partir de erros/capivaradas das próprias partidas analisadas na Fase 2.
-- [ ] Laboratório de cálculo (visualização sem mover peças / linhas profundas).
-- [ ] Biblioteca curricular e de referências bibliográficas (respeitando [CONTENT_POLICY.md](CONTENT_POLICY.md)), cursos estruturados, módulos de meio-jogo e finais essenciais.
+### Fase 3 — Academia *(Concluída — marco `v0.6.0`)*
+- [x] Importação streaming incremental da base aberta de puzzles do Lichess sob **CC0-1.0** ([DATA_SOURCES.md](DATA_SOURCES.md)), suportando `.csv`/`.csv.zst` (`ruzstd` MIT) via arquivo local ou subconjunto remoto limitado e aplicando obrigatoriamente `Moves[0]` ao FEN antes da exibição.
+- [x] Laboratórios completos com filtros combináveis (tema, dificuldade, fase, motivo de erro, abertura, tipo de final, prioridade e partidas próprias): **Tática**, **Cálculo sem mover peças**, **Finais**, **Defesa**, **Conversão de vantagens**, **Prática vs. Stockfish** e **Revisões espaçadas FSRS-5**.
+- [x] Gerador de exercícios das próprias partidas analisadas com os **7 critérios obrigatórios de verificação** (legalidade, qualidade Stockfish, solução relevante, alternativas equivalentes MultiPV, clareza do objetivo, valor pedagógico e aceitação automática de mates imediatos).
+- [x] Conteúdo didático original do ChessForge em português brasileiro (exercícios autorais validados por `cozy-chess` e guias de estudo em `curriculum.rs`, respeitando [CONTENT_POLICY.md](CONTENT_POLICY.md)).
+- [ ] Catálogo bibliográfico pessoal para livros comerciais de referência (metadados + notas próprias).
 
 ### Fase 4 — Aberturas e revisão *(Concluída — marco `v0.7.0`)*
 - [x] Integração verificada da base aberta oficial [`lichess-org/chess-openings`](https://github.com/lichess-org/chess-openings) (CC0-1.0, commit `48a8c0e733facfdc9a3723fe882e51ec28014074`, manifesto SHA-256 com 3.865 entradas `a.tsv`–`e.tsv`), com identificação por sequência de lances e por posição com reconhecimento de transposições e normalização legal de *en passant*.
@@ -59,9 +59,9 @@ Consulte [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) para o estado veri
 - [x] Repertório pessoal separado para brancas e pretas com regra explícita de equivalência posicional distinta do cache completo da engine (`DATABASE_SCHEMA.md`, `DATA_SOURCES.md`).
 - [x] Revisão espaçada ativa no tabuleiro com algoritmo **FSRS-5** (`src-tauri/src/openings/fsrs.rs`, `fsrs-5-v1`), validação de alternativas equivalentes, histórico completo (`srs_review_logs`) e integração automática com erros reais de abertura das partidas analisadas.
 
-### Fase 5 — Treinador adaptativo *(Em andamento — Player Intelligence entregue)*
+### Fase 5 — Treinador adaptativo *(Concluída — marco `v0.8.0`)*
 - [x] **ChessForge Player Intelligence (`cf-intel-v1`, migração v8):** extração de características (`features.rs`), detecção verificável de motivos táticos (`tactics.rs`), classificação multi-rótulo em 19 padrões com confiança e evidência (`classifier.rs`), agregação com cobertura/incerteza/IC 95% de Wilson/evolução longitudinal e separação estrita de ratings entre plataformas (`aggregator.rs`), prioridades explicáveis com encolhimento de amostra pequena (`recommender.rs`) e dashboard interativo com drill-down direto para as posições associadas (`PlayerIntelligence.tsx`).
-- [ ] Plano de treinamento adaptável ao tempo disponível, calendário de estudo e relatórios periódicos exportáveis.
+- [x] **ChessForge Adaptive Coach (`cf-coach-v1`, migração v10):** configuração de tempo diário, dias de treino, modalidade competitiva, objetivo (sem prometer ganhos específicos de rating), próximo torneio, preferências por pilar e metas semanais; alocação adaptativa por recorrência, gravidade, confiança e backlog FSRS-5; rotinas diárias, semanais e marcos mensais; adaptação automática após novas partidas/erros/revisões; registro de sessões e relatório de aderência (`AdaptiveCoachView.tsx`).
 
 ### Fase 6 — Ferramentas profissionais *(Planejada)*
 - [ ] Banco avançado com busca por posição exata (hash Zobrist), busca por estrutura de peões e índice FTS5 para bases com dezenas de milhares de partidas.
@@ -108,8 +108,8 @@ flowchart LR
 
 ---
 
-## Resumo objetivo: próximos passos imediatos (`v0.6.0` / `v0.8.0` / `v0.10.0`)
+## Resumo objetivo: próximos passos imediatos (`v0.9.0` / `v0.10.0`)
 
-1. **Fase 3 — Academia e exercícios táticos:** gerar exercícios táticos reais diretamente a partir das demais categorias de `move_diagnostic_tags` (garfos, cravadas, mates perdidos, finais), somados à importação incremental de puzzles CC0 do Lichess sobre o motor FSRS-5 já implantado na migração v9.
-2. **Fase 5 (conclusão) — Plano de treinamento e calendário:** transformar as prioridades do Player Intelligence e o deck FSRS-5 de aberturas em plano adaptável ao tempo disponível, calendário de estudo e relatórios exportáveis.
-3. **Fase 7 — Preparação Mobile (Android APK):** implementar o `EngineBackend` mobile (NDK/JNI) sobre o trait já isolado em `src-tauri/src/engine.rs` e adaptar `Board.tsx` para *Pointer Events* táteis.
+1. **Fase 7 — Versão Mobile (Android APK):** inicializar alvo Tauri 2 Android reaproveitando todo o núcleo Rust/SQLite (`openings`, `academy`, `coach`, `intelligence`, `catalog`, `online`), implementar `EngineBackend` mobile (NDK/JNI) e adaptar `Board.tsx` para *Pointer Events* táteis.
+2. **Fase 6 — Ferramentas profissionais:** busca posicional (hash Zobrist) + FTS5 para grandes bancos, suporte a múltiplas engines UCI, tablebases Syzygy e backup/restauração verificados.
+3. **Fase 8 — Lançamento v1.0.0:** definição da licença própria do projeto, validação em máquina Windows limpa e dispositivos Android reais e assinatura de código.

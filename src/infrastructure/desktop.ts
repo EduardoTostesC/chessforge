@@ -853,7 +853,383 @@ export const desktop = {
     rating: number
     responseTimeMs: number
   }) => invoke<SubmitSrsReviewResult>('submit_srs_review', { request }),
+  getAcademyOverview: () => invoke<AcademyOverview>('get_academy_overview'),
+  listAcademyExercises: (query?: AcademyQuery) =>
+    invoke<AcademyExercise[]>('list_academy_exercises', { query: query ?? {} }),
+  importLichessPuzzlesFile: (filePath: string, filter?: LichessImportFilter) =>
+    invoke<LichessImportReport>('import_lichess_puzzles_file', {
+      filePath,
+      filter: filter ?? {},
+    }),
+  importLichessPuzzlesSubset: (filter?: LichessImportFilter) =>
+    invoke<LichessImportReport>('import_lichess_puzzles_subset', {
+      filter: filter ?? {},
+    }),
+  generateOwnGameExercises: (maxExercises = 100) =>
+    invoke<ExerciseGenerationAudit>('generate_own_game_exercises', { maxExercises }),
+  evaluateAcademyAttempt: (request: EvaluateAttemptRequest) =>
+    invoke<EvaluateAttemptResult>('evaluate_academy_attempt', { request }),
+  playEnginePracticeMove: (request: EnginePracticeMoveRequest) =>
+    invoke<EnginePracticeMoveResponse>('play_engine_practice_move', { request }),
+  choosePuzzleFile: () =>
+    open({
+      title: 'Selecionar base Lichess Puzzles (.csv ou .csv.zst)',
+      filters: [{ name: 'Puzzles Lichess CC0', extensions: ['csv', 'zst'] }],
+    }),
+  getCoachProfile: () => invoke<CoachProfile>('get_coach_profile'),
+  saveCoachProfile: (profile: CoachProfile) =>
+    invoke<AdaptiveCoachPlan>('save_coach_profile', { profile }),
+  generateAdaptiveCoachPlan: (triggerReason?: string) =>
+    invoke<AdaptiveCoachPlan>('generate_adaptive_coach_plan', {
+      triggerReason: triggerReason ?? 'manual_recalculate',
+    }),
+  getCoachReport: () => invoke<CoachEvolutionReport>('get_coach_report'),
+  logCoachSession: (request: LogCoachSessionRequest) =>
+    invoke<CoachSessionLogRow>('log_coach_session', { request }),
   chooseStockfish: () => open({ title: 'Selecionar Stockfish', filters: [{ name: 'Executável Windows', extensions: ['exe'] }] }),
+}
+
+// ============================================================================
+// ChessForge Academy & Adaptive Coach Types
+// ============================================================================
+
+export type AcademyEquivalentMove = {
+  moveUci: string
+  moveSan: string
+  winPctDiff: number
+  note: string
+}
+
+export type AcademyExercise = {
+  id: number
+  externalKey: string
+  sourceKind: 'lichess_cc0' | 'own_game' | 'original_curriculum' | string
+  sourceAttribution: string
+  sourceLicense: string
+  sourceUrl: string
+  sourceGameId: number | null
+  sourcePly: number | null
+  title: string
+  promptFen: string
+  setupFen: string
+  setupMoveUci: string
+  setupMoveSan: string
+  posKey: string
+  playerColor: 'white' | 'black' | string
+  solutionUci: string[]
+  solutionSan: string[]
+  equivalentFirstMoves: AcademyEquivalentMove[]
+  category:
+    | 'tactics'
+    | 'calculation'
+    | 'endgame'
+    | 'defense'
+    | 'advantage_conversion'
+    | 'opening'
+    | 'own_game_review'
+    | string
+  phase: 'Opening' | 'Middlegame' | 'Endgame' | string
+  themes: string[]
+  errorPattern: string
+  endgameType: string
+  openingEco: string
+  openingTags: string
+  difficultyRating: number
+  popularity: number
+  pedagogicalScore: number
+  priorityScore: number
+  objective: string
+  explanation: string
+  hintText: string
+  srsState: string
+  srsStability: number
+  srsDifficulty: number
+  srsReps: number
+  srsLapses: number
+  srsDueAtMs: number
+  srsScheduledDays: number
+  isDue: boolean
+  srsAlgoVersion: string
+}
+
+export type DidacticGuide = {
+  slug: string
+  pillar: string
+  title: string
+  summary: string
+  checklist: string[]
+  attribution: string
+  license: string
+}
+
+export type AcademyOverview = {
+  dataset: {
+    sourceUrl: string
+    downloadUrl: string
+    license: string
+    format: string
+    notes: string
+    localLichessCount: number
+    localOwnGameCount: number
+    localCurriculumCount: number
+    dueReviewsCount: number
+  }
+  categories: {
+    category: string
+    total: number
+    due: number
+    solvedRatePct: number | null
+    avgRetentionPct: number | null
+  }[]
+  totalExercises: number
+  totalAttempts: number
+  solvedAttempts: number
+  solveRatePct: number | null
+  avgElapsedSec: number | null
+  avgRetentionPct: number | null
+  guides: DidacticGuide[]
+  recentImports: {
+    id: number
+    sourceMode: string
+    sourceRef: string
+    datasetVersion: string
+    scannedRows: number
+    importedRows: number
+    skippedRows: number
+    invalidRows: number
+    status: string
+    finishedAtMs: number
+  }[]
+}
+
+export type AcademyQuery = {
+  category?: string | null
+  theme?: string | null
+  minRating?: number | null
+  maxRating?: number | null
+  phase?: string | null
+  errorPattern?: string | null
+  openingQuery?: string | null
+  endgameType?: string | null
+  sourceKind?: string | null
+  onlyDue?: boolean | null
+  minPriority?: number | null
+  sortBy?: string | null
+  limit?: number | null
+}
+
+export type LichessImportFilter = {
+  minRating?: number | null
+  maxRating?: number | null
+  themes?: string[]
+  minPopularity?: number | null
+  phase?: string | null
+  openingFilter?: string | null
+  maxPuzzles?: number
+  maxScanRows?: number
+}
+
+export type LichessImportReport = {
+  runId: number
+  sourceMode: string
+  sourceRef: string
+  datasetVersion: string
+  scannedRows: number
+  importedRows: number
+  skippedRows: number
+  invalidRows: number
+  status: string
+  license: string
+  attribution: string
+}
+
+export type ExerciseGenerationAudit = {
+  candidatesScanned: number
+  generatedOrUpdated: number
+  rejectedIllegalOrTerminal: number
+  rejectedLowStockfishQuality: number
+  rejectedNoRelevantSolution: number
+  rejectedAmbiguousObjective: number
+  rejectedLowPedagogicalValue: number
+}
+
+export type EvaluateAttemptRequest = {
+  exerciseId: number
+  mode: string
+  playedMovesUci: string[]
+  hintsUsed?: number
+  attemptsCount?: number
+  elapsedMs?: number
+  explicitRating?: number | null
+}
+
+export type EvaluateAttemptResult = {
+  exerciseId: number
+  solved: boolean
+  usedEquivalentAlt: boolean
+  matchedMoveSan: string
+  feedback: string
+  expectedLineSan: string[]
+  equivalentAlternatives: AcademyEquivalentMove[]
+  fsrsRating: number
+  nextState: string
+  nextStability: number
+  nextDifficulty: number
+  retrievabilityBefore: number
+  scheduledDays: number
+  nextDueAtMs: number
+  preview: FsrsIntervalPreview
+  algoVersion: string
+}
+
+export type EnginePracticeMoveRequest = {
+  startFen: string
+  historyUci: string[]
+  userMoveUci?: string | null
+  level?: number
+}
+
+export type EnginePracticeMoveResponse = {
+  fenAfterUser: string
+  userMoveSan: string | null
+  engineMoveUci: string | null
+  engineMoveSan: string | null
+  fenAfterEngine: string
+  historyUci: string[]
+  gameStatus: 'ongoing' | 'checkmate_user_won' | 'checkmate_engine_won' | 'draw' | string
+  evalCp: number | null
+  evalMate: number | null
+  engineName: string
+  feedback: string
+}
+
+export type StudyPreferences = {
+  tactics: number
+  calculation: number
+  opening: number
+  middlegame: number
+  endgame: number
+  review: number
+}
+
+export type CoachProfile = {
+  dailyMinutes: number
+  trainingDays: string[]
+  primaryModality: 'Classical' | 'Rapid' | 'Blitz' | string
+  chessGoal: string
+  nextTournamentName: string
+  nextTournamentDate: string
+  studyPreferences: StudyPreferences
+  weeklyExerciseGoal: number
+  weeklyReviewGamesGoal: number
+  weeklySrsGoal: number
+  updatedAtMs: number
+}
+
+export type PillarAllocation = {
+  pillar: string
+  label: string
+  sharePct: number
+  dailyMinutes: number
+  weeklyMinutes: number
+  diagnosticSignal: number
+  backlogSignal: number
+  tournamentAdjustment: number
+  preferenceWeight: number
+  reason: string
+}
+
+export type DailyRoutineBlock = {
+  order: number
+  pillar: string
+  title: string
+  minutes: number
+  actionDescription: string
+  targetView: string
+  targetCategory: string | null
+}
+
+export type WeeklyDayPlan = {
+  dayCode: string
+  dayLabel: string
+  totalMinutes: number
+  focus: string
+  blocks: DailyRoutineBlock[]
+}
+
+export type MonthlyMilestone = {
+  weekNumber: number
+  focusTitle: string
+  objective: string
+  measurableTarget: string
+}
+
+export type AdaptiveCoachPlan = {
+  id: number
+  planVersion: string
+  generatedAtMs: number
+  triggerReason: string
+  dailyMinutes: number
+  trainingDaysCount: number
+  primaryModality: string
+  daysToTournament: number | null
+  disclaimer: string
+  allocations: PillarAllocation[]
+  dailyRoutine: DailyRoutineBlock[]
+  weeklyRoutine: WeeklyDayPlan[]
+  monthlyMilestones: MonthlyMilestone[]
+  rationale: string[]
+  signals: {
+    analyzedGames: number
+    unanalyzedPersonalGames: number
+    dueOpeningSrs: number
+    dueAcademyReviews: number
+    recentAttempts7d: number
+    recentSolveRate7d: number | null
+    topWeaknesses: string[]
+    daysToTournament: number | null
+  }
+}
+
+export type LogCoachSessionRequest = {
+  planId?: number | null
+  dateYmd?: string | null
+  blockPillar: string
+  title: string
+  plannedMinutes: number
+  completedMinutes: number
+  completed?: boolean
+  notes?: string
+}
+
+export type CoachSessionLogRow = {
+  id: number
+  planId: number | null
+  dateYmd: string
+  blockPillar: string
+  title: string
+  plannedMinutes: number
+  completedMinutes: number
+  completed: boolean
+  notes: string
+  loggedAtMs: number
+}
+
+export type CoachEvolutionReport = {
+  profile: CoachProfile
+  activePlan: AdaptiveCoachPlan
+  planHistoryCount: number
+  adherence7dPct: number | null
+  plannedMinutes7d: number
+  completedMinutes7d: number
+  exercisesSolved7d: number
+  srsReviews7d: number
+  gamesAnalyzed7d: number
+  weeklyExerciseProgressPct: number
+  weeklySrsProgressPct: number
+  weeklyGamesProgressPct: number
+  recentSessions: CoachSessionLogRow[]
+  adaptationNotices: string[]
 }
 
 export function describeError(error: unknown) {

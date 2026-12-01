@@ -1,10 +1,8 @@
-import { Activity, BookOpen, Brain, ChartNoAxesCombined, ChevronDown, CloudDownload, Crosshair, Database, Flame, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Settings2 } from 'lucide-react'
+import { Activity, BookOpen, Brain, ChartNoAxesCombined, ChevronDown, CloudDownload, Compass, Crosshair, Database, Flame, GraduationCap, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Settings2 } from 'lucide-react'
 
-export type View = 'overview' | 'analysis' | 'review' | 'intelligence' | 'openings' | 'catalog' | 'integrations' | 'settings'
+export type View = 'overview' | 'analysis' | 'review' | 'intelligence' | 'openings' | 'academy' | 'coach' | 'catalog' | 'integrations' | 'settings'
 
-const modules = ['Treinador pessoal', 'Plano de treinamento', 'Calendário', 'Academia', 'Biblioteca de livros', 'Laboratório de tática',
-  'Laboratório de cálculo', 'Treinamento de meio-jogo', 'Treinamento de finais',
-  'Jogar contra engines', 'Preparação para torneios']
+const modules = ['Biblioteca de livros', 'Busca posicional / FTS5', 'Tablebases Syzygy', 'Preparação de oponentes', 'Versão Mobile (Android / iOS)']
 
 export function Sidebar({ view, setView, collapsed, toggle }: {
   view: View; setView: (view: View) => void; collapsed: boolean; toggle: () => void
@@ -15,6 +13,8 @@ export function Sidebar({ view, setView, collapsed, toggle }: {
     { key: 'review', label: 'Revisão e fila', Icon: Activity },
     { key: 'intelligence', label: 'Player Intelligence', Icon: Brain },
     { key: 'openings', label: 'Aberturas e repertório', Icon: BookOpen },
+    { key: 'academy', label: 'Academia', Icon: GraduationCap },
+    { key: 'coach', label: 'Treinador adaptativo', Icon: Compass },
     { key: 'catalog', label: 'Banco de partidas', Icon: Database },
     { key: 'integrations', label: 'Integrações', Icon: CloudDownload },
     { key: 'settings', label: 'Configurações', Icon: Settings2 },

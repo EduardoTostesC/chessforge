@@ -6,7 +6,7 @@
 | [Stockfish](https://github.com/official-stockfish/Stockfish/releases) | Análise de posição via processo UCI local | Disponível mediante seleção do executável |
 | [Chess.com Published Data API](https://www.chess.com/news/view/published-data-api) | Importação pública de arquivos mensais por nome de usuário (sem senha/token) | Disponível |
 | [API Lichess](https://lichess-org.github.io/api/#tag/Games/operation/apiGamesUser) | Exportação pública de partidas concluídas em NDJSON com PGN, aberturas e relógios | Disponível |
-| [Base aberta Lichess](https://database.lichess.org/#puzzles) e [projeto do exportador](https://github.com/lichess-org/database) | Puzzles sob CC0 | Fase 3 |
+| [Base aberta Lichess](https://database.lichess.org/#puzzles) e [projeto do exportador](https://github.com/lichess-org/database) | Base aberta de puzzles sob licença **CC0-1.0** (`lichess_db_puzzle.csv.zst`, `Last-Modified: 2026-11-01`, `ETag: 6ae6f0f4-12766d85`, ~295 MiB compactado) via importação streaming incremental (arquivo local `.csv`/`.csv.zst` ou subconjunto remoto limitado) | Disponível (streaming incremental offline) |
 | [Lichess chess-openings](https://github.com/lichess-org/chess-openings) | Base oficial ECO (3.865 linhas `a.tsv`–`e.tsv`, licença CC0-1.0, commit `48a8c0e733facfdc9a3723fe882e51ec28014074`) para identificação por lances e transposições | Disponível (embutido localmente) |
 
 ---
@@ -45,7 +45,14 @@ O ChessForge **nunca presume que Chess.com, Lichess e FIDE usam critérios idên
   - Em `HTTP 429`, o aplicativo respeita `Retry-After` (mínimo 60 s) e persiste o prazo em `sync_cooldowns`.
   - Limitação oficial: contas com perfil privado ou sem permissão pública retornam erro/lista vazia (o ChessForge não exige token OAuth nas rotinas locais essenciais); partidas muito antigas sem relógios gravados na origem chegam sem tags `[%clk]`.
 
-Na importação futura de puzzles do Lichess, o primeiro lance registrado deve ser aplicado ao FEN de origem antes de exibir a posição ao jogador.
+### Base aberta de puzzles do Lichess (`database.lichess.org/#puzzles`)
+
+- **Origem verificada:** [`https://database.lichess.org/#puzzles`](https://database.lichess.org/#puzzles) (`https://database.lichess.org/lichess_db_puzzle.csv.zst`)
+- **Licença:** **CC0-1.0** (Domínio Público — Creative Commons Zero v1.0 Universal)
+- **Cabeçalho / Versão verificada:** `HTTP 200`, `Content-Length: 309.751.173 bytes`, `Last-Modified: Sun, 01 Nov 2026 07:57:40 GMT`, `ETag: "6ae6f0f4-12766d85"`
+- **Formato:** CSV (`PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,OpeningTags[,DailyDate]`), suportado nativamente sem compressão (`.csv`) ou compactado em Zstandard (`.csv.zst`) via decodificador streaming em Rust puro (`ruzstd`, licença MIT, zero dependência C — compatível com Windows x64 e Android NDK).
+- **Regra obrigatória de apresentação:** o `FEN` publicado no registro precede o lance inicial do adversário (`Moves[0]`). O importador (`src-tauri/src/academy/lichess_import.rs`) valida o FEN e toda a sequência com `cozy-chess`, aplica `Moves[0]` antes de persistir `prompt_fen` e preserva `setup_fen`/`setup_move_uci` para rastreabilidade.
+- **Uso eficiente de memória e armazenamento (Desktop e Android):** a importação lê linha por linha em memória constante (`BufRead`) e commita em lotes de 200 registros; o download remoto interrompe o stream assim que a cota de subconjunto (`maxPuzzles`) ou o teto de segurança (32 MiB) é atingido, mantendo o treino 100% offline após a obtenção dos dados.
 
 ---
 

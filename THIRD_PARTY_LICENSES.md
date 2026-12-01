@@ -13,6 +13,7 @@
 | Instrument Sans e Geist Mono (`@fontsource-variable/*`) | Runtime Web | SIL Open Font License 1.1 |
 | cozy-chess | Runtime Rust | MIT |
 | rusqlite | Runtime Rust | MIT |
+| ruzstd (e `twox-hash`) | Runtime Rust (streaming `.csv.zst` puro em Rust) | MIT |
 | SQLite (embutido via `libsqlite3-sys`) | Runtime Rust | Domínio público |
 | reqwest, native-tls e httpdate | Runtime Rust | MIT ou Apache-2.0 |
 | serde e serde_json | Runtime Rust | MIT ou Apache-2.0 |
@@ -40,7 +41,9 @@ Os avisos completos de todas as dependências diretas de runtime e das dependên
 | Origem | Uso no ChessForge | Versão / Referência | Licença |
 | --- | --- | --- | --- |
 | [Lichess `chess-openings`](https://github.com/lichess-org/chess-openings) | Base oficial de 3.865 aberturas ECO (`a.tsv`–`e.tsv`, `src-tauri/data/lichess-openings/`) | Commit `48a8c0e733facfdc9a3723fe882e51ec28014074` (`2026-11-20`) | **CC0-1.0** (`src-tauri/data/lichess-openings/COPYING.txt`) |
+| [Lichess Puzzle Database](https://database.lichess.org/#puzzles) | Base aberta de puzzles importada por streaming incremental (arquivo local ou subconjunto remoto) | `lichess_db_puzzle.csv.zst` (`Last-Modified: 2026-11-01`, `ETag: 6ae6f0f4-12766d85`) | **CC0-1.0** (Domínio Público) |
 | [Open Spaced Repetition — FSRS-5](https://github.com/open-spaced-repetition) | Algoritmo de repetição espaçada implementado localmente em Rust puro (`src-tauri/src/openings/fsrs.rs`, versão `fsrs-5-v1`) | Especificação FSRS-5 (19 parâmetros padrão) | **MIT** (compatível) |
+| Conteúdo Didático Original ChessForge | Exercícios autorais e guias de estudo em `src-tauri/src/academy/curriculum.rs` (sem cópia de cursos comerciais) | Autoral do projeto | Conteúdo original ChessForge |
 
 ## Stockfish (executável externo)
 

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDownUp, Check, ChevronRight, CircleHelp, Clipboard, Crosshair, FileUp, RotateCcw, Save, X } from 'lucide-react'
 import type { Square } from 'chess.js'
+import { AcademyView } from './components/AcademyView'
+import { AdaptiveCoachView } from './components/AdaptiveCoachView'
 import { Board } from './components/Board'
 import { EnginePanel, profiles, type Profile } from './components/EnginePanel'
 import { EvalBar } from './components/EvalBar'
@@ -28,6 +30,8 @@ const content = {
   review: { title: 'Revisão e fila', description: 'Analise partidas lance a lance, acompanhe a precisão e gerencie a fila persistente.' },
   intelligence: { title: 'Player Intelligence', description: 'Identifique fraquezas recorrentes, evidências reais, prioridades de estudo e evolução longitudinal.' },
   openings: { title: 'Aberturas e repertório', description: 'Explore aberturas com transposições, construa repertórios persistentes e treine com FSRS-5.' },
+  academy: { title: 'ChessForge Academy', description: 'Laboratórios táticos, cálculo sem mover peças, finais, defesa, conversão, prática vs. engine e base Lichess CC0.' },
+  coach: { title: 'Treinador adaptativo', description: 'Planos diários, semanais e mensais adaptados às suas partidas, diagnósticos e revisões FSRS-5.' },
   catalog: { title: 'Banco de partidas', description: 'Importe, encontre e abra suas partidas para estudo.' },
   integrations: { title: 'Integrações', description: 'Sincronize partidas públicas do Chess.com e do Lichess com seu catálogo local.' },
   settings: { title: 'Configurações', description: 'Personalize seu espaço e configure o motor de análise local.' },
@@ -42,6 +46,7 @@ function headerRating(value?: string): string | undefined {
 
 export function App() {
   const [view, setView] = useState<View>('analysis')
+  const [academyCategory, setAcademyCategory] = useState<string | null>(null)
   const [reviewGameId, setReviewGameId] = useState<number | null>(null)
   const [reviewPly, setReviewPly] = useState<number | null>(null)
   const [onlineRevision, setOnlineRevision] = useState(0)
@@ -634,6 +639,28 @@ export function App() {
                 setMessage({ text: describeError(error), error: true })
               }
             }}
+          />
+        )}
+        {view === 'academy' && (
+          <AcademyView
+            initialCategory={academyCategory}
+            onOpenGameReview={(gameId, ply) => {
+              setReviewGameId(gameId)
+              setReviewPly(ply ?? null)
+              navigate('review')
+            }}
+            onOpenOpenings={() => navigate('openings')}
+            onOpenCoach={() => navigate('coach')}
+          />
+        )}
+        {view === 'coach' && (
+          <AdaptiveCoachView
+            onLaunchAcademy={(category) => {
+              setAcademyCategory(category ?? 'all')
+              navigate('academy')
+            }}
+            onLaunchOpenings={() => navigate('openings')}
+            onLaunchReview={() => navigate('review')}
           />
         )}
         <div hidden={view !== 'catalog'}>

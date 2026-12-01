@@ -103,7 +103,35 @@ O módulo **ChessForge Opening Intelligence** (`src-tauri/src/openings/fsrs.rs` 
 
 ---
 
-## 6. Próxima evolução (Fase 3 / Fase 5)
+## 6. Gerador de Exercícios das Próprias Partidas — 7 Critérios de Verificação (`src-tauri/src/academy/generator.rs`)
 
-- Importação incremental do banco CC0 de puzzles táticos do Lichess e geração automática de exercícios táticos das demais categorias de `move_diagnostic_tags` sobre o mesmo motor `srs_cards` / FSRS-5 já persistido na migração v9.
-- Plano de treinamento adaptável ao tempo disponível, calendário de estudo e relatórios periódicos exportáveis (restante da Fase 5).
+Cada erro analisado (`mistake`, `blunder` ou `inaccuracy` crítica) das partidas pessoais (`ownership = 'personal'`) passa obrigatoriamente por **7 barreiras de qualidade** antes de se tornar exercício em `academy_exercises` (com auditoria de rejeição por barreira em `ExerciseGenerationAudit`):
+
+1. **Legalidade da posição e da solução:** `fen_before` validado via `cozy-chess`, estado `Ongoing` (não terminal) e `best_move_uci` legal.
+2. **Qualidade da análise Stockfish:** exige `budget_comparable = 1`, `low_confidence = 0` e `depth_before >= 10`.
+3. **Existência de solução relevante:** exige queda real $\Delta W \ge 10\%$ (ou mate forçado perdido) e descarta posições já perdidas antes do lance ($\text{cp}_{\text{antes}} < -550$ sem recurso de mate).
+4. **Alternativas equivalentes:** toda alternativa MultiPV legal com diferença $|\Delta W| \le 2{,}0\%$ frente ao melhor lance (ou mate forçado vencedor do mesmo sinal) é registrada em `equivalent_first_moves_json`.
+5. **Clareza do objetivo:** se houver $\ge 4$ lances igualmente bons em posição sem mate imediato, o candidato é rejeitado como ambíguo.
+6. **Valor pedagógico ($P_{\text{ped}} \in [0, 100]$, mínimo $45{,}0$):**
+   $$P_{\text{ped}} = 45 \cdot \min\!\left(1,\ \frac{\Delta W_{\text{gap}}}{35}\right) + 20 \cdot \min\!\left(1,\ \frac{\max(0,\ d - 8)}{12}\right) + C_{\text{clareza}} + 15 \cdot \text{conf}_{\text{motivo}}$$
+   onde $C_{\text{clareza}} \in \{20,\ 16,\ 11\}$ conforme $0,\ 1,\ \ge 2$ alternativas equivalentes.
+7. **Ausência de soluções incorretamente rejeitadas:** quando a posição permite mate em 1, o gerador e o avaliador aceitam automaticamente **todo lance legal** que entregue xeque-mate imediato, mesmo que não listado no MultiPV da engine.
+
+---
+
+## 7. ChessForge Adaptive Coach — Alocação Matemática Adaptativa (`cf-coach-v1`)
+
+O módulo [coach/mod.rs](src-tauri/src/coach/mod.rs) distribui o tempo diário $T_{\text{dia}} \in [10, 360]$ min entre os 6 pilares $k \in \{\text{tactics}, \text{calculation}, \text{opening}, \text{middlegame}, \text{endgame}, \text{review}\}$ sem jamais prometer ganhos específicos de rating:
+
+$$W_k = \operatorname{clamp}\!\left(\left(b_k(m) + 0{,}30\,D_k + 0{,}22\,B_k + \tau_k(d_{\text{torneio}})\right) \cdot P_k,\ 0{,}05,\ 0{,}45\right)$$
+
+$$p_k = \frac{W_k}{\sum_j W_j}, \qquad M_k = \operatorname{round}(T_{\text{dia}} \cdot p_k) \quad \text{com} \quad \sum_k M_k = T_{\text{dia}}$$
+
+onde:
+- $b_k(m)$ é a distribuição de base da modalidade competitiva principal $m \in \{\text{Classical}, \text{Rapid}, \text{Blitz}\}$ (Clássica reforça cálculo e finais; Blitz reforça agudeza tática e aberturas);
+- $D_k \in [0, 1]$ é o sinal diagnóstico ponderado pela prioridade e pela confiança do **Player Intelligence**: $(\text{Prioridade}_w / 100) \cdot (0{,}5 + 0{,}5\,\text{conf}_w)$;
+- $B_k \in [0, 1]$ é o sinal de backlog de revisões FSRS-5 vencidas (`srs_cards` + `academy_exercises`), partidas pessoais ainda não analisadas e reforço para pilares com taxa de acerto $< 70\%$ nos últimos 7 dias;
+- $\tau_k(d_{\text{torneio}})$ aplica ajuste de reta final quando há torneio cadastrado em $\le 14$ dias ($+0{,}06$ em abertura/repertório, $+0{,}05$ em tática, $+0{,}04$ em revisão, $-0{,}05$ em reconstrução pesada de meio-jogo);
+- $P_k \in [0{,}5,\ 1{,}5]$ é o multiplicador de preferência configurado pelo usuário.
+
+O plano persiste snapshots em `coach_plans`, gera rotinas diárias, semanais (nos dias escolhidos) e marcos mensais de 4 semanas, recalcula automaticamente ao detectar novas análises, tentativas ou revisões FSRS-5 e calcula aderência semanal real a partir de `coach_session_logs`.
