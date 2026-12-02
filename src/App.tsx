@@ -5,10 +5,13 @@ import { AcademyView } from './components/AcademyView'
 import { AdaptiveCoachView } from './components/AdaptiveCoachView'
 import { Board } from './components/Board'
 import { CompetitivePrepView } from './components/CompetitivePrepView'
+import { EduReviewsPanel } from './components/EduReviewsPanel'
+import { EducationCourseHub } from './components/EducationCourseHub'
 import { EnginePanel, resolveProfileOptions, type AnyEngineProfile } from './components/EnginePanel'
 import { EvalBar } from './components/EvalBar'
 import { GameCatalog } from './components/GameCatalog'
 import { GameReview } from './components/GameReview'
+import { LibraryView } from './components/LibraryView'
 import { MobileBottomNav } from './components/MobileBottomNav'
 import { MoveHistory, type ExplorationState } from './components/MoveHistory'
 import { NotationDialog } from './components/NotationDialog'
@@ -29,6 +32,8 @@ import {
   detectPlatformCapabilities,
   fetchNativePlatformInfo,
   type Analysis,
+  type EduDiagnosticResult,
+  type EduDomain,
   type PlatformInfo,
   type Settings,
   type Workspace,
@@ -38,18 +43,20 @@ import { syncPublicGames } from './infrastructure/sync'
 import '@fontsource-variable/instrument-sans'
 import '@fontsource-variable/geist-mono'
 
-const content = {
-  overview: { title: 'Visão geral', description: 'Acompanhe sua sessão de análise e retome seu estudo.' },
-  analysis: { title: 'Análise de partidas', description: 'Explore posições, revise seus lances e compare linhas com o Stockfish.' },
-  review: { title: 'Revisão e fila', description: 'Analise partidas lance a lance, acompanhe a precisão e gerencie a fila persistente.' },
-  intelligence: { title: 'Player Intelligence', description: 'Identifique fraquezas recorrentes, evidências reais, prioridades de estudo e evolução longitudinal.' },
-  openings: { title: 'Aberturas e repertório', description: 'Explore aberturas com transposições, construa repertórios persistentes e treine com FSRS-5.' },
-  academy: { title: 'ChessForge Academy', description: 'Laboratórios táticos, cálculo sem mover peças, finais, defesa, conversão, prática vs. engine e base Lichess CC0.' },
-  coach: { title: 'Treinador adaptativo', description: 'Planos diários, semanais e mensais adaptados às suas partidas, diagnósticos e revisões FSRS-5.' },
-  proprep: { title: 'Preparação Competitiva Pro', description: 'Banco posicional/FTS5, preparação para torneios, relatórios de adversários, múltiplas engines UCI, Syzygy local e relatórios exportáveis.' },
-  catalog: { title: 'Banco de partidas', description: 'Importe, encontre e abra suas partidas para estudo.' },
+const content: Record<View, { title: string; description: string }> = {
+  overview: { title: 'Visão geral', description: 'Acompanhe seu progresso na Academia, sessões salvas e partidas recentes.' },
+  tactics: { title: 'Táticas', description: 'Cursos táticos do Básico ao Competitivo, laboratório interativo, cálculo sem mover peças e erros das próprias partidas.' },
+  openings: { title: 'Aberturas', description: 'Explorador ECO com transposições, repertório persistente com FSRS-5 e cursos estruturais de aberturas.' },
+  middlegame: { title: 'Meio-jogo', description: 'Cursos de estratégia, estruturas de peões, ataque ao rei, defesa técnica e conversão de vantagens.' },
+  endgames: { title: 'Finais', description: 'Cursos técnicos do Básico ao Especialista, laboratório de finais e consulta local de tablebases Syzygy.' },
+  library: { title: 'Biblioteca', description: 'Pacotes curriculares versionados (cf-edu-pack-v1), instalação modular para Android/Windows e avaliação diagnóstica inicial.' },
+  tournaments: { title: 'Campeonatos', description: 'Planos pré-torneio, preparação contra adversários, múltiplas engines UCI, relatórios e currículo competitivo.' },
+  analysis: { title: 'Análise', description: 'Explore posições, revise seus lances e compare linhas com o Stockfish local.' },
+  catalog: { title: 'Banco de partidas', description: 'Catálogo offline SQLite com busca posicional, estrutura de peões, sequência de lances e texto completo FTS5.' },
+  coach: { title: 'Treinador pessoal', description: 'Plano adaptativo diário/semanal integrado ao Player Intelligence e às evidências das suas partidas reais.' },
+  reviews: { title: 'Revisões', description: 'Revisão lance a lance com fila Stockfish e fila de retenção espaçada FSRS-5 das lições curriculares.' },
   integrations: { title: 'Integrações', description: 'Sincronize partidas públicas do Chess.com e do Lichess com seu catálogo local.' },
-  settings: { title: 'Configurações', description: 'Personalize seu espaço e configure o motor de análise local.' },
+  settings: { title: 'Configurações', description: 'Personalize tema, motor Stockfish, atualização automática e backup portátil entre Windows e Android.' },
 }
 
 function headerRating(value?: string): string | undefined {
@@ -66,6 +73,17 @@ export function App() {
   const [isOnline, setIsOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine))
   const [thermalNotice, setThermalNotice] = useState<string | null>(null)
   const [academyCategory, setAcademyCategory] = useState<string | null>(null)
+  const [tacticsSubtab, setTacticsSubtab] = useState<'courses' | 'lab'>('courses')
+  const [openingsSubtab, setOpeningsSubtab] = useState<'explorer' | 'courses'>('explorer')
+  const [middlegameSubtab, setMiddlegameSubtab] = useState<'courses' | 'practice'>('courses')
+  const [endgamesSubtab, setEndgamesSubtab] = useState<'courses' | 'lab' | 'syzygy'>('courses')
+  const [tournamentsSubtab, setTournamentsSubtab] = useState<'prep' | 'courses'>('prep')
+  const [catalogSubtab, setCatalogSubtab] = useState<'catalog' | 'prodb'>('catalog')
+  const [coachSubtab, setCoachSubtab] = useState<'plan' | 'intelligence'>('plan')
+  const [reviewsSubtab, setReviewsSubtab] = useState<'games' | 'srs'>('games')
+  const [eduRevision, setEduRevision] = useState(0)
+  const [deepLinkLesson, setDeepLinkLesson] = useState<{ domain: EduDomain; lessonId: string } | null>(null)
+  const [diagnosticResult, setDiagnosticResult] = useState<EduDiagnosticResult | null>(null)
   const [reviewGameId, setReviewGameId] = useState<number | null>(null)
   const [reviewPly, setReviewPly] = useState<number | null>(null)
   const [onlineRevision, setOnlineRevision] = useState(0)
@@ -150,6 +168,9 @@ export function App() {
         setProfile('Equilibrado')
       }
     })
+    void desktop.getLatestDiagnosticAssessment().then((diag) => {
+      if (active && diag) setDiagnosticResult(diag)
+    }).catch(() => undefined)
     return () => { active = false }
   }, [])
 
@@ -697,146 +718,431 @@ export function App() {
             }}
           />
         )}
-        {view === 'review' && (
-          <GameReview
-            active={view === 'review'}
-            gameId={reviewGameId}
-            initialPly={reviewPly}
-            settings={settings}
-            onSelectGameId={(id) => { setReviewGameId(id); setReviewPly(null) }}
-            onOpenSettings={() => navigate('settings')}
-            onOpenCatalog={() => navigate('catalog')}
-            onAnalysisCompleted={() => setCatalogRevision((value) => value + 1)}
-          />
-        )}
-        {view === 'intelligence' && (
-          <PlayerIntelligence
-            active={view === 'intelligence'}
-            revision={onlineRevision + catalogRevision}
-            onOpenEvidence={(gameId, ply) => {
-              setReviewGameId(gameId)
-              setReviewPly(ply)
-              navigate('review')
-            }}
-            onOpenReviewQueue={() => navigate('review')}
-          />
+        {view === 'tactics' && (
+          <div className="edu-body-stack">
+            <div className="edu-subtabs" role="tablist" aria-label="Modos de Táticas">
+              <button type="button" role="tab" aria-selected={tacticsSubtab === 'courses'} className={tacticsSubtab === 'courses' ? 'control accent' : 'control subtle'} onClick={() => setTacticsSubtab('courses')}>
+                Currículo de Táticas
+              </button>
+              <button type="button" role="tab" aria-selected={tacticsSubtab === 'lab'} className={tacticsSubtab === 'lab' ? 'control accent' : 'control subtle'} onClick={() => setTacticsSubtab('lab')}>
+                Laboratório de Tática, Cálculo & Lichess CC0
+              </button>
+            </div>
+            {tacticsSubtab === 'courses' ? (
+              <EducationCourseHub
+                domain="tactics"
+                recommendedLevel={diagnosticResult?.domainScores.find((d) => d.domain === 'tactics')?.recommendedLevel ?? null}
+                initialLessonId={deepLinkLesson?.domain === 'tactics' ? deepLinkLesson.lessonId : null}
+                revision={eduRevision}
+                onOpenFenInAnalysis={(targetFen) => {
+                  updateStudy(importStudy(targetFen, 'fen'), 0)
+                  navigate('analysis')
+                }}
+                onOpenPgnInAnalysis={(targetPgn) => {
+                  updateStudy(importStudy(targetPgn, 'pgn'), 0)
+                  navigate('analysis')
+                }}
+                onOpenLibrary={() => navigate('library')}
+              />
+            ) : (
+              <AcademyView
+                initialCategory={academyCategory ?? 'tactics'}
+                onOpenGameReview={(gameId, ply) => {
+                  setReviewGameId(gameId)
+                  setReviewPly(ply ?? null)
+                  setReviewsSubtab('games')
+                  navigate('reviews')
+                }}
+                onOpenOpenings={() => navigate('openings')}
+                onOpenCoach={() => navigate('coach')}
+              />
+            )}
+          </div>
         )}
         {view === 'openings' && (
-          <OpeningIntelligence
-            active={view === 'openings'}
-            revision={onlineRevision + catalogRevision}
-            onOpenGameReview={(gameId, ply) => {
-              setReviewGameId(gameId)
-              setReviewPly(ply ?? null)
-              navigate('review')
+          <div className="edu-body-stack">
+            <div className="edu-subtabs" role="tablist" aria-label="Modos de Aberturas">
+              <button type="button" role="tab" aria-selected={openingsSubtab === 'explorer'} className={openingsSubtab === 'explorer' ? 'control accent' : 'control subtle'} onClick={() => setOpeningsSubtab('explorer')}>
+                Explorador ECO, Repertório & FSRS-5
+              </button>
+              <button type="button" role="tab" aria-selected={openingsSubtab === 'courses'} className={openingsSubtab === 'courses' ? 'control accent' : 'control subtle'} onClick={() => setOpeningsSubtab('courses')}>
+                Currículo de Aberturas
+              </button>
+            </div>
+            {openingsSubtab === 'explorer' ? (
+              <OpeningIntelligence
+                active={view === 'openings' && openingsSubtab === 'explorer'}
+                revision={onlineRevision + catalogRevision}
+                onOpenGameReview={(gameId, ply) => {
+                  setReviewGameId(gameId)
+                  setReviewPly(ply ?? null)
+                  setReviewsSubtab('games')
+                  navigate('reviews')
+                }}
+                onOpenGameBoard={async (gameId) => {
+                  try {
+                    const pgn = await desktop.loadCatalogGame(gameId)
+                    const game = importStudy(pgn, 'pgn')
+                    setReviewGameId(gameId)
+                    updateStudy(game, 0)
+                    navigate('analysis')
+                  } catch (error) {
+                    setMessage({ text: describeError(error), error: true })
+                  }
+                }}
+              />
+            ) : (
+              <EducationCourseHub
+                domain="openings"
+                recommendedLevel={diagnosticResult?.domainScores.find((d) => d.domain === 'openings')?.recommendedLevel ?? null}
+                initialLessonId={deepLinkLesson?.domain === 'openings' ? deepLinkLesson.lessonId : null}
+                revision={eduRevision}
+                onOpenFenInAnalysis={(targetFen) => {
+                  updateStudy(importStudy(targetFen, 'fen'), 0)
+                  navigate('analysis')
+                }}
+                onOpenPgnInAnalysis={(targetPgn) => {
+                  updateStudy(importStudy(targetPgn, 'pgn'), 0)
+                  navigate('analysis')
+                }}
+                onOpenLibrary={() => navigate('library')}
+              />
+            )}
+          </div>
+        )}
+        {view === 'middlegame' && (
+          <div className="edu-body-stack">
+            <div className="edu-subtabs" role="tablist" aria-label="Modos de Meio-jogo">
+              <button type="button" role="tab" aria-selected={middlegameSubtab === 'courses'} className={middlegameSubtab === 'courses' ? 'control accent' : 'control subtle'} onClick={() => setMiddlegameSubtab('courses')}>
+                Currículo de Meio-jogo
+              </button>
+              <button type="button" role="tab" aria-selected={middlegameSubtab === 'practice'} className={middlegameSubtab === 'practice' ? 'control accent' : 'control subtle'} onClick={() => setMiddlegameSubtab('practice')}>
+                Prática de Defesa & Conversão
+              </button>
+            </div>
+            {middlegameSubtab === 'courses' ? (
+              <EducationCourseHub
+                domain="middlegame"
+                recommendedLevel={diagnosticResult?.domainScores.find((d) => d.domain === 'middlegame')?.recommendedLevel ?? null}
+                initialLessonId={deepLinkLesson?.domain === 'middlegame' ? deepLinkLesson.lessonId : null}
+                revision={eduRevision}
+                onOpenFenInAnalysis={(targetFen) => {
+                  updateStudy(importStudy(targetFen, 'fen'), 0)
+                  navigate('analysis')
+                }}
+                onOpenPgnInAnalysis={(targetPgn) => {
+                  updateStudy(importStudy(targetPgn, 'pgn'), 0)
+                  navigate('analysis')
+                }}
+                onOpenLibrary={() => navigate('library')}
+              />
+            ) : (
+              <AcademyView
+                initialCategory="defense"
+                onOpenGameReview={(gameId, ply) => {
+                  setReviewGameId(gameId)
+                  setReviewPly(ply ?? null)
+                  setReviewsSubtab('games')
+                  navigate('reviews')
+                }}
+                onOpenOpenings={() => navigate('openings')}
+                onOpenCoach={() => navigate('coach')}
+              />
+            )}
+          </div>
+        )}
+        {view === 'endgames' && (
+          <div className="edu-body-stack">
+            <div className="edu-subtabs" role="tablist" aria-label="Modos de Finais">
+              <button type="button" role="tab" aria-selected={endgamesSubtab === 'courses'} className={endgamesSubtab === 'courses' ? 'control accent' : 'control subtle'} onClick={() => setEndgamesSubtab('courses')}>
+                Currículo de Finais
+              </button>
+              <button type="button" role="tab" aria-selected={endgamesSubtab === 'lab'} className={endgamesSubtab === 'lab' ? 'control accent' : 'control subtle'} onClick={() => setEndgamesSubtab('lab')}>
+                Laboratório de Finais
+              </button>
+              <button type="button" role="tab" aria-selected={endgamesSubtab === 'syzygy'} className={endgamesSubtab === 'syzygy' ? 'control accent' : 'control subtle'} onClick={() => setEndgamesSubtab('syzygy')}>
+                Tablebases Syzygy Local
+              </button>
+            </div>
+            {endgamesSubtab === 'courses' && (
+              <EducationCourseHub
+                domain="endgames"
+                recommendedLevel={diagnosticResult?.domainScores.find((d) => d.domain === 'endgames')?.recommendedLevel ?? null}
+                initialLessonId={deepLinkLesson?.domain === 'endgames' ? deepLinkLesson.lessonId : null}
+                revision={eduRevision}
+                onOpenFenInAnalysis={(targetFen) => {
+                  updateStudy(importStudy(targetFen, 'fen'), 0)
+                  navigate('analysis')
+                }}
+                onOpenPgnInAnalysis={(targetPgn) => {
+                  updateStudy(importStudy(targetPgn, 'pgn'), 0)
+                  navigate('analysis')
+                }}
+                onOpenLibrary={() => navigate('library')}
+              />
+            )}
+            {endgamesSubtab === 'lab' && (
+              <AcademyView
+                initialCategory="endgame"
+                onOpenGameReview={(gameId, ply) => {
+                  setReviewGameId(gameId)
+                  setReviewPly(ply ?? null)
+                  setReviewsSubtab('games')
+                  navigate('reviews')
+                }}
+                onOpenOpenings={() => navigate('openings')}
+                onOpenCoach={() => navigate('coach')}
+              />
+            )}
+            {endgamesSubtab === 'syzygy' && (
+              <CompetitivePrepView
+                currentFen={fen}
+                platformCaps={platformCaps}
+                initialTab="syzygy"
+                onOpenGame={async (gameId, targetPly) => {
+                  try {
+                    const pgn = await desktop.loadCatalogGame(gameId)
+                    const parsed = importStudy(pgn, 'pgn')
+                    const nextCursor = targetPly != null ? Math.min(targetPly, parsed.moves.length) : 0
+                    updateStudy(parsed, nextCursor)
+                    navigate('analysis')
+                  } catch (err) {
+                    setMessage({ text: describeError(err), error: true })
+                  }
+                }}
+              />
+            )}
+          </div>
+        )}
+        {view === 'library' && (
+          <LibraryView
+            onPackagesChanged={() => setEduRevision((v) => v + 1)}
+            onDiagnosticCompleted={(res) => setDiagnosticResult(res)}
+            onOpenDomain={(targetDomain) => {
+              if (targetDomain === 'tactics') setTacticsSubtab('courses')
+              if (targetDomain === 'openings') setOpeningsSubtab('courses')
+              if (targetDomain === 'middlegame') setMiddlegameSubtab('courses')
+              if (targetDomain === 'endgames') setEndgamesSubtab('courses')
+              if (targetDomain === 'tournaments') setTournamentsSubtab('courses')
+              navigate(targetDomain)
             }}
-            onOpenGameBoard={async (gameId) => {
-              try {
-                const pgn = await desktop.loadCatalogGame(gameId)
+          />
+        )}
+        {view === 'tournaments' && (
+          <div className="edu-body-stack">
+            <div className="edu-subtabs" role="tablist" aria-label="Modos de Campeonatos">
+              <button type="button" role="tab" aria-selected={tournamentsSubtab === 'prep'} className={tournamentsSubtab === 'prep' ? 'control accent' : 'control subtle'} onClick={() => setTournamentsSubtab('prep')}>
+                Torneios, Adversários, Engines & Relatórios
+              </button>
+              <button type="button" role="tab" aria-selected={tournamentsSubtab === 'courses'} className={tournamentsSubtab === 'courses' ? 'control accent' : 'control subtle'} onClick={() => setTournamentsSubtab('courses')}>
+                Currículo de Campeonatos
+              </button>
+            </div>
+            {tournamentsSubtab === 'prep' ? (
+              <CompetitivePrepView
+                currentFen={fen}
+                platformCaps={platformCaps}
+                initialTab="tournaments"
+                onOpenGame={async (gameId, targetPly) => {
+                  try {
+                    const pgn = await desktop.loadCatalogGame(gameId)
+                    const parsed = importStudy(pgn, 'pgn')
+                    const nextCursor = targetPly != null ? Math.min(targetPly, parsed.moves.length) : 0
+                    updateStudy(parsed, nextCursor)
+                    navigate('analysis')
+                  } catch (err) {
+                    setMessage({ text: describeError(err), error: true })
+                  }
+                }}
+              />
+            ) : (
+              <EducationCourseHub
+                domain="tournaments"
+                recommendedLevel={diagnosticResult?.domainScores.find((d) => d.domain === 'tournaments')?.recommendedLevel ?? null}
+                initialLessonId={deepLinkLesson?.domain === 'tournaments' ? deepLinkLesson.lessonId : null}
+                revision={eduRevision}
+                onOpenFenInAnalysis={(targetFen) => {
+                  updateStudy(importStudy(targetFen, 'fen'), 0)
+                  navigate('analysis')
+                }}
+                onOpenPgnInAnalysis={(targetPgn) => {
+                  updateStudy(importStudy(targetPgn, 'pgn'), 0)
+                  navigate('analysis')
+                }}
+                onOpenLibrary={() => navigate('library')}
+              />
+            )}
+          </div>
+        )}
+        {view === 'reviews' && (
+          <div className="edu-body-stack">
+            <div className="edu-subtabs" role="tablist" aria-label="Modos de Revisões">
+              <button type="button" role="tab" aria-selected={reviewsSubtab === 'games'} className={reviewsSubtab === 'games' ? 'control accent' : 'control subtle'} onClick={() => setReviewsSubtab('games')}>
+                Revisão de Partidas & Fila Stockfish
+              </button>
+              <button type="button" role="tab" aria-selected={reviewsSubtab === 'srs'} className={reviewsSubtab === 'srs' ? 'control accent' : 'control subtle'} onClick={() => setReviewsSubtab('srs')}>
+                Revisões Espaçadas FSRS-5 (Academia)
+              </button>
+            </div>
+            {reviewsSubtab === 'games' ? (
+              <GameReview
+                active={view === 'reviews' && reviewsSubtab === 'games'}
+                gameId={reviewGameId}
+                initialPly={reviewPly}
+                settings={settings}
+                onSelectGameId={(id) => { setReviewGameId(id); setReviewPly(null) }}
+                onOpenSettings={() => navigate('settings')}
+                onOpenCatalog={() => navigate('catalog')}
+                onAnalysisCompleted={() => setCatalogRevision((value) => value + 1)}
+              />
+            ) : (
+              <EduReviewsPanel
+                onOpenLesson={(targetDomain, lessonId) => {
+                  setDeepLinkLesson({ domain: targetDomain, lessonId })
+                  if (targetDomain === 'tactics') setTacticsSubtab('courses')
+                  if (targetDomain === 'openings') setOpeningsSubtab('courses')
+                  if (targetDomain === 'middlegame') setMiddlegameSubtab('courses')
+                  if (targetDomain === 'endgames') setEndgamesSubtab('courses')
+                  if (targetDomain === 'tournaments') setTournamentsSubtab('courses')
+                  navigate(targetDomain)
+                }}
+              />
+            )}
+          </div>
+        )}
+        {view === 'coach' && (
+          <div className="edu-body-stack">
+            <div className="edu-subtabs" role="tablist" aria-label="Modos do Treinador pessoal">
+              <button type="button" role="tab" aria-selected={coachSubtab === 'plan'} className={coachSubtab === 'plan' ? 'control accent' : 'control subtle'} onClick={() => setCoachSubtab('plan')}>
+                Plano Adaptativo
+              </button>
+              <button type="button" role="tab" aria-selected={coachSubtab === 'intelligence'} className={coachSubtab === 'intelligence' ? 'control accent' : 'control subtle'} onClick={() => setCoachSubtab('intelligence')}>
+                Player Intelligence (Diagnóstico de Partidas)
+              </button>
+            </div>
+            {coachSubtab === 'plan' ? (
+              <AdaptiveCoachView
+                onLaunchAcademy={(category) => {
+                  setAcademyCategory(category ?? 'all')
+                  if (category === 'endgame') {
+                    setEndgamesSubtab('lab')
+                    navigate('endgames')
+                  } else if (category === 'defense' || category === 'advantage_conversion') {
+                    setMiddlegameSubtab('practice')
+                    navigate('middlegame')
+                  } else {
+                    setTacticsSubtab('lab')
+                    navigate('tactics')
+                  }
+                }}
+                onLaunchOpenings={() => navigate('openings')}
+                onLaunchReview={() => {
+                  setReviewsSubtab('games')
+                  navigate('reviews')
+                }}
+              />
+            ) : (
+              <PlayerIntelligence
+                active={view === 'coach' && coachSubtab === 'intelligence'}
+                revision={onlineRevision + catalogRevision}
+                onOpenEvidence={(gameId, ply) => {
+                  setReviewGameId(gameId)
+                  setReviewPly(ply)
+                  setReviewsSubtab('games')
+                  navigate('reviews')
+                }}
+                onOpenReviewQueue={() => {
+                  setReviewsSubtab('games')
+                  navigate('reviews')
+                }}
+              />
+            )}
+          </div>
+        )}
+        <div hidden={view !== 'catalog'}>
+          <div className="edu-subtabs" role="tablist" aria-label="Modos do Banco de partidas">
+            <button type="button" role="tab" aria-selected={catalogSubtab === 'catalog'} className={catalogSubtab === 'catalog' ? 'control accent' : 'control subtle'} onClick={() => setCatalogSubtab('catalog')}>
+              Catálogo Local
+            </button>
+            <button type="button" role="tab" aria-selected={catalogSubtab === 'prodb'} className={catalogSubtab === 'prodb' ? 'control accent' : 'control subtle'} onClick={() => setCatalogSubtab('prodb')}>
+              Busca Posicional & FTS5
+            </button>
+          </div>
+          {catalogSubtab === 'catalog' ? (
+            <GameCatalog
+              active={view === 'catalog' && catalogSubtab === 'catalog'}
+              onlineRevision={onlineRevision + catalogRevision}
+              onCatalogChange={() => setCatalogRevision((value) => value + 1)}
+              onOpen={(pgn, gameId) => {
                 const game = importStudy(pgn, 'pgn')
                 setReviewGameId(gameId)
                 updateStudy(game, 0)
                 navigate('analysis')
-              } catch (error) {
-                setMessage({ text: describeError(error), error: true })
-              }
-            }}
-          />
-        )}
-        {view === 'academy' && (
-          <AcademyView
-            initialCategory={academyCategory}
-            onOpenGameReview={(gameId, ply) => {
-              setReviewGameId(gameId)
-              setReviewPly(ply ?? null)
-              navigate('review')
-            }}
-            onOpenOpenings={() => navigate('openings')}
-            onOpenCoach={() => navigate('coach')}
-          />
-        )}
-        {view === 'coach' && (
-          <AdaptiveCoachView
-            onLaunchAcademy={(category) => {
-              setAcademyCategory(category ?? 'all')
-              navigate('academy')
-            }}
-            onLaunchOpenings={() => navigate('openings')}
-            onLaunchReview={() => navigate('review')}
-          />
-        )}
-        <div hidden={view !== 'catalog'}>
-          <GameCatalog
-            active={view === 'catalog'}
-            onlineRevision={onlineRevision + catalogRevision}
-            onCatalogChange={() => setCatalogRevision((value) => value + 1)}
-            onOpen={(pgn, gameId) => {
-              const game = importStudy(pgn, 'pgn')
-              setReviewGameId(gameId)
-              updateStudy(game, 0)
-              navigate('analysis')
-            }}
-            onReview={(gameId) => {
-              setReviewGameId(gameId)
-              navigate('review')
-            }}
-            onAnalyzeBatch={async (target) => {
-              if (!settings.enginePath) {
-                setMessage({ text: 'Configure o executável do Stockfish em Configurações antes de iniciar a análise em lote.', error: true })
-                navigate('settings')
-                return
-              }
-              try {
-                const base = resolveProfileOptions(profile, platformCaps.isMobile)
-                const bounded = {
-                  ...base,
-                  threads: Math.min(base.threads, settings.analysisThreads ?? base.threads),
-                  hashMb: Math.min(base.hashMb, settings.analysisHashMb ?? base.hashMb),
+              }}
+              onReview={(gameId) => {
+                setReviewGameId(gameId)
+                setReviewsSubtab('games')
+                navigate('reviews')
+              }}
+              onAnalyzeBatch={async (target) => {
+                if (!settings.enginePath) {
+                  setMessage({ text: 'Configure o executável do Stockfish em Configurações antes de iniciar a análise em lote.', error: true })
+                  navigate('settings')
+                  return
                 }
-                const count = target === 'unanalyzed'
-                  ? await desktop.enqueueUnanalyzedGames(profile, bounded, 100)
-                  : await desktop.enqueueAnalysisGames({
-                    gameIds: target,
-                    profileName: profile,
-                    options: bounded,
-                    forceReprocess: false,
-                    prioritize: true,
+                try {
+                  const base = resolveProfileOptions(profile, platformCaps.isMobile)
+                  const bounded = {
+                    ...base,
+                    threads: Math.min(base.threads, settings.analysisThreads ?? base.threads),
+                    hashMb: Math.min(base.hashMb, settings.analysisHashMb ?? base.hashMb),
+                  }
+                  const count = target === 'unanalyzed'
+                    ? await desktop.enqueueUnanalyzedGames(profile, bounded, 100)
+                    : await desktop.enqueueAnalysisGames({
+                      gameIds: target,
+                      profileName: profile,
+                      options: bounded,
+                      forceReprocess: false,
+                      prioritize: true,
+                    })
+                  if (Array.isArray(target) && target.length > 0) {
+                    setReviewGameId(target[0]!)
+                  }
+                  setReviewsSubtab('games')
+                  navigate('reviews')
+                  setMessage({
+                    text: count > 0
+                      ? `${count} ${count === 1 ? 'partida enviada' : 'partidas enviadas'} para a fila de análise.`
+                      : 'Nenhuma nova partida enfileirada (já analisadas ou já presentes na fila).',
                   })
-                if (Array.isArray(target) && target.length > 0) {
-                  setReviewGameId(target[0]!)
+                } catch (error) {
+                  setMessage({ text: describeError(error), error: true })
                 }
-                navigate('review')
-                setMessage({
-                  text: count > 0
-                    ? `${count} ${count === 1 ? 'partida enviada' : 'partidas enviadas'} para a fila de análise.`
-                    : 'Nenhuma nova partida enfileirada (já analisadas ou já presentes na fila).',
-                })
-              } catch (error) {
-                setMessage({ text: describeError(error), error: true })
-              }
-            }}
-          />
+              }}
+            />
+          ) : (
+            <CompetitivePrepView
+              currentFen={fen}
+              platformCaps={platformCaps}
+              initialTab="prodb"
+              onOpenGame={async (gameId, targetPly) => {
+                try {
+                  const pgn = await desktop.loadCatalogGame(gameId)
+                  const parsed = importStudy(pgn, 'pgn')
+                  const nextCursor = targetPly != null ? Math.min(targetPly, parsed.moves.length) : 0
+                  updateStudy(parsed, nextCursor)
+                  navigate('analysis')
+                } catch (err) {
+                  setMessage({ text: describeError(err), error: true })
+                }
+              }}
+            />
+          )}
         </div>
         <div hidden={view !== 'integrations'}>
           <OnlineSync onCatalog={() => navigate('catalog')} onRefresh={() => setOnlineRevision((revision) => revision + 1)} />
         </div>
-        {view === 'proprep' && (
-          <CompetitivePrepView
-            currentFen={fen}
-            platformCaps={platformCaps}
-            onOpenGame={async (gameId, targetPly) => {
-              try {
-                const pgn = await desktop.loadCatalogGame(gameId)
-                const parsed = importStudy(pgn, 'pgn')
-                const nextCursor = targetPly != null ? Math.min(targetPly, parsed.moves.length) : 0
-                updateStudy(parsed, nextCursor)
-                navigate('analysis')
-              } catch (err) {
-                setMessage({ text: describeError(err), error: true })
-              }
-            }}
-          />
-        )}
         {view === 'settings' && <SettingsView
           settings={settings}
           busy={loading || settingsBusy}

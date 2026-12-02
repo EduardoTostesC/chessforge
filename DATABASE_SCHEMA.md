@@ -75,3 +75,13 @@ Qualquer entrada corrompida (JSON inválido em `lines_json`) é removida automat
 | `tournaments`, `tournament_prep_items`, `tournament_rounds` | Cadastro de torneios, checklist pré-torneio gerado por evidências reais e acompanhamento/revisão pós-rodada |
 | `opponent_profiles`, `opponent_game_links` | Perfis de adversários vinculados exclusivamente a partidas `games.ownership = 'opponent'`, mantendo isolamento total das métricas pessoais |
 | `configured_engines`, `syzygy_settings` | Cadastro máquina-local de múltiplas engines UCI (com perfis de recursos, `UCI_Elo` e `Skill Level`) e pastas locais de tablebases Syzygy (`.rtbw`/`.rtbz`) |
+
+### Migração v12 — Plataforma Educacional & Academia Profissional (`012_educational_academy_platform.sql`)
+
+| Tabela / Índice | Responsabilidade |
+| --- | --- |
+| `edu_packages` | Registro de pacotes curriculares versionados (`cf-edu-pack-v1`): manifesto, versão SemVer, domínio, autor, licença, origem, idioma, nível, `review_status`, `content_sha256`, tamanho em bytes, flag `is_optional` e `is_installed` |
+| `edu_courses`, `edu_modules`, `edu_chapters`, `edu_lessons` | Hierarquia educacional completa armazenando objetivos pedagógicos, pré-requisitos orientativos, explicação `pt-BR`, diagramas FEN, exemplos PGN, árvore de variantes, atividades (todos os 12 tipos), referências bibliográficas e status de revisão editorial |
+| `edu_lesson_progress` | Progresso e domínio de 4 pilares por `lesson_id` (`read_completed`, acertos/tentativas regulares, independência de dicas, acertos em posições inéditas, estado **FSRS-5** completo e `user_notes`). **Sem `ON DELETE CASCADE`** para `edu_lessons`, garantindo preservação total em atualizações ou desinstalações de pacotes |
+| `edu_activity_attempts` | Histórico completo de tentativas avaliadas por atividade (`activity_kind`, `is_unseen`, `passed`, `used_hint`, `submitted_answer`, `elapsed_ms`, `score_pct`, `attempted_at_ms`), também preservado independentemente do ciclo de vida do pacote |
+| `edu_diagnostic_assessments` | Avaliações diagnósticas iniciais recomendando nível inicial por domínio sem bloquear acesso voluntário a qualquer curso |

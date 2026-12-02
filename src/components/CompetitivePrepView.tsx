@@ -70,13 +70,18 @@ function formatScore(score: { kind: 'cp' | 'mate'; value: number } | null): stri
 export function CompetitivePrepView({
   currentFen,
   platformCaps = initialPlatformCapabilities,
+  initialTab = 'prodb',
   onOpenGame,
 }: {
   currentFen: string
   platformCaps?: PlatformCapabilities
+  initialTab?: ProTab
   onOpenGame?: (gameId: number, targetPly?: number) => void
 }) {
-  const [tab, setTab] = useState<ProTab>('prodb')
+  const [tab, setTab] = useState<ProTab>(initialTab)
+  useEffect(() => {
+    setTab(initialTab)
+  }, [initialTab])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)

@@ -13,17 +13,19 @@ test('Auditoria 1.0.0-rc.1: acessibilidade, consistência visual (escuro/claro),
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
 
-  // 1) Verifica todas as telas principais no desktop (responsividade de troca + acessibilidade)
+  // 1) Verifica todos os 13 módulos obrigatórios no desktop (responsividade de troca + acessibilidade)
   const navButtons = [
     'Visão geral',
-    'Análise de partidas',
-    'Revisão e fila',
-    'Player Intelligence',
-    'Aberturas e repertório',
-    'Academia',
-    'Treinador adaptativo',
-    'Preparação Pro',
+    'Táticas',
+    'Aberturas',
+    'Meio-jogo',
+    'Finais',
+    'Biblioteca',
+    'Campeonatos',
+    'Análise',
     'Banco de partidas',
+    'Treinador pessoal',
+    'Revisões',
     'Integrações',
     'Configurações',
   ]
@@ -65,7 +67,7 @@ test('Auditoria 1.0.0-rc.1: acessibilidade, consistência visual (escuro/claro),
 
   // 3) Verifica uso offline: dispara evento `offline` e confirma continuidade sem erro
   await page.evaluate(() => window.dispatchEvent(new Event('offline')))
-  await page.getByRole('button', { name: 'Análise de partidas', exact: true }).click()
+  await page.getByRole('button', { name: 'Análise', exact: true }).click()
   await expect(page.locator('.board')).toBeVisible()
 
   // 4) Verifica viewport mobile (390x844) sem quebra estrutural

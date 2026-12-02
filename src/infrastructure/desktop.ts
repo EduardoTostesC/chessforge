@@ -1012,6 +1012,36 @@ export const desktop = {
     invoke<GeneratedReport>('generate_competitive_report', { request }),
   saveCompetitiveReportToFile: (request: ExportReportRequest, outputPath: string) =>
     invoke<GeneratedReport>('save_competitive_report_to_file', { request, outputPath }),
+  listEduPackages: () => invoke<EduPackageSummary[]>('list_edu_packages'),
+  validateEduPackageJson: (rawJson: string) =>
+    invoke<EduValidationReport>('validate_edu_package_json', { rawJson }),
+  importEduPackageJson: (rawJson: string) =>
+    invoke<EduValidationReport>('import_edu_package_json', { rawJson }),
+  installBuiltinOptionalEduPackage: (packageId: string) =>
+    invoke<EduValidationReport>('install_builtin_optional_edu_package', { packageId }),
+  uninstallEduPackage: (packageId: string) =>
+    invoke<void>('uninstall_edu_package', { packageId }),
+  exportEduPackageTemplateJson: (packageId: string) =>
+    invoke<string>('export_edu_package_template_json', { packageId }),
+  listEduCourses: (domain?: EduDomain | 'all' | null, level?: EduLevel | 'all' | null) =>
+    invoke<EduCourseOverview[]>('list_edu_courses', {
+      domain: domain ?? null,
+      level: level ?? null,
+    }),
+  getEduLessonDetail: (lessonId: string) =>
+    invoke<EduLessonDetail>('get_edu_lesson_detail', { lessonId }),
+  markEduLessonRead: (lessonId: string) =>
+    invoke<EduMasteryBreakdown>('mark_edu_lesson_read', { lessonId }),
+  saveEduLessonNotes: (lessonId: string, notes: string) =>
+    invoke<EduMasteryBreakdown>('save_edu_lesson_notes', { lessonId, notes }),
+  submitEduActivityAttempt: (request: SubmitActivityAttemptRequest) =>
+    invoke<SubmitActivityAttemptResult>('submit_edu_activity_attempt', { request }),
+  listDueEduReviews: () => invoke<EduLessonOverview[]>('list_due_edu_reviews'),
+  getDiagnosticQuestions: () => invoke<EduDiagnosticQuestion[]>('get_diagnostic_questions'),
+  submitDiagnosticAssessment: (answers: EduDiagnosticAnswer[]) =>
+    invoke<EduDiagnosticResult>('submit_diagnostic_assessment', { answers }),
+  getLatestDiagnosticAssessment: () =>
+    invoke<EduDiagnosticResult | null>('get_latest_diagnostic_assessment'),
   chooseStockfish: () => open({ title: 'Selecionar Stockfish', filters: [{ name: 'Executável Windows', extensions: ['exe'] }] }),
 }
 
@@ -1886,6 +1916,268 @@ export type GeneratedReport = {
   suggestedFilename: string
   mimeType: string
   content: string
+}
+
+// ============================================================================
+// Plataforma Educacional Profissional & Pacotes Curriculares (cf-edu-pack-v1)
+// ============================================================================
+
+export type EduLevel = 'basic' | 'intermediate' | 'advanced' | 'competitive' | 'specialist'
+
+export type EduDomain = 'tactics' | 'openings' | 'middlegame' | 'endgames' | 'tournaments'
+
+export type EduActivityKind =
+  | 'theory_lesson'
+  | 'interactive_demo'
+  | 'move_choice'
+  | 'threat_identification'
+  | 'variant_calculation'
+  | 'position_evaluation'
+  | 'strategic_plan'
+  | 'repertoire_drill'
+  | 'annotated_game'
+  | 'engine_practice'
+  | 'mastery_exam'
+  | 'error_review'
+
+export type EduReference = {
+  title: string
+  author: string
+  year: string
+  note: string
+}
+
+export type EduDiagram = {
+  title: string
+  fen: string
+  caption: string
+  arrows: string[]
+  highlights: string[]
+}
+
+export type EduExampleGame = {
+  title: string
+  pgn: string
+  commentary: string
+  sourceNote: string
+}
+
+export type EduVariantNode = {
+  label: string
+  fen: string
+  moveUci: string
+  moveSan: string
+  note: string
+}
+
+export type EduChoiceOption = {
+  id: string
+  label: string
+  rationale: string
+}
+
+export type EduActivity = {
+  activityId: string
+  kind: EduActivityKind
+  title: string
+  prompt: string
+  fen: string | null
+  expectedMovesUci: string[]
+  equivalentFirstMovesUci: string[]
+  options: EduChoiceOption[]
+  correctOptionId: string | null
+  isUnseen: boolean
+  allowHint: boolean
+  hint: string
+  explanation: string
+  engineEloTarget: number | null
+}
+
+export type EduLesson = {
+  lessonId: string
+  title: string
+  objectives: string[]
+  prerequisites: string[]
+  explanationMd: string
+  diagrams: EduDiagram[]
+  examples: EduExampleGame[]
+  variantTree: EduVariantNode[]
+  activities: EduActivity[]
+  references: EduReference[]
+  estimatedMinutes: number
+  reviewStatus: string
+}
+
+export type EduValidationReport = {
+  valid: boolean
+  packageId: string
+  version: string
+  coursesCount: number
+  lessonsCount: number
+  activitiesCount: number
+  verifiedPositions: number
+  contentSha256: string
+  errors: string[]
+  warnings: string[]
+}
+
+export type EduPackageSummary = {
+  packageId: string
+  schemaVersion: string
+  version: string
+  title: string
+  description: string
+  domain: EduDomain | string
+  author: string
+  license: string
+  origin: string
+  language: string
+  level: string
+  objectives: string[]
+  dependencies: string[]
+  reviewStatus: string
+  contentSha256: string
+  sizeBytes: number
+  isOptional: boolean
+  isInstalled: boolean
+  coursesCount: number
+  lessonsCount: number
+  masteredLessonsCount: number
+}
+
+export type EduMasteryBreakdown = {
+  lessonId: string
+  readCompleted: boolean
+  exercisesAttempted: number
+  exercisesPassed: number
+  exercisesNoHintPassed: number
+  unseenAttempted: number
+  unseenPassed: number
+  exerciseAccuracyPct: number
+  hintIndependencePct: number
+  unseenAccuracyPct: number
+  retentionScorePct: number
+  masteryScore: number
+  masteryStatus: 'not_started' | 'reading' | 'practicing' | 'needs_retention' | 'mastered' | string
+  srsState: string
+  srsStability: number
+  srsReps: number
+  srsDueAtMs: number
+  srsScheduledDays: number
+  isDueForReview: boolean
+  blockingCriteria: string[]
+  userNotes: string
+}
+
+export type EduLessonOverview = {
+  lessonId: string
+  chapterId: string
+  chapterTitle: string
+  moduleId: string
+  moduleTitle: string
+  courseId: string
+  domain: EduDomain | string
+  level: EduLevel | string
+  title: string
+  estimatedMinutes: number
+  activitiesCount: number
+  unseenActivitiesCount: number
+  masteryScore: number
+  masteryStatus: string
+  isDueForReview: boolean
+}
+
+export type EduCourseOverview = {
+  courseId: string
+  packageId: string
+  domain: EduDomain | string
+  level: EduLevel | string
+  levelLabel: string
+  title: string
+  summary: string
+  objectives: string[]
+  prerequisites: string[]
+  prerequisitesMet: boolean
+  references: EduReference[]
+  lessons: EduLessonOverview[]
+  totalLessons: number
+  masteredLessons: number
+  avgMasteryScore: number
+}
+
+export type EduAttemptRecord = {
+  id: number
+  lessonId: string
+  activityId: string
+  activityKind: string
+  isUnseen: boolean
+  passed: boolean
+  usedHint: boolean
+  submittedAnswer: string
+  elapsedMs: number
+  scorePct: number
+  attemptedAtMs: number
+}
+
+export type EduLessonDetail = {
+  lesson: EduLesson
+  courseId: string
+  domain: string
+  level: string
+  progress: EduMasteryBreakdown
+  recentAttempts: EduAttemptRecord[]
+  prerequisiteNotes: string[]
+}
+
+export type SubmitActivityAttemptRequest = {
+  lessonId: string
+  activityId: string
+  playedMovesUci?: string[]
+  selectedOptionId?: string | null
+  usedHint?: boolean
+  elapsedMs?: number
+  isSpacedReview?: boolean
+}
+
+export type SubmitActivityAttemptResult = {
+  passed: boolean
+  scorePct: number
+  feedback: string
+  explanation: string
+  progress: EduMasteryBreakdown
+}
+
+export type EduDiagnosticQuestion = {
+  questionId: string
+  domain: string
+  targetLevel: string
+  title: string
+  prompt: string
+  fen: string
+  options: EduChoiceOption[]
+}
+
+export type EduDiagnosticAnswer = {
+  questionId: string
+  selectedOptionId: string
+}
+
+export type EduDiagnosticDomainScore = {
+  domain: string
+  correct: number
+  total: number
+  recommendedLevel: string
+}
+
+export type EduDiagnosticResult = {
+  id: number
+  overallRecommendedLevel: string
+  overallRecommendedLabel: string
+  totalScorePct: number
+  domainScores: EduDiagnosticDomainScore[]
+  summary: string
+  voluntaryAccessNote: string
+  takenAtMs: number
 }
 
 export function describeError(error: unknown) {

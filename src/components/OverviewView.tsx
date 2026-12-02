@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, ChartNoAxesCombined, CloudDownload, Cpu, Database, FileUp, History, Settings2 } from 'lucide-react'
+import { ArrowRight, BookOpen, ChartNoAxesCombined, CloudDownload, Cpu, Crown, Database, FileUp, GraduationCap, History, Library, Settings2, Swords, Trophy } from 'lucide-react'
 import { formatModality, formatResultBadge, formatTimeControl, type StudioOverview } from '../domain/catalog'
 import type { Study } from '../domain/chess'
 import { describeError, desktop, desktopAvailable, type Settings, type Workspace } from '../infrastructure/desktop'
+import type { View } from './Sidebar'
 
 function executableBasename(path: string): string {
   const parts = path.split(/[\\/]/)
@@ -26,7 +27,7 @@ export function OverviewView({
   cursor: number
   saved: Workspace | null
   settings: Settings
-  onNavigate: (view: 'analysis' | 'catalog' | 'integrations' | 'settings') => void
+  onNavigate: (view: View) => void
   onOpenNotation: () => void
   onOpenGame: (pgn: string) => void
 }) {
@@ -70,6 +71,38 @@ export function OverviewView({
   return (
     <div className="overview-layout">
       {error && <p className="feedback error" role="alert">{error}</p>}
+      <section className="panel" aria-label="Academia Profissional ChessForge">
+        <header className="panel-heading">
+          <div className="panel-title">
+            <span className="panel-symbol"><GraduationCap size={19} /></span>
+            <div>
+              <h2>Academia ChessForge · Módulos prioritários</h2>
+              <p>Evolua do nível Básico ao Competitivo/Especialista com verificação real de domínio e retenção FSRS-5.</p>
+            </div>
+          </div>
+          <button type="button" className="control subtle compact" onClick={() => onNavigate('library')}>
+            <Library size={15} /> Diagnóstico & Biblioteca
+          </button>
+        </header>
+        <div className="panel-body edu-overview-shortcuts">
+          <button type="button" className="edu-shortcut-card" onClick={() => onNavigate('tactics')}>
+            <Swords size={18} />
+            <div><strong>Táticas</strong><small>Cursos, laboratório e cálculo</small></div>
+          </button>
+          <button type="button" className="edu-shortcut-card" onClick={() => onNavigate('openings')}>
+            <BookOpen size={18} />
+            <div><strong>Aberturas</strong><small>Cursos, explorador ECO e repertório</small></div>
+          </button>
+          <button type="button" className="edu-shortcut-card" onClick={() => onNavigate('endgames')}>
+            <Crown size={18} />
+            <div><strong>Finais</strong><small>Técnica, laboratório e Syzygy local</small></div>
+          </button>
+          <button type="button" className="edu-shortcut-card" onClick={() => onNavigate('tournaments')}>
+            <Trophy size={18} />
+            <div><strong>Campeonatos</strong><small>Planos de torneio e adversários</small></div>
+          </button>
+        </div>
+      </section>
       <div className="overview-cards">
         <section className="panel">
           <header className="panel-heading">

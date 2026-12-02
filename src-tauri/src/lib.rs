@@ -3,6 +3,7 @@ pub mod analysis;
 pub mod backup;
 pub mod catalog;
 pub mod coach;
+pub mod education;
 pub mod engine;
 pub mod engines_hub;
 pub mod intelligence;
@@ -1128,6 +1129,130 @@ async fn save_competitive_report_to_file(
     .await
 }
 
+// ============================================================================
+// Plataforma Educacional & Pacotes Curriculares (cf-edu-pack-v1)
+// ============================================================================
+
+#[tauri::command]
+async fn list_edu_packages(app: AppHandle) -> AppResult<Vec<education::schema::EduPackageSummary>> {
+    let path = database(&app)?;
+    background(move || education::list_edu_packages(&path)).await
+}
+
+#[tauri::command]
+async fn validate_edu_package_json(
+    raw_json: String,
+) -> AppResult<education::schema::EduValidationReport> {
+    background(move || education::validate_edu_package_json(&raw_json)).await
+}
+
+#[tauri::command]
+async fn import_edu_package_json(
+    app: AppHandle,
+    raw_json: String,
+) -> AppResult<education::schema::EduValidationReport> {
+    let path = database(&app)?;
+    background(move || education::import_edu_package_json(&path, &raw_json)).await
+}
+
+#[tauri::command]
+async fn install_builtin_optional_edu_package(
+    app: AppHandle,
+    package_id: String,
+) -> AppResult<education::schema::EduValidationReport> {
+    let path = database(&app)?;
+    background(move || education::install_builtin_optional_package(&path, &package_id)).await
+}
+
+#[tauri::command]
+async fn uninstall_edu_package(app: AppHandle, package_id: String) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || education::uninstall_edu_package(&path, &package_id)).await
+}
+
+#[tauri::command]
+async fn export_edu_package_template_json(package_id: String) -> AppResult<String> {
+    background(move || education::export_builtin_package_template_json(&package_id)).await
+}
+
+#[tauri::command]
+async fn list_edu_courses(
+    app: AppHandle,
+    domain: Option<String>,
+    level: Option<String>,
+) -> AppResult<Vec<education::schema::EduCourseOverview>> {
+    let path = database(&app)?;
+    background(move || education::list_edu_courses(&path, domain.as_deref(), level.as_deref()))
+        .await
+}
+
+#[tauri::command]
+async fn get_edu_lesson_detail(
+    app: AppHandle,
+    lesson_id: String,
+) -> AppResult<education::schema::EduLessonDetail> {
+    let path = database(&app)?;
+    background(move || education::get_edu_lesson_detail(&path, &lesson_id)).await
+}
+
+#[tauri::command]
+async fn mark_edu_lesson_read(
+    app: AppHandle,
+    lesson_id: String,
+) -> AppResult<education::schema::EduMasteryBreakdown> {
+    let path = database(&app)?;
+    background(move || education::mark_edu_lesson_read(&path, &lesson_id)).await
+}
+
+#[tauri::command]
+async fn save_edu_lesson_notes(
+    app: AppHandle,
+    lesson_id: String,
+    notes: String,
+) -> AppResult<education::schema::EduMasteryBreakdown> {
+    let path = database(&app)?;
+    background(move || education::save_edu_lesson_notes(&path, &lesson_id, &notes)).await
+}
+
+#[tauri::command]
+async fn submit_edu_activity_attempt(
+    app: AppHandle,
+    request: education::schema::SubmitActivityAttemptRequest,
+) -> AppResult<education::schema::SubmitActivityAttemptResult> {
+    let path = database(&app)?;
+    background(move || education::submit_edu_activity_attempt(&path, request)).await
+}
+
+#[tauri::command]
+async fn list_due_edu_reviews(
+    app: AppHandle,
+) -> AppResult<Vec<education::schema::EduLessonOverview>> {
+    let path = database(&app)?;
+    background(move || education::list_due_edu_reviews(&path)).await
+}
+
+#[tauri::command]
+async fn get_diagnostic_questions() -> AppResult<Vec<education::schema::EduDiagnosticQuestion>> {
+    Ok(education::get_diagnostic_assessment_questions())
+}
+
+#[tauri::command]
+async fn submit_diagnostic_assessment(
+    app: AppHandle,
+    answers: Vec<education::schema::EduDiagnosticAnswer>,
+) -> AppResult<education::schema::EduDiagnosticResult> {
+    let path = database(&app)?;
+    background(move || education::submit_diagnostic_assessment(&path, answers)).await
+}
+
+#[tauri::command]
+async fn get_latest_diagnostic_assessment(
+    app: AppHandle,
+) -> AppResult<Option<education::schema::EduDiagnosticResult>> {
+    let path = database(&app)?;
+    background(move || education::get_latest_diagnostic_assessment(&path)).await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let shutdown_started = AtomicBool::new(false);
@@ -1241,7 +1366,22 @@ pub fn run() {
             save_syzygy_settings,
             probe_syzygy_position,
             generate_competitive_report,
-            save_competitive_report_to_file
+            save_competitive_report_to_file,
+            list_edu_packages,
+            validate_edu_package_json,
+            import_edu_package_json,
+            install_builtin_optional_edu_package,
+            uninstall_edu_package,
+            export_edu_package_template_json,
+            list_edu_courses,
+            get_edu_lesson_detail,
+            mark_edu_lesson_read,
+            save_edu_lesson_notes,
+            submit_edu_activity_attempt,
+            list_due_edu_reviews,
+            get_diagnostic_questions,
+            submit_diagnostic_assessment,
+            get_latest_diagnostic_assessment
         ])
         .build(tauri::generate_context!())
         .expect("Falha ao iniciar ChessForge")

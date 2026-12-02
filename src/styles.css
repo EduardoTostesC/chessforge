@@ -1064,3 +1064,403 @@ label.control { cursor: pointer; }
   max-height: 380px;
   overflow: auto;
 }
+
+
+/* ============================================================================
+   Academia Profissional ChessForge (Cursos, Lições, Domínio 4 Pilares, Biblioteca)
+   ============================================================================ */
+.edu-subtabs,
+.edu-tabbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.edu-hub,
+.edu-library-layout,
+.edu-lesson-shell,
+.edu-body-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.edu-hub-header,
+.edu-lesson-topbar,
+.edu-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.edu-course-grid,
+.edu-diag-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  gap: 1rem;
+}
+
+.edu-overview-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 0.75rem;
+}
+
+.edu-shortcut-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  text-align: left;
+  padding: 0.8rem 0.95rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--text);
+}
+
+.edu-shortcut-card:hover {
+  border-color: var(--accent-text);
+  background: var(--active);
+}
+
+.edu-shortcut-card strong {
+  display: block;
+  font-size: 0.95rem;
+}
+
+.edu-shortcut-card small {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.edu-pill,
+.edu-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--text);
+}
+
+.edu-pill.verified,
+.edu-badge.mastered {
+  border-color: var(--accent-text);
+  background: var(--active);
+  color: var(--accent-text);
+}
+
+.edu-badge.retention,
+.edu-pill.retention {
+  border-color: #d6a954;
+  color: #e4be70;
+}
+
+.edu-badge.practicing {
+  border-color: #6ea8d6;
+  color: #8bc2ec;
+}
+
+.edu-badge.reading {
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+.edu-course-stat {
+  text-align: right;
+  flex: none;
+}
+
+.edu-course-stat strong {
+  display: block;
+  font-size: 1.1rem;
+  color: var(--accent-text);
+}
+
+.edu-course-stat small {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.edu-lesson-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.edu-lesson-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.7rem 0.85rem;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--text);
+}
+
+.edu-lesson-row:hover {
+  border-color: var(--accent-text);
+  background: var(--active);
+}
+
+.edu-lesson-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.edu-lesson-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.edu-practice-column {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.edu-mastery-grid,
+.edu-diag-scores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.65rem;
+}
+
+.edu-pillar {
+  padding: 0.65rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.edu-pillar span {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.edu-pillar strong {
+  font-size: 1.15rem;
+  color: var(--accent-text);
+}
+
+.edu-pillar small {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.edu-blocking-box {
+  grid-column: 1 / -1;
+  padding: 0.75rem 0.9rem;
+  border-radius: 8px;
+  border: 1px dashed var(--line);
+  background: var(--raised);
+  font-size: 0.84rem;
+}
+
+.edu-blocking-box ul,
+.edu-bullet-list,
+.edu-ref-list {
+  margin: 0.35rem 0 0 1.15rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.edu-bullet-list.compact {
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.edu-advisory-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.75rem 0.95rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  font-size: 0.86rem;
+}
+
+.edu-preview-note {
+  font-size: 0.82rem;
+  color: var(--muted);
+  padding: 0.55rem 0.8rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.edu-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.edu-section h3 {
+  font-size: 0.96rem;
+}
+
+.edu-prose {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  line-height: 1.55;
+  font-size: 0.92rem;
+}
+
+.edu-prose h4 {
+  margin: 0.25rem 0 0;
+  font-size: 0.95rem;
+  color: var(--accent-text);
+}
+
+.edu-diagram-box {
+  display: grid;
+  grid-template-columns: minmax(220px, 290px) minmax(0, 1fr);
+  gap: 0.9rem;
+  align-items: start;
+}
+
+.edu-mini-board {
+  width: 100%;
+  max-width: 310px;
+}
+
+.edu-mini-board.compact {
+  max-width: 240px;
+}
+
+.edu-diagram-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.88rem;
+}
+
+.edu-fen-code,
+.edu-pgn-code {
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 7px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  overflow-x: auto;
+  word-break: break-all;
+}
+
+.edu-variant-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.edu-variant-card,
+.edu-example-card {
+  padding: 0.75rem 0.85rem;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.edu-options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.edu-option-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  cursor: pointer;
+  font-size: 0.88rem;
+}
+
+.edu-option-card.selected {
+  border-color: var(--accent-text);
+  background: var(--active);
+}
+
+.edu-hint-box {
+  padding: 0.6rem 0.8rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  font-size: 0.86rem;
+}
+
+.edu-notes-input,
+.edu-json-input {
+  width: 100%;
+  padding: 0.65rem 0.8rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.88rem;
+  resize: vertical;
+}
+
+.edu-json-input {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+}
+
+.edu-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.55rem;
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.edu-meta-grid dt {
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.edu-meta-grid dd {
+  margin: 0.1rem 0 0;
+  word-break: break-word;
+}
+
+.edu-empty {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+}
+
+@media (max-width: 980px) {
+  .edu-lesson-grid,
+  .edu-diagram-box {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
