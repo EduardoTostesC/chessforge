@@ -1443,6 +1443,146 @@ async fn compute_tactical_priorities(
         .await
 }
 
+// ============================================================================
+// ChessForge Opening Academy (37 famílias, prática adaptativa, lacunas e pipeline editorial)
+// ============================================================================
+
+#[tauri::command]
+async fn get_opening_academy_overview(
+    app: AppHandle,
+) -> AppResult<openings::academy_schema::OpeningAcademyOverview> {
+    let path = database(&app)?;
+    background(move || openings::academy::get_opening_academy_overview(&path)).await
+}
+
+#[tauri::command]
+async fn get_opening_course_detail(
+    app: AppHandle,
+    slug: String,
+) -> AppResult<openings::academy_schema::OpeningCourseDetail> {
+    let path = database(&app)?;
+    background(move || openings::academy::get_opening_course_detail(&path, &slug)).await
+}
+
+#[tauri::command]
+async fn mark_opening_level_studied(
+    app: AppHandle,
+    slug: String,
+    level: String,
+) -> AppResult<openings::academy_schema::OpeningCourseProgressView> {
+    let path = database(&app)?;
+    background(move || openings::academy::mark_opening_level_studied(&path, &slug, &level)).await
+}
+
+#[tauri::command]
+async fn save_opening_course_notes(
+    app: AppHandle,
+    slug: String,
+    notes: String,
+) -> AppResult<openings::academy_schema::OpeningCourseProgressView> {
+    let path = database(&app)?;
+    background(move || openings::academy::save_opening_course_notes(&path, &slug, &notes)).await
+}
+
+#[tauri::command]
+async fn analyze_repertoire_vs_real_games(
+    app: AppHandle,
+    repertoire_id: i64,
+    generate_srs_cards: bool,
+) -> AppResult<openings::academy_schema::RepertoireComparisonReport> {
+    let path = database(&app)?;
+    background(move || {
+        openings::academy::analyze_repertoire_vs_real_games(
+            &path,
+            repertoire_id,
+            generate_srs_cards,
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+async fn next_opening_practice_prompt(
+    app: AppHandle,
+    request: openings::academy_schema::OpeningPracticeRequest,
+) -> AppResult<openings::academy_schema::OpeningPracticePrompt> {
+    let path = database(&app)?;
+    background(move || openings::academy::next_opening_practice_prompt(&path, request)).await
+}
+
+#[tauri::command]
+async fn submit_opening_practice_move(
+    app: AppHandle,
+    request: openings::academy_schema::SubmitOpeningPracticeMoveRequest,
+) -> AppResult<openings::academy_schema::SubmitOpeningPracticeMoveResult> {
+    let path = database(&app)?;
+    background(move || openings::academy::submit_opening_practice_move(&path, request)).await
+}
+
+#[tauri::command]
+async fn list_opening_editorial_items(
+    app: AppHandle,
+    opening_slug: Option<String>,
+) -> AppResult<Vec<openings::academy_schema::OpeningEditorialItem>> {
+    let path = database(&app)?;
+    background(move || {
+        openings::academy::list_opening_editorial_items(&path, opening_slug.as_deref())
+    })
+    .await
+}
+
+#[tauri::command]
+async fn create_opening_editorial_item(
+    app: AppHandle,
+    request: openings::academy_schema::CreateEditorialItemRequest,
+) -> AppResult<openings::academy_schema::OpeningEditorialItem> {
+    let path = database(&app)?;
+    background(move || openings::academy::create_opening_editorial_item(&path, request)).await
+}
+
+#[tauri::command]
+async fn auto_validate_opening_editorial_item(
+    app: AppHandle,
+    item_id: i64,
+) -> AppResult<openings::academy_schema::OpeningEditorialItem> {
+    let path = database(&app)?;
+    background(move || openings::academy::auto_validate_opening_editorial_item(&path, item_id))
+        .await
+}
+
+#[tauri::command]
+async fn check_opening_editorial_item_with_stockfish(
+    app: AppHandle,
+    engine_slot: State<'_, engine::EngineSlot>,
+    item_id: i64,
+) -> AppResult<openings::academy_schema::OpeningEditorialItem> {
+    let path = database(&app)?;
+    let slot = engine_slot.inner().clone();
+    background(move || {
+        openings::academy::check_opening_editorial_item_with_stockfish(&path, &slot, item_id)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn transition_opening_editorial_status(
+    app: AppHandle,
+    item_id: i64,
+    next_status: String,
+    reviewer_note: String,
+) -> AppResult<openings::academy_schema::OpeningEditorialItem> {
+    let path = database(&app)?;
+    background(move || {
+        openings::academy::transition_opening_editorial_status(
+            &path,
+            item_id,
+            &next_status,
+            &reviewer_note,
+        )
+    })
+    .await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let shutdown_started = AtomicBool::new(false);
@@ -1590,7 +1730,19 @@ pub fn run() {
             get_repetition_cycle_detail,
             submit_repetition_cycle_attempt,
             delete_repetition_set,
-            compute_tactical_priorities
+            compute_tactical_priorities,
+            get_opening_academy_overview,
+            get_opening_course_detail,
+            mark_opening_level_studied,
+            save_opening_course_notes,
+            analyze_repertoire_vs_real_games,
+            next_opening_practice_prompt,
+            submit_opening_practice_move,
+            list_opening_editorial_items,
+            create_opening_editorial_item,
+            auto_validate_opening_editorial_item,
+            check_opening_editorial_item_with_stockfish,
+            transition_opening_editorial_status
         ])
         .build(tauri::generate_context!())
         .expect("Falha ao iniciar ChessForge")

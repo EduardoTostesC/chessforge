@@ -626,7 +626,7 @@ fn read_payload_from_snapshot(conn: &Connection) -> AppResult<BackupPayload> {
     // 6. Repertórios, nós, arestas, referências e SRS FSRS-5
     if table_exists(conn, "repertoires") {
         let mut st = conn
-            .prepare("SELECT id, name, color, description, root_fen, created_at_ms, updated_at_ms FROM repertoires ORDER BY id ASC")
+            .prepare("SELECT id, name, color, modality_scope, description, root_fen, created_at_ms, updated_at_ms FROM repertoires ORDER BY id ASC")
             .map_err(db_error)?;
         payload.repertoires = st
             .query_map([], |r| {
@@ -634,10 +634,11 @@ fn read_payload_from_snapshot(conn: &Connection) -> AppResult<BackupPayload> {
                     id: r.get(0)?,
                     name: r.get(1)?,
                     color: r.get(2)?,
-                    description: r.get(3)?,
-                    root_fen: r.get(4)?,
-                    created_at_ms: r.get(5)?,
-                    updated_at_ms: r.get(6)?,
+                    modality_scope: r.get(3)?,
+                    description: r.get(4)?,
+                    root_fen: r.get(5)?,
+                    created_at_ms: r.get(6)?,
+                    updated_at_ms: r.get(7)?,
                 })
             })
             .map_err(db_error)?

@@ -16,6 +16,7 @@ import { MobileBottomNav } from './components/MobileBottomNav'
 import { MoveHistory, type ExplorationState } from './components/MoveHistory'
 import { NotationDialog } from './components/NotationDialog'
 import { OnlineSync } from './components/OnlineSync'
+import { OpeningAcademyView } from './components/OpeningAcademyView'
 import { OpeningIntelligence } from './components/OpeningIntelligence'
 import { OverviewView } from './components/OverviewView'
 import { PlayerIntelligence } from './components/PlayerIntelligence'
@@ -47,7 +48,7 @@ import '@fontsource-variable/geist-mono'
 const content: Record<View, { title: string; description: string }> = {
   overview: { title: 'Visão geral', description: 'Acompanhe seu progresso na Academia, sessões salvas e partidas recentes.' },
   tactics: { title: 'Táticas', description: 'Cursos táticos do Básico ao Competitivo, laboratório interativo, cálculo sem mover peças e erros das próprias partidas.' },
-  openings: { title: 'Aberturas', description: 'Explorador ECO com transposições, repertório persistente com FSRS-5 e cursos estruturais de aberturas.' },
+  openings: { title: 'Aberturas', description: 'ChessForge Opening Academy (37 famílias do Básico ao Competitivo), prática adaptativa FSRS-5, repertórios por modalidade e explorador ECO.' },
   middlegame: { title: 'Meio-jogo', description: 'Cursos de estratégia, estruturas de peões, ataque ao rei, defesa técnica e conversão de vantagens.' },
   endgames: { title: 'Finais', description: 'Cursos técnicos do Básico ao Especialista, laboratório de finais e consulta local de tablebases Syzygy.' },
   library: { title: 'Biblioteca', description: 'Pacotes curriculares versionados (cf-edu-pack-v1), instalação modular para Android/Windows e avaliação diagnóstica inicial.' },
@@ -75,7 +76,7 @@ export function App() {
   const [thermalNotice, setThermalNotice] = useState<string | null>(null)
   const [academyCategory, setAcademyCategory] = useState<string | null>(null)
   const [tacticsSubtab, setTacticsSubtab] = useState<'academy' | 'courses' | 'lab'>('academy')
-  const [openingsSubtab, setOpeningsSubtab] = useState<'explorer' | 'courses'>('explorer')
+  const [openingsSubtab, setOpeningsSubtab] = useState<'academy' | 'explorer' | 'courses'>('academy')
   const [middlegameSubtab, setMiddlegameSubtab] = useState<'courses' | 'practice'>('courses')
   const [endgamesSubtab, setEndgamesSubtab] = useState<'courses' | 'lab' | 'syzygy'>('courses')
   const [tournamentsSubtab, setTournamentsSubtab] = useState<'prep' | 'courses'>('prep')
@@ -786,6 +787,9 @@ export function App() {
         {view === 'openings' && (
           <div className="edu-body-stack">
             <div className="edu-subtabs" role="tablist" aria-label="Modos de Aberturas">
+              <button type="button" role="tab" aria-selected={openingsSubtab === 'academy'} className={openingsSubtab === 'academy' ? 'control accent' : 'control subtle'} onClick={() => setOpeningsSubtab('academy')}>
+                Opening Academy (37 Famílias)
+              </button>
               <button type="button" role="tab" aria-selected={openingsSubtab === 'explorer'} className={openingsSubtab === 'explorer' ? 'control accent' : 'control subtle'} onClick={() => setOpeningsSubtab('explorer')}>
                 Explorador ECO, Repertório & FSRS-5
               </button>
@@ -793,7 +797,22 @@ export function App() {
                 Currículo de Aberturas
               </button>
             </div>
-            {openingsSubtab === 'explorer' ? (
+            {openingsSubtab === 'academy' ? (
+              <OpeningAcademyView
+                active={view === 'openings' && openingsSubtab === 'academy'}
+                revision={onlineRevision + catalogRevision + eduRevision}
+                onOpenFenInAnalysis={(targetFen) => {
+                  updateStudy(importStudy(targetFen, 'fen'), 0)
+                  navigate('analysis')
+                }}
+                onOpenGameReview={(gameId, ply) => {
+                  setReviewGameId(gameId)
+                  setReviewPly(ply ?? null)
+                  setReviewsSubtab('games')
+                  navigate('reviews')
+                }}
+              />
+            ) : openingsSubtab === 'explorer' ? (
               <OpeningIntelligence
                 active={view === 'openings' && openingsSubtab === 'explorer'}
                 revision={onlineRevision + catalogRevision}

@@ -924,11 +924,16 @@ pub fn apply_backup_internal(
             }
         } else {
             tx.execute(
-                "INSERT INTO repertoires (name, color, description, root_fen, created_at_ms, updated_at_ms)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                "INSERT INTO repertoires (name, color, modality_scope, description, root_fen, created_at_ms, updated_at_ms)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
                 params![
                     rep.name,
                     rep.color,
+                    if matches!(rep.modality_scope.as_str(), "all" | "blitz" | "rapid" | "classical") {
+                        rep.modality_scope.as_str()
+                    } else {
+                        "all"
+                    },
                     rep.description,
                     rep.root_fen,
                     rep.created_at_ms,

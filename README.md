@@ -183,6 +183,8 @@ O projeto evolui em **8 fases incrementais** — detalhadas com checklist comple
 | [REQUIREMENTS.md](REQUIREMENTS.md) | Requisitos verificáveis e diretrizes de produto |
 | [BUILD_WINDOWS.md](BUILD_WINDOWS.md) | Compilação, instalação e desinstalação no Windows x64 |
 | [TESTING.md](TESTING.md) | Comandos de teste, cobertura automatizada e auditorias de dependências |
+| [TACTICAL_ACADEMY.md](TACTICAL_ACADEMY.md) | Academia tática: 31 trilhas, 12 modos, ciclos de repetição e base Lichess CC0 |
+| [OPENING_ACADEMY.md](OPENING_ACADEMY.md) | Academia de aberturas: 37 famílias, subvariantes, prática FSRS-5, lacunas e pipeline editorial |
 | [SECURITY.md](SECURITY.md) | Modelo local-first, CSP, validação de entradas e rede HTTPS |
 | [CONTENT_POLICY.md](CONTENT_POLICY.md) | Política de autoria, procedência e direitos de conteúdo |
 | [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) | Licenças de terceiros, peças SVG autorais e política GPLv3 do Stockfish |

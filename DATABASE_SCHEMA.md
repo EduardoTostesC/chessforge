@@ -95,3 +95,12 @@ Qualquer entrada corrompida (JSON inválido em `lines_json`) é removida automat
 | `tactical_user_profile` | Rating tático adaptativo (`tactical_rating`, `rating_rd`), recorde sem dicas/velocidade e métricas **estritamente separadas** entre reconhecimento de posições conhecidas (`known_*`) e resolução de posições inéditas (`novel_*`) |
 | `tactical_sessions` | Persistência integral de sessões nos 12 modos de treinamento (suportando pausa/interrupção, retomada, vidas, cronômetro, bloqueio de dicas e filtro de posições inéditas) |
 | `tactical_repetition_sets`, `tactical_repetition_cycles`, `tactical_repetition_cycle_items` | Sistema original de ciclos de repetição intensiva (tamanhos configuráveis 50–500+, metas progressivas adaptadas por precisão, tempo, erros, dicas e delta de retenção entre ciclos) |
+
+### Migração v14 — ChessForge Opening Academy (`014_opening_academy.sql`)
+
+| Tabela / Coluna | Responsabilidade |
+| --- | --- |
+| `repertoires.modality_scope` | Escopo de ritmo do repertório pessoal (`all`, `blitz`, `rapid`, `classical`), preservado também na exportação/restauração portátil `.cfbackup` |
+| `opening_course_progress` | Progresso pedagógico por família de abertura (`studied_levels_json`, lições, exercícios, prova de domínio, pontuação/status de domínio, estado completo **FSRS-5** e anotações pessoais `user_notes`) |
+| `opening_line_retention` | Retenção **FSRS-5** individual por posição/linha `(opening_slug, pos_key, expected_move_uci)` com rastreamento da política de prática adaptativa e cartões gerados por desvios reais |
+| `opening_editorial_items` | Pipeline editorial local de conteúdo original em `pt-BR` (`draft` → `auto_validated` → `under_review` → `published` / `rejected`), notas de validação `cozy-chess`, auditoria opcional no Stockfish (`stockfish_checked`, `stockfish_eval_note`), nota do revisor e data de revisão teórica |

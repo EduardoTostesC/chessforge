@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 pub const BACKUP_FORMAT_VERSION: &str = "cf-backup-v1";
-pub const CURRENT_SCHEMA_VERSION: i32 = 13;
+pub const CURRENT_SCHEMA_VERSION: i32 = 14;
 pub const MIN_COMPATIBLE_SCHEMA: i32 = 6;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -326,12 +326,18 @@ pub struct BackupDiagnosticTag {
     pub intel_version: String,
 }
 
+fn default_backup_modality_scope() -> String {
+    "all".to_owned()
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BackupRepertoire {
     pub id: i64,
     pub name: String,
     pub color: String,
+    #[serde(default = "default_backup_modality_scope")]
+    pub modality_scope: String,
     pub description: String,
     pub root_fen: String,
     pub created_at_ms: i64,

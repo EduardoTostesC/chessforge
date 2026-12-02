@@ -594,6 +594,7 @@ export type RepertoireSummary = {
   profileId: number | null
   name: string
   color: 'white' | 'black'
+  modalityScope?: 'all' | 'blitz' | 'rapid' | 'classical'
   description: string
   rootFen: string
   nodeCount: number
@@ -608,6 +609,7 @@ export type RepertoireInput = {
   profileId?: number | null
   name: string
   color: 'white' | 'black'
+  modalityScope?: 'all' | 'blitz' | 'rapid' | 'classical'
   description?: string
   rootFen?: string | null
 }
@@ -1084,6 +1086,43 @@ export const desktop = {
   computeTacticalPriorities: (modality?: string | null) =>
     invoke<TacticalPriorityTheme[]>('compute_tactical_priorities', {
       modality: modality ?? null,
+    }),
+  getOpeningAcademyOverview: () =>
+    invoke<OpeningAcademyOverview>('get_opening_academy_overview'),
+  getOpeningCourseDetail: (slug: string) =>
+    invoke<OpeningCourseDetail>('get_opening_course_detail', { slug }),
+  markOpeningLevelStudied: (slug: string, level: string) =>
+    invoke<OpeningCourseProgressView>('mark_opening_level_studied', { slug, level }),
+  saveOpeningCourseNotes: (slug: string, notes: string) =>
+    invoke<OpeningCourseProgressView>('save_opening_course_notes', { slug, notes }),
+  analyzeRepertoireVsRealGames: (repertoireId: number, generateSrsCards: boolean) =>
+    invoke<RepertoireComparisonReport>('analyze_repertoire_vs_real_games', {
+      repertoireId,
+      generateSrsCards,
+    }),
+  nextOpeningPracticePrompt: (request: OpeningPracticeRequest) =>
+    invoke<OpeningPracticePrompt>('next_opening_practice_prompt', { request }),
+  submitOpeningPracticeMove: (request: SubmitOpeningPracticeMoveRequest) =>
+    invoke<SubmitOpeningPracticeMoveResult>('submit_opening_practice_move', { request }),
+  listOpeningEditorialItems: (openingSlug?: string | null) =>
+    invoke<OpeningEditorialItem[]>('list_opening_editorial_items', {
+      openingSlug: openingSlug ?? null,
+    }),
+  createOpeningEditorialItem: (request: CreateEditorialItemRequest) =>
+    invoke<OpeningEditorialItem>('create_opening_editorial_item', { request }),
+  autoValidateOpeningEditorialItem: (itemId: number) =>
+    invoke<OpeningEditorialItem>('auto_validate_opening_editorial_item', { itemId }),
+  checkOpeningEditorialItemWithStockfish: (itemId: number) =>
+    invoke<OpeningEditorialItem>('check_opening_editorial_item_with_stockfish', { itemId }),
+  transitionOpeningEditorialStatus: (
+    itemId: number,
+    nextStatus: string,
+    reviewerNote: string,
+  ) =>
+    invoke<OpeningEditorialItem>('transition_opening_editorial_status', {
+      itemId,
+      nextStatus,
+      reviewerNote,
     }),
   chooseStockfish: () => open({ title: 'Selecionar Stockfish', filters: [{ name: 'Executável Windows', extensions: ['exe'] }] }),
 }
@@ -2476,6 +2515,297 @@ export type TacticalAcademyOverview = {
   activeSessions: TacticalSessionSummary[]
   repetitionSets: RepetitionSetSummary[]
   storageNote: string
+}
+
+// ============================================================================
+// ChessForge Opening Academy Types
+// ============================================================================
+
+export type OpeningSubvariant = {
+  slug: string
+  name: string
+  eco: string
+  pgn: string
+  fen: string
+  isMainline: boolean
+  level: 'basic' | 'intermediate' | 'advanced' | 'competitive' | string
+  summary: string
+  evaluationNote: string
+}
+
+export type OpeningTranspositionNote = {
+  fromOpening: string
+  pgnOrderA: string
+  pgnOrderB: string
+  sharedPosKey: string
+  note: string
+}
+
+export type OpeningTrapRefutation = {
+  title: string
+  trapPgn: string
+  refutationUci: string
+  refutationSan: string
+  explanation: string
+}
+
+export type OpeningModelGame = {
+  title: string
+  players: string
+  year: string
+  eco: string
+  pgn: string
+  commentary: string
+  provenance: string
+}
+
+export type OpeningInteractiveExercise = {
+  exerciseId: string
+  title: string
+  level: string
+  prompt: string
+  fen: string
+  expectedMoveUci: string
+  expectedMoveSan: string
+  equivalentMovesUci: string[]
+  isMasteryExam: boolean
+  hint: string
+  explanation: string
+}
+
+export type OpeningLevelGuide = {
+  level: string
+  label: string
+  focus: string
+  keyGoals: string[]
+}
+
+export type OpeningReferenceNote = {
+  title: string
+  author: string
+  note: string
+}
+
+export type OpeningCourseProgressView = {
+  openingSlug: string
+  studiedLevels: string[]
+  completedLessons: number
+  exercisesAttempted: number
+  exercisesPassed: number
+  exercisesNoHintPassed: number
+  masteryExamPassed: boolean
+  masteryScore: number
+  masteryStatus: string
+  srsState: string
+  srsStability: number
+  srsReps: number
+  srsScheduledDays: number
+  isDueForReview: boolean
+  userNotes: string
+}
+
+export type OpeningEditorialGoalStatus = {
+  openingSlug: string
+  targetLessons: number
+  currentLessons: number
+  targetModelGames: number
+  currentModelGames: number
+  targetExercises: number
+  currentExercises: number
+  publishedEditorialItems: number
+  draftEditorialItems: number
+  qualityNotice: string
+}
+
+export type OpeningCourseSummary = {
+  slug: string
+  name: string
+  group: 'open' | 'semi_open' | 'closed' | 'indian' | 'flank' | string
+  groupLabel: string
+  ecoRange: string
+  initialPgn: string
+  resultingFen: string
+  summary: string
+  subvariantsCount: number
+  subvariantNames: string[]
+  exercisesCount: number
+  theoryReviewedOn: string
+  masteryStatus: string
+  masteryScore: number
+  userRealGamesCount: number
+  lichessBookEntriesCount: number
+}
+
+export type OpeningCourseDetail = {
+  slug: string
+  name: string
+  group: string
+  groupLabel: string
+  ecoRange: string
+  initialPgn: string
+  resultingFen: string
+  introAndPurpose: string
+  strategicObjectives: string[]
+  centerControl: string
+  development: string
+  kingSafety: string
+  pawnStructures: string[]
+  piecePlacement: string
+  whitePlans: string[]
+  blackPlans: string[]
+  mainVariants: OpeningSubvariant[]
+  secondaryVariants: OpeningSubvariant[]
+  transpositions: OpeningTranspositionNote[]
+  tacticalMotifs: string[]
+  trapsAndRefutations: OpeningTrapRefutation[]
+  commonMistakes: string[]
+  modelGames: OpeningModelGame[]
+  typicalEndgames: string[]
+  exercises: OpeningInteractiveExercise[]
+  levelGuides: OpeningLevelGuide[]
+  theoryReviewedOn: string
+  theoryMethodology: string
+  evaluationUncertaintyNote: string
+  references: OpeningReferenceNote[]
+  progress: OpeningCourseProgressView
+  editorialGoals: OpeningEditorialGoalStatus
+  lichessBookEntriesCount: number
+}
+
+export type RepertoireGapItem = {
+  posKey: string
+  fen: string
+  openingName: string
+  eco: string
+  opponentMoveUci: string
+  opponentMoveSan: string
+  timesFaced: number
+  userRealReplies: string[]
+  gapKind: 'unstudied_opponent_move' | 'deviation_from_repertoire' | 'recurrent_opening_error' | string
+  plannedMoveSan: string | null
+  severityNote: string
+  sampleGameIds: number[]
+}
+
+export type RealPlayedOpeningSummary = {
+  eco: string
+  openingName: string
+  color: string
+  modality: string
+  games: number
+  scorePct: number
+  coveredByRepertoire: boolean
+  academySlug: string | null
+}
+
+export type RepertoireComparisonReport = {
+  repertoireId: number
+  repertoireName: string
+  repertoireColor: string
+  modalityScope: string
+  totalRealGamesInScope: number
+  coveredPositionsCount: number
+  gapsCount: number
+  deviationsCount: number
+  recurrentErrorsCount: number
+  realOpeningsPlayed: RealPlayedOpeningSummary[]
+  gapsAndAlerts: RepertoireGapItem[]
+  generatedSrsCards: number
+}
+
+export type OpeningPracticeRequest = {
+  openingSlug?: string | null
+  repertoireId?: number | null
+  policy: 'observed_frequency' | 'repertoire_coverage' | 'pedagogical_objective'
+  playerColor?: 'white' | 'black' | null
+}
+
+export type OpeningPracticePrompt = {
+  openingSlug: string
+  openingName: string
+  policy: string
+  policyReason: string
+  posKey: string
+  fen: string
+  playerColor: 'white' | 'black' | string
+  opponentLastMoveSan: string | null
+  expectedMoveUci: string
+  expectedMoveSan: string
+  equivalentMovesUci: string[]
+  lineLabel: string
+  hint: string
+  explanation: string
+  srsState: string
+  srsReps: number
+  srsStability: number
+}
+
+export type SubmitOpeningPracticeMoveRequest = {
+  openingSlug: string
+  repertoireId?: number | null
+  posKey: string
+  fen: string
+  expectedMoveUci: string
+  expectedMoveSan: string
+  equivalentMovesUci?: string[]
+  playedMoveUci: string
+  lineLabel: string
+  policy: string
+  usedHint?: boolean
+  isMasteryExam?: boolean
+}
+
+export type SubmitOpeningPracticeMoveResult = {
+  passed: boolean
+  usedEquivalentAlt: boolean
+  playedMoveSan: string
+  feedback: string
+  srsState: string
+  srsStability: number
+  srsScheduledDays: number
+  progress: OpeningCourseProgressView
+}
+
+export type CreateEditorialItemRequest = {
+  openingSlug: string
+  itemKind: 'lesson' | 'model_game' | 'exercise' | 'variant_note'
+  title: string
+  level: 'basic' | 'intermediate' | 'advanced' | 'competitive'
+  pgn?: string
+  fen?: string
+  contentMd: string
+}
+
+export type OpeningEditorialItem = {
+  id: number
+  openingSlug: string
+  itemKind: string
+  title: string
+  level: string
+  pgn: string
+  fen: string
+  contentMd: string
+  status: 'draft' | 'auto_validated' | 'under_review' | 'published' | 'rejected' | string
+  validationNotes: string
+  stockfishChecked: boolean
+  stockfishEvalNote: string
+  reviewerNote: string
+  theoryReviewedOn: string
+  createdAtMs: number
+  updatedAtMs: number
+}
+
+export type OpeningAcademyOverview = {
+  totalFamilies: number
+  totalSubvariants: number
+  lichessBookEntries: number
+  lichessBookLicense: string
+  lichessBookCommit: string
+  courses: OpeningCourseSummary[]
+  dueLineReviewsCount: number
+  editorialPublishedCount: number
+  editorialDraftCount: number
+  curriculumExpansionNote: string
 }
 
 export function describeError(error: unknown) {
