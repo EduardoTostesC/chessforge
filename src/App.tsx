@@ -22,6 +22,7 @@ import { PlayerIntelligence } from './components/PlayerIntelligence'
 import { PlayerStrip } from './components/PlayerStrip'
 import { SettingsView } from './components/SettingsView'
 import { Sidebar, type View } from './components/Sidebar'
+import { TacticalAcademyView } from './components/TacticalAcademyView'
 import { appendMove, importStudy, newStudy, parseUciArrow, positionAt, positionLabel, type Format, type Promotion } from './domain/chess'
 import { computeMaterial } from './domain/material'
 import {
@@ -73,7 +74,7 @@ export function App() {
   const [isOnline, setIsOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine))
   const [thermalNotice, setThermalNotice] = useState<string | null>(null)
   const [academyCategory, setAcademyCategory] = useState<string | null>(null)
-  const [tacticsSubtab, setTacticsSubtab] = useState<'courses' | 'lab'>('courses')
+  const [tacticsSubtab, setTacticsSubtab] = useState<'academy' | 'courses' | 'lab'>('academy')
   const [openingsSubtab, setOpeningsSubtab] = useState<'explorer' | 'courses'>('explorer')
   const [middlegameSubtab, setMiddlegameSubtab] = useState<'courses' | 'practice'>('courses')
   const [endgamesSubtab, setEndgamesSubtab] = useState<'courses' | 'lab' | 'syzygy'>('courses')
@@ -721,6 +722,9 @@ export function App() {
         {view === 'tactics' && (
           <div className="edu-body-stack">
             <div className="edu-subtabs" role="tablist" aria-label="Modos de Táticas">
+              <button type="button" role="tab" aria-selected={tacticsSubtab === 'academy'} className={tacticsSubtab === 'academy' ? 'control accent' : 'control subtle'} onClick={() => setTacticsSubtab('academy')}>
+                Tactical Academy (31 Trilhas · 12 Modos · Ciclos)
+              </button>
               <button type="button" role="tab" aria-selected={tacticsSubtab === 'courses'} className={tacticsSubtab === 'courses' ? 'control accent' : 'control subtle'} onClick={() => setTacticsSubtab('courses')}>
                 Currículo de Táticas
               </button>
@@ -728,7 +732,27 @@ export function App() {
                 Laboratório de Tática, Cálculo & Lichess CC0
               </button>
             </div>
-            {tacticsSubtab === 'courses' ? (
+            {tacticsSubtab === 'academy' ? (
+              <TacticalAcademyView
+                onOpenGameReview={(gameId, ply) => {
+                  setReviewGameId(gameId)
+                  setReviewPly(ply ?? null)
+                  setReviewsSubtab('games')
+                  navigate('reviews')
+                }}
+                onOpenGameBoard={async (gameId, targetPly) => {
+                  try {
+                    const pgn = await desktop.loadCatalogGame(gameId)
+                    const parsed = importStudy(pgn, 'pgn')
+                    const nextCursor = targetPly != null ? Math.min(targetPly, parsed.moves.length) : 0
+                    updateStudy(parsed, nextCursor)
+                    navigate('analysis')
+                  } catch (err) {
+                    setMessage({ text: describeError(err), error: true })
+                  }
+                }}
+              />
+            ) : tacticsSubtab === 'courses' ? (
               <EducationCourseHub
                 domain="tactics"
                 recommendedLevel={diagnosticResult?.domainScores.find((d) => d.domain === 'tactics')?.recommendedLevel ?? null}

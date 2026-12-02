@@ -1042,6 +1042,49 @@ export const desktop = {
     invoke<EduDiagnosticResult>('submit_diagnostic_assessment', { answers }),
   getLatestDiagnosticAssessment: () =>
     invoke<EduDiagnosticResult | null>('get_latest_diagnostic_assessment'),
+  getTacticalAcademyOverview: (modality?: string | null) =>
+    invoke<TacticalAcademyOverview>('get_tactical_academy_overview', {
+      modality: modality ?? null,
+    }),
+  installOfflineTacticalPack: (packId: string) =>
+    invoke<number>('install_offline_tactical_pack', { packId }),
+  uninstallOfflineTacticalPack: (packId: string) =>
+    invoke<number>('uninstall_offline_tactical_pack', { packId }),
+  importTacticalLichessFileCancelable: (filePath: string, filter: LichessImportFilter) =>
+    invoke<LichessImportReport>('import_tactical_lichess_file_cancelable', {
+      filePath,
+      filter,
+    }),
+  importTacticalLichessSubsetCancelable: (filter: LichessImportFilter) =>
+    invoke<LichessImportReport>('import_tactical_lichess_subset_cancelable', { filter }),
+  cancelTacticalImport: () => invoke<void>('cancel_tactical_import'),
+  startTacticalSession: (request: StartTacticalSessionRequest) =>
+    invoke<TacticalSessionDetail>('start_tactical_session', { request }),
+  getTacticalSession: (sessionId: number) =>
+    invoke<TacticalSessionDetail>('get_tactical_session', { sessionId }),
+  submitTacticalSessionMove: (request: SubmitTacticalSessionMoveRequest) =>
+    invoke<TacticalValidationOutcome>('submit_tactical_session_move', { request }),
+  updateTacticalSessionStatus: (sessionId: number, status: 'active' | 'paused' | 'cancelled') =>
+    invoke<TacticalSessionDetail>('update_tactical_session_status', { sessionId, status }),
+  verifyTacticalAlternativeWithEngine: (exerciseId: number, candidateMoveUci: string) =>
+    invoke<VerifyAlternativeWithEngineResult>('verify_tactical_alternative_with_engine', {
+      exerciseId,
+      candidateMoveUci,
+    }),
+  createRepetitionSet: (request: CreateRepetitionSetRequest) =>
+    invoke<RepetitionSetSummary>('create_repetition_set', { request }),
+  listRepetitionSets: () => invoke<RepetitionSetSummary[]>('list_repetition_sets'),
+  startNextRepetitionCycle: (setId: number) =>
+    invoke<RepetitionCycleDetail>('start_next_repetition_cycle', { setId }),
+  getRepetitionCycleDetail: (cycleId: number) =>
+    invoke<RepetitionCycleDetail>('get_repetition_cycle_detail', { cycleId }),
+  submitRepetitionCycleAttempt: (request: SubmitRepetitionCycleAttemptRequest) =>
+    invoke<SubmitRepetitionCycleAttemptResult>('submit_repetition_cycle_attempt', { request }),
+  deleteRepetitionSet: (setId: number) => invoke<void>('delete_repetition_set', { setId }),
+  computeTacticalPriorities: (modality?: string | null) =>
+    invoke<TacticalPriorityTheme[]>('compute_tactical_priorities', {
+      modality: modality ?? null,
+    }),
   chooseStockfish: () => open({ title: 'Selecionar Stockfish', filters: [{ name: 'Executável Windows', extensions: ['exe'] }] }),
 }
 
@@ -2178,6 +2221,261 @@ export type EduDiagnosticResult = {
   summary: string
   voluntaryAccessNote: string
   takenAtMs: number
+}
+
+// ============================================================================
+// ChessForge Tactical Academy (31 Trilhas, 12 Modos, Ciclos, Lichess Cancelável)
+// ============================================================================
+
+export type TacticalTrainingMode =
+  | 'by_theme'
+  | 'adaptive_random'
+  | 'timed_session'
+  | 'speed_challenge'
+  | 'blind_calculation'
+  | 'no_hints_streak'
+  | 'missed_review'
+  | 'own_games'
+  | 'defense_training'
+  | 'retention_eval'
+  | 'mastery_exam'
+  | 'repetition_cycles'
+
+export type TacticalThemeTrack = {
+  slug: string
+  name: string
+  group: string
+  difficultyTier: string
+  lichessTags: string[]
+  introSummary: string
+  introLessonMd: string
+  checklist: string[]
+  demoFen: string
+  demoMoveUci: string
+  demoMoveSan: string
+  demoCaption: string
+  totalExercises: number
+  basicCount: number
+  intermediateCount: number
+  advancedCount: number
+  competitiveCount: number
+  dueReviews: number
+  solvedRatePct: number | null
+  unseenCount: number
+}
+
+export type TacticalOfflinePackSummary = {
+  packId: string
+  version: string
+  title: string
+  description: string
+  license: string
+  origin: string
+  targetLevel: string
+  themes: string[]
+  exerciseCount: number
+  approxBytes: number
+  isInstalled: boolean
+  installedAtMs: number
+}
+
+export type TacticalProfileMetrics = {
+  tacticalRating: number
+  ratingRd: number
+  currentNoHintStreak: number
+  bestNoHintStreak: number
+  bestSpeedScore: number
+  knownAttempts: number
+  knownSolved: number
+  knownAccuracyPct: number | null
+  knownAvgSec: number | null
+  novelAttempts: number
+  novelSolved: number
+  novelAccuracyPct: number | null
+  novelAvgSec: number | null
+  separationNote: string
+}
+
+export type TacticalPriorityTheme = {
+  themeSlug: string
+  themeName: string
+  modality: string
+  errorCount: number
+  avgWinPctLoss: number
+  avgCpl: number
+  localSolveRatePct: number | null
+  availableExercises: number
+  priorityScore: number
+  sampleWarning: string | null
+  rationale: string
+  sampleGameIds: number[]
+}
+
+export type TacticalSessionSummary = {
+  id: number
+  mode: TacticalTrainingMode | string
+  modeLabel: string
+  title: string
+  themeSlug: string
+  targetCount: number
+  timeLimitSec: number
+  allowHints: boolean
+  onlyUnseen: boolean
+  livesLimit: number
+  livesRemaining: number
+  currentIndex: number
+  completedCount: number
+  solvedCount: number
+  wrongCount: number
+  hintsUsed: number
+  elapsedMs: number
+  accuracyPct: number
+  status: 'active' | 'paused' | 'completed' | 'cancelled' | string
+  startedAtMs: number
+  finishedAtMs: number | null
+}
+
+export type TacticalSessionDetail = {
+  session: TacticalSessionSummary
+  currentExercise: AcademyExercise | null
+  remainingCount: number
+  passedMasteryExam: boolean | null
+}
+
+export type StartTacticalSessionRequest = {
+  mode: TacticalTrainingMode
+  themeSlug?: string | null
+  minRating?: number | null
+  maxRating?: number | null
+  targetCount?: number | null
+  timeLimitSec?: number | null
+  livesLimit?: number | null
+}
+
+export type SubmitTacticalSessionMoveRequest = {
+  sessionId: number
+  exerciseId: number
+  playedMovesUci: string[]
+  hintsUsed?: number
+  elapsedMs?: number
+  verifyWithSyzygy?: boolean
+}
+
+export type TacticalValidationOutcome = {
+  solved: boolean
+  usedEquivalentAlt: boolean
+  validationSource: string
+  matchedMoveSan: string
+  feedback: string
+  expectedLineSan: string[]
+  equivalentAlternatives: AcademyEquivalentMove[]
+  wasKnownPosition: boolean
+  newTacticalRating: number
+  ratingDelta: number
+  fsrsScheduledDays: number
+  sessionDetail: TacticalSessionDetail
+}
+
+export type CreateRepetitionSetRequest = {
+  name: string
+  description?: string
+  sourceKinds?: string[]
+  themes?: string[]
+  minRating?: number | null
+  maxRating?: number | null
+  requestedSize: number
+  dailyBudgetExercises?: number | null
+}
+
+export type RepetitionCycleSummary = {
+  id: number
+  setId: number
+  cycleNumber: number
+  targetDays: number
+  targetDurationSec: number
+  status: 'active' | 'paused' | 'completed' | 'abandoned' | string
+  currentIndex: number
+  totalExercises: number
+  solvedCount: number
+  wrongCount: number
+  attemptsTotal: number
+  hintsUsed: number
+  totalElapsedMs: number
+  accuracyPct: number
+  avgSecPerPuzzle: number
+  retentionDeltaPct: number | null
+  adaptationNote: string
+  startedAtMs: number
+  finishedAtMs: number | null
+}
+
+export type RepetitionSetSummary = {
+  id: number
+  name: string
+  description: string
+  sourceKinds: string[]
+  themes: string[]
+  minRating: number
+  maxRating: number
+  requestedSize: number
+  actualSize: number
+  dailyBudgetExercises: number
+  availabilityNote: string
+  cycles: RepetitionCycleSummary[]
+  createdAtMs: number
+}
+
+export type RepetitionCycleDetail = {
+  set: RepetitionSetSummary
+  cycle: RepetitionCycleSummary
+  currentExercise: AcademyExercise | null
+  isKnownPosition: boolean
+}
+
+export type SubmitRepetitionCycleAttemptRequest = {
+  cycleId: number
+  exerciseId: number
+  playedMovesUci: string[]
+  hintsUsed?: number
+  elapsedMs?: number
+}
+
+export type SubmitRepetitionCycleAttemptResult = {
+  solved: boolean
+  usedEquivalentAlt: boolean
+  validationSource: string
+  feedback: string
+  expectedLineSan: string[]
+  isKnownPosition: boolean
+  detail: RepetitionCycleDetail
+}
+
+export type VerifyAlternativeWithEngineResult = {
+  exerciseId: number
+  candidateMoveUci: string
+  candidateMoveSan: string
+  isEquivalent: boolean
+  verificationSource: string
+  winPctGap: number | null
+  explanation: string
+}
+
+export type TacticalAcademyOverview = {
+  profile: TacticalProfileMetrics
+  totalExercises: number
+  lichessExercises: number
+  ownGameExercises: number
+  originalExercises: number
+  indexedThemeLinks: number
+  dueReviewsCount: number
+  missedExercisesCount: number
+  unseenExercisesCount: number
+  tracks: TacticalThemeTrack[]
+  offlinePacks: TacticalOfflinePackSummary[]
+  priorityThemes: TacticalPriorityTheme[]
+  activeSessions: TacticalSessionSummary[]
+  repetitionSets: RepetitionSetSummary[]
+  storageNote: string
 }
 
 export function describeError(error: unknown) {

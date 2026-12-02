@@ -16,6 +16,7 @@ pub mod pro_db;
 pub mod profiles;
 pub mod reports;
 pub mod syzygy;
+pub mod tactics;
 pub mod tournaments;
 
 use std::{
@@ -1253,6 +1254,195 @@ async fn get_latest_diagnostic_assessment(
     background(move || education::get_latest_diagnostic_assessment(&path)).await
 }
 
+// ============================================================================
+// ChessForge Tactical Academy (31 Trilhas, 12 Modos, Ciclos, Lichess Cancelável)
+// ============================================================================
+
+#[tauri::command]
+async fn get_tactical_academy_overview(
+    app: AppHandle,
+    modality: Option<String>,
+) -> AppResult<tactics::schema::TacticalAcademyOverview> {
+    let path = database(&app)?;
+    background(move || tactics::get_tactical_academy_overview(&path, modality.as_deref())).await
+}
+
+#[tauri::command]
+async fn install_offline_tactical_pack(app: AppHandle, pack_id: String) -> AppResult<usize> {
+    let path = database(&app)?;
+    background(move || tactics::tracks::install_offline_tactical_pack(&path, &pack_id)).await
+}
+
+#[tauri::command]
+async fn uninstall_offline_tactical_pack(app: AppHandle, pack_id: String) -> AppResult<usize> {
+    let path = database(&app)?;
+    background(move || tactics::tracks::uninstall_offline_tactical_pack(&path, &pack_id)).await
+}
+
+#[tauri::command]
+async fn import_tactical_lichess_file_cancelable(
+    app: AppHandle,
+    cancel_state: State<'_, academy::lichess_import::TacticalImportCancelState>,
+    file_path: String,
+    filter: academy::lichess_import::LichessImportFilter,
+) -> AppResult<academy::lichess_import::LichessImportReport> {
+    let path = database(&app)?;
+    let flag = cancel_state.reset();
+    background(move || {
+        let rep = academy::lichess_import::import_lichess_puzzles_file_cancelable(
+            &path,
+            std::path::Path::new(&file_path),
+            &filter,
+            Some(flag),
+        )?;
+        let _ = tactics::tracks::sync_tactical_theme_index(&path);
+        Ok(rep)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn import_tactical_lichess_subset_cancelable(
+    app: AppHandle,
+    cancel_state: State<'_, academy::lichess_import::TacticalImportCancelState>,
+    filter: academy::lichess_import::LichessImportFilter,
+) -> AppResult<academy::lichess_import::LichessImportReport> {
+    let path = database(&app)?;
+    let flag = cancel_state.reset();
+    let rep = academy::lichess_import::import_lichess_puzzles_subset_cancelable(
+        &path,
+        filter,
+        Some(flag),
+    )
+    .await?;
+    let path_idx = path.clone();
+    let _ = background(move || tactics::tracks::sync_tactical_theme_index(&path_idx)).await;
+    Ok(rep)
+}
+
+#[tauri::command]
+fn cancel_tactical_import(
+    cancel_state: State<'_, academy::lichess_import::TacticalImportCancelState>,
+) {
+    cancel_state.cancel();
+}
+
+#[tauri::command]
+async fn start_tactical_session(
+    app: AppHandle,
+    request: tactics::schema::StartTacticalSessionRequest,
+) -> AppResult<tactics::schema::TacticalSessionDetail> {
+    let path = database(&app)?;
+    background(move || tactics::start_tactical_session(&path, request)).await
+}
+
+#[tauri::command]
+async fn get_tactical_session(
+    app: AppHandle,
+    session_id: i64,
+) -> AppResult<tactics::schema::TacticalSessionDetail> {
+    let path = database(&app)?;
+    background(move || tactics::get_tactical_session(&path, session_id)).await
+}
+
+#[tauri::command]
+async fn submit_tactical_session_move(
+    app: AppHandle,
+    request: tactics::schema::SubmitTacticalSessionMoveRequest,
+) -> AppResult<tactics::schema::TacticalValidationOutcome> {
+    let path = database(&app)?;
+    background(move || tactics::submit_tactical_session_move(&path, request)).await
+}
+
+#[tauri::command]
+async fn update_tactical_session_status(
+    app: AppHandle,
+    session_id: i64,
+    status: String,
+) -> AppResult<tactics::schema::TacticalSessionDetail> {
+    let path = database(&app)?;
+    background(move || tactics::update_tactical_session_status(&path, session_id, &status)).await
+}
+
+#[tauri::command]
+async fn verify_tactical_alternative_with_engine(
+    app: AppHandle,
+    engine_slot: State<'_, engine::EngineSlot>,
+    exercise_id: i64,
+    candidate_move_uci: String,
+) -> AppResult<tactics::schema::VerifyAlternativeWithEngineResult> {
+    let path = database(&app)?;
+    let slot = engine_slot.inner().clone();
+    background(move || {
+        let conn = persistence::connect(&path)?;
+        let ex = academy::evaluator::load_exercise_by_id(&conn, exercise_id, academy::now_ms())?
+            .ok_or_else(|| "Exercício tático não encontrado.".to_owned())?;
+        drop(conn);
+        tactics::validator::verify_alternative_with_engine(&path, &slot, &ex, &candidate_move_uci)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn create_repetition_set(
+    app: AppHandle,
+    request: tactics::schema::CreateRepetitionSetRequest,
+) -> AppResult<tactics::schema::RepetitionSetSummary> {
+    let path = database(&app)?;
+    background(move || tactics::cycles::create_repetition_set(&path, request)).await
+}
+
+#[tauri::command]
+async fn list_repetition_sets(
+    app: AppHandle,
+) -> AppResult<Vec<tactics::schema::RepetitionSetSummary>> {
+    let path = database(&app)?;
+    background(move || tactics::cycles::list_repetition_sets(&path)).await
+}
+
+#[tauri::command]
+async fn start_next_repetition_cycle(
+    app: AppHandle,
+    set_id: i64,
+) -> AppResult<tactics::schema::RepetitionCycleDetail> {
+    let path = database(&app)?;
+    background(move || tactics::cycles::start_next_repetition_cycle(&path, set_id)).await
+}
+
+#[tauri::command]
+async fn get_repetition_cycle_detail(
+    app: AppHandle,
+    cycle_id: i64,
+) -> AppResult<tactics::schema::RepetitionCycleDetail> {
+    let path = database(&app)?;
+    background(move || tactics::cycles::get_repetition_cycle_detail(&path, cycle_id)).await
+}
+
+#[tauri::command]
+async fn submit_repetition_cycle_attempt(
+    app: AppHandle,
+    request: tactics::schema::SubmitRepetitionCycleAttemptRequest,
+) -> AppResult<tactics::schema::SubmitRepetitionCycleAttemptResult> {
+    let path = database(&app)?;
+    background(move || tactics::cycles::submit_repetition_cycle_attempt(&path, request)).await
+}
+
+#[tauri::command]
+async fn delete_repetition_set(app: AppHandle, set_id: i64) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || tactics::cycles::delete_repetition_set(&path, set_id)).await
+}
+
+#[tauri::command]
+async fn compute_tactical_priorities(
+    app: AppHandle,
+    modality: Option<String>,
+) -> AppResult<Vec<tactics::schema::TacticalPriorityTheme>> {
+    let path = database(&app)?;
+    background(move || tactics::priorities::compute_tactical_priorities(&path, modality.as_deref()))
+        .await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let shutdown_started = AtomicBool::new(false);
@@ -1263,6 +1453,7 @@ pub fn run() {
         .manage(engine_slot)
         .manage(analysis_queue)
         .manage(online::SyncState::default())
+        .manage(academy::lichess_import::TacticalImportCancelState::default())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             get_platform_info,
@@ -1381,7 +1572,25 @@ pub fn run() {
             list_due_edu_reviews,
             get_diagnostic_questions,
             submit_diagnostic_assessment,
-            get_latest_diagnostic_assessment
+            get_latest_diagnostic_assessment,
+            get_tactical_academy_overview,
+            install_offline_tactical_pack,
+            uninstall_offline_tactical_pack,
+            import_tactical_lichess_file_cancelable,
+            import_tactical_lichess_subset_cancelable,
+            cancel_tactical_import,
+            start_tactical_session,
+            get_tactical_session,
+            submit_tactical_session_move,
+            update_tactical_session_status,
+            verify_tactical_alternative_with_engine,
+            create_repetition_set,
+            list_repetition_sets,
+            start_next_repetition_cycle,
+            get_repetition_cycle_detail,
+            submit_repetition_cycle_attempt,
+            delete_repetition_set,
+            compute_tactical_priorities
         ])
         .build(tauri::generate_context!())
         .expect("Falha ao iniciar ChessForge")

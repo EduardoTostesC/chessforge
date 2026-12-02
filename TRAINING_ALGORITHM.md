@@ -135,3 +135,45 @@ onde:
 - $P_k \in [0{,}5,\ 1{,}5]$ é o multiplicador de preferência configurado pelo usuário.
 
 O plano persiste snapshots em `coach_plans`, gera rotinas diárias, semanais (nos dias escolhidos) e marcos mensais de 4 semanas, recalcula automaticamente ao detectar novas análises, tentativas ou revisões FSRS-5 e calcula aderência semanal real a partir de `coach_session_logs`.
+
+---
+
+## 8. ChessForge Tactical Academy — Rating Adaptativo, Ciclos Progressivos e Validação Multicamada (`src-tauri/src/tactics/*`)
+
+A **ChessForge Tactical Academy** ([TACTICAL_ACADEMY.md](TACTICAL_ACADEMY.md), migração SQLite v13) estende o núcleo de treinamento com quatro mecanismos matemáticos verificáveis:
+
+### 8.1 Separação Estrita entre Reconhecimento (Conhecidas) e Resolução Real (Inéditas)
+
+Toda tentativa classifica a posição de forma determinística antes da avaliação:
+- `is_known_position = false` (**Inédita**): 0 tentativas prévias em `academy_attempts` e `cycle_number <= 1`.
+- `is_known_position = true` (**Conhecida**): posição já vista anteriormente ou repetida a partir do Ciclo 2 em diante.
+
+Os contadores (`novel_attempts`, `novel_solved`, `novel_total_ms` vs. `known_attempts`, `known_solved`, `known_total_ms`) permanecem separados em `tactical_user_profile`, impedindo que a memorização de ciclos mascare a capacidade real de cálculo em posições novas.
+
+### 8.2 Rating Tático Adaptativo com Proteção Anti-Inflação
+
+Seja $R$ o rating tático atual do jogador (`tactical_rating`), $RD$ sua incerteza (`rating_rd`) e $R_e$ a dificuldade do exercício:
+
+$$E = \frac{1}{1 + 10^{(R_e - R)/400}}, \qquad K = \operatorname{clamp}\!\left(\frac{RD}{6},\ 16,\ 42\right)$$
+
+$$\Delta R = \operatorname{clamp}\!\left(K \cdot w_{\text{nov}} \cdot (S - E),\ -38,\ +38\right)$$
+
+onde $S = 1{,}0$ (acerto sem dica), $S = 0{,}55$ (acerto com dica) ou $S = 0{,}0$ (erro), e o peso de novidade é $w_{\text{nov}} = 1{,}0$ em posições inéditas e $w_{\text{nov}} = 0{,}15$ em posições já conhecidas — evitando inflação artificial do rating por repetição.
+
+### 8.3 Adaptação Realista de Ciclos de Repetição Intensiva (`compute_adaptive_cycle_target`)
+
+Para um conjunto próprio de tamanho $N$ com orçamento diário $B \in [5, 250]$:
+- **Ciclo 1:** $D_1 = \operatorname{clamp}(\lceil N / B \rceil,\ 1,\ 28)$ dias e meta de tempo $T_1 = 35 \cdot N$ segundos.
+- **Ciclo $c \ge 2$:** o fator de aceleração $f_c$ depende da precisão observada $A_{c-1}$ no ciclo anterior:
+  - $A_{c-1} \ge 85\% \Rightarrow f_c = 0{,}60$ (aceleração progressiva de ~40%);
+  - $70\% \le A_{c-1} < 85\% \Rightarrow f_c = 0{,}78$ (aceleração moderada de ~22%);
+  - $A_{c-1} < 70\% \Rightarrow f_c = 0{,}90$ (redução suave de ~10%, evitando metas impraticáveis).
+  - $D_c = \operatorname{clamp}(\lceil D_{c-1} \cdot f_c \rceil,\ 1,\ D_{c-1})$ e $T_c = \max(4N,\ \operatorname{round}(T_{c-1}^{\text{efetivo}} \cdot f_c))$.
+
+### 8.4 Priorização Tática por Modalidade e Validação Multicamada
+
+Para cada tema tático $t$ com $n$ erros pessoais na modalidade selecionada (`All`, `Classical`, `Rapid` ou `Blitz`), perda média $\overline{\Delta W}_t$ e taxa local de acerto $r_t$ nos exercícios do tema:
+
+$$\text{Prioridade}_{\text{tática}}(t) = 100 \cdot \frac{n}{n + 5} \cdot \left(0{,}40 \min\!\left(1, \frac{n}{12}\right) + 0{,}35 \min\!\left(1, \frac{\overline{\Delta W}_t}{25}\right) + 0{,}25\,d_t\right)$$
+
+onde $d_t = \operatorname{clamp}((100 - r_t)/100,\ 0{,}15,\ 1{,}0)$ (ou $0{,}55$ sem amostras locais). A validação de respostas (`tactics/validator.rs`) nunca trata um único lance preferido pela engine como única solução: aceita alternativas MultiPV equivalentes ($\Delta W \le 2{,}0\%$), qualquer mate-em-1 legal e qualquer lance em finais ($\le 7$ peças) cujo resultado teórico WDL em **tablebases Syzygy / oráculo exato** preserve integralmente a vitória forçada ou o empate salvador.

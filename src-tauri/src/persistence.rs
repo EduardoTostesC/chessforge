@@ -35,6 +35,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/010_academy_and_adaptive_coach.sql"),
     include_str!("../migrations/011_competitive_prep_pro.sql"),
     include_str!("../migrations/012_educational_academy_platform.sql"),
+    include_str!("../migrations/013_tactical_academy.sql"),
 ];
 pub const MAX_PGN_BYTES: usize = 256 * 1024;
 

@@ -320,6 +320,80 @@ pub fn get_academy_overview(path: &Path) -> AppResult<AcademyOverview> {
 /// Lista exercícios da ChessForge Academy com filtros combináveis por laboratório/categoria,
 /// tema tático, faixa de dificuldade, fase, motivo de erro, abertura, tipo de final, origem,
 /// prioridade e vencimento FSRS-5.
+/// Carrega um exercício completo por ID com estado FSRS-5 atualizado.
+pub fn load_exercise_by_id(
+    conn: &rusqlite::Connection,
+    id: i64,
+    now: i64,
+) -> AppResult<Option<AcademyExercise>> {
+    conn.query_row(
+        "SELECT
+            id, external_key, source_kind, source_attribution, source_license, source_url,
+            source_game_id, source_ply, title, prompt_fen, setup_fen, setup_move_uci,
+            setup_move_san, pos_key, player_color, solution_uci_json, solution_san_json,
+            equivalent_first_moves_json, category, phase, themes_json, error_pattern,
+            endgame_type, opening_eco, opening_tags, difficulty_rating, popularity,
+            pedagogical_score, priority_score, objective, explanation, hint_text,
+            srs_state, srs_stability, srs_difficulty, srs_reps, srs_lapses,
+            srs_due_at_ms, srs_scheduled_days, srs_algo_version
+         FROM academy_exercises
+         WHERE id = ?1",
+        [id],
+        |r| {
+            let sol_uci_json: String = r.get(15)?;
+            let sol_san_json: String = r.get(16)?;
+            let eq_json: String = r.get(17)?;
+            let themes_json: String = r.get(20)?;
+            let due_at_ms: i64 = r.get(37)?;
+            Ok(AcademyExercise {
+                id: r.get(0)?,
+                external_key: r.get(1)?,
+                source_kind: r.get(2)?,
+                source_attribution: r.get(3)?,
+                source_license: r.get(4)?,
+                source_url: r.get(5)?,
+                source_game_id: r.get(6)?,
+                source_ply: r.get(7)?,
+                title: r.get(8)?,
+                prompt_fen: r.get(9)?,
+                setup_fen: r.get(10)?,
+                setup_move_uci: r.get(11)?,
+                setup_move_san: r.get(12)?,
+                pos_key: r.get(13)?,
+                player_color: r.get(14)?,
+                solution_uci: serde_json::from_str(&sol_uci_json).unwrap_or_default(),
+                solution_san: serde_json::from_str(&sol_san_json).unwrap_or_default(),
+                equivalent_first_moves: serde_json::from_str(&eq_json).unwrap_or_default(),
+                category: r.get(18)?,
+                phase: r.get(19)?,
+                themes: serde_json::from_str(&themes_json).unwrap_or_default(),
+                error_pattern: r.get(21)?,
+                endgame_type: r.get(22)?,
+                opening_eco: r.get(23)?,
+                opening_tags: r.get(24)?,
+                difficulty_rating: r.get(25)?,
+                popularity: r.get(26)?,
+                pedagogical_score: r.get(27)?,
+                priority_score: r.get(28)?,
+                objective: r.get(29)?,
+                explanation: r.get(30)?,
+                hint_text: r.get(31)?,
+                srs_state: r.get(32)?,
+                srs_stability: r.get(33)?,
+                srs_difficulty: r.get(34)?,
+                srs_reps: r.get::<_, i64>(35)?.max(0) as u32,
+                srs_lapses: r.get::<_, i64>(36)?.max(0) as u32,
+                srs_due_at_ms: due_at_ms,
+                srs_scheduled_days: r.get(38)?,
+                is_due: due_at_ms <= now,
+                srs_algo_version: r.get(39)?,
+            })
+        },
+    )
+    .optional()
+    .map_err(db_error)
+}
+
 pub fn list_academy_exercises(
     path: &Path,
     query: &AcademyQuery,

@@ -1464,3 +1464,99 @@ label.control { cursor: pointer; }
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+
+/* ============================================================================
+   ChessForge Tactical Academy (31 Trilhas, 12 Modos, Ciclos, Lichess CC0)
+   ============================================================================ */
+.tac-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 0.75rem;
+}
+
+.tac-separation-note {
+  padding: 0 1rem 0.8rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.tac-modes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+  gap: 0.85rem;
+}
+
+.tac-mode-card .panel-heading h3 {
+  margin-top: 0.35rem;
+  font-size: 0.98rem;
+}
+
+.tac-tracks-layout {
+  display: grid;
+  grid-template-columns: minmax(270px, 340px) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.tac-track-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  max-height: 540px;
+  overflow-y: auto;
+  padding-right: 0.2rem;
+}
+
+.edu-lesson-row.active-track {
+  border-color: var(--accent-text);
+  background: var(--active);
+}
+
+.tac-board-wrap {
+  width: 100%;
+  max-width: 390px;
+}
+
+.tac-text-input {
+  width: 100%;
+  min-width: 140px;
+  padding: 0.5rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.88rem;
+}
+
+.tac-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.75rem;
+}
+
+.tac-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.tac-check-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+@media (max-width: 960px) {
+  .tac-tracks-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -85,3 +85,13 @@ Qualquer entrada corrompida (JSON inválido em `lines_json`) é removida automat
 | `edu_lesson_progress` | Progresso e domínio de 4 pilares por `lesson_id` (`read_completed`, acertos/tentativas regulares, independência de dicas, acertos em posições inéditas, estado **FSRS-5** completo e `user_notes`). **Sem `ON DELETE CASCADE`** para `edu_lessons`, garantindo preservação total em atualizações ou desinstalações de pacotes |
 | `edu_activity_attempts` | Histórico completo de tentativas avaliadas por atividade (`activity_kind`, `is_unseen`, `passed`, `used_hint`, `submitted_answer`, `elapsed_ms`, `score_pct`, `attempted_at_ms`), também preservado independentemente do ciclo de vida do pacote |
 | `edu_diagnostic_assessments` | Avaliações diagnósticas iniciais recomendando nível inicial por domínio sem bloquear acesso voluntário a qualquer curso |
+
+### Migração v13 — ChessForge Tactical Academy (`013_tactical_academy.sql`)
+
+| Tabela / Índice | Responsabilidade |
+| --- | --- |
+| `tactical_theme_index` | Índice incremental normalizado `(exercise_id, theme_slug)` mapeando todos os exercícios locais (Lichess CC0, próprios e originais) às 31 trilhas táticas por dificuldade e popularidade |
+| `tactical_offline_packs` | Catálogo dos 3 pacotes táticos offline opcionais (leves para Android e Windows), controlando instalação/remoção sob demanda sem exigir base milionária |
+| `tactical_user_profile` | Rating tático adaptativo (`tactical_rating`, `rating_rd`), recorde sem dicas/velocidade e métricas **estritamente separadas** entre reconhecimento de posições conhecidas (`known_*`) e resolução de posições inéditas (`novel_*`) |
+| `tactical_sessions` | Persistência integral de sessões nos 12 modos de treinamento (suportando pausa/interrupção, retomada, vidas, cronômetro, bloqueio de dicas e filtro de posições inéditas) |
+| `tactical_repetition_sets`, `tactical_repetition_cycles`, `tactical_repetition_cycle_items` | Sistema original de ciclos de repetição intensiva (tamanhos configuráveis 50–500+, metas progressivas adaptadas por precisão, tempo, erros, dicas e delta de retenção entre ciclos) |
