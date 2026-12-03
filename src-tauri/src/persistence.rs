@@ -39,6 +39,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/014_opening_academy.sql"),
     include_str!("../migrations/015_endgame_academy.sql"),
     include_str!("../migrations/016_strategy_academy.sql"),
+    include_str!("../migrations/017_chessforge_library.sql"),
 ];
 pub const MAX_PGN_BYTES: usize = 256 * 1024;
 

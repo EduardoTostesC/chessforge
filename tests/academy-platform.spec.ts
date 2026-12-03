@@ -42,8 +42,9 @@ test('Plataforma Educacional ChessForge: 13 módulos obrigatórios, leitura nunc
   await expect(page.getByText('Leitura concluída (sem domínio) (15%)')).toBeVisible()
   await expect(page.getByText('Critérios pendentes para domínio:')).toBeVisible()
 
-  // 4) Abre Biblioteca, instala e desinstala pacote opcional Especialista preservando progresso
+  // 4) Abre Biblioteca -> Pacotes Curriculares & Diagnóstico, instala pacote opcional Especialista
   await nav.getByRole('button', { name: 'Biblioteca', exact: true }).click()
+  await page.getByRole('tab', { name: 'Pacotes Curriculares & Diagnóstico', exact: true }).click()
   await expect(page.getByText(/Especialista: Zugzwang/)).toBeVisible()
   await page.getByRole('button', { name: /Instalar pacote/ }).click()
   await expect(page.getByText(/instalado/)).toBeVisible()

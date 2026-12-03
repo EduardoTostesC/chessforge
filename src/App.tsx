@@ -4,6 +4,7 @@ import type { Square } from 'chess.js'
 import { AcademyView } from './components/AcademyView'
 import { AdaptiveCoachView } from './components/AdaptiveCoachView'
 import { Board } from './components/Board'
+import { ChessForgeLibraryView } from './components/ChessForgeLibraryView'
 import { CompetitivePrepView } from './components/CompetitivePrepView'
 import { EduReviewsPanel } from './components/EduReviewsPanel'
 import { EducationCourseHub } from './components/EducationCourseHub'
@@ -53,7 +54,7 @@ const content: Record<View, { title: string; description: string }> = {
   openings: { title: 'Aberturas', description: 'ChessForge Opening Academy (37 famílias do Básico ao Competitivo), prática adaptativa FSRS-5, repertórios por modalidade e explorador ECO.' },
   middlegame: { title: 'Meio-jogo', description: 'ChessForge Strategy Academy (28 conceitos posicionais, Laboratório de Cálculo em 9 categorias, 28 partidas modelo no modo Adivinhe o Lance e integração com suas aberturas e finais).' },
   endgames: { title: 'Finais', description: 'ChessForge Endgame Academy (40 módulos do Básico ao Especialista), 10 modos de estudo, Syzygy (WDL/DTZ/50 lances), Stockfish e finais das próprias partidas.' },
-  library: { title: 'Biblioteca', description: 'Pacotes curriculares versionados (cf-edu-pack-v1), instalação modular para Android/Windows e avaliação diagnóstica inicial.' },
+  library: { title: 'Biblioteca', description: 'ChessForge Library (acervo histórico dos 12 GMs, 14 livros de referência, Biblioteca Privada de PDFs, conversor de notação e pipeline editorial) + pacotes curriculares cf-edu-pack-v1.' },
   tournaments: { title: 'Campeonatos', description: 'Planos pré-torneio, preparação contra adversários, múltiplas engines UCI, relatórios e currículo competitivo.' },
   analysis: { title: 'Análise', description: 'Explore posições, revise seus lances e compare linhas com o Stockfish local.' },
   catalog: { title: 'Banco de partidas', description: 'Catálogo offline SQLite com busca posicional, estrutura de peões, sequência de lances e texto completo FTS5.' },
@@ -81,6 +82,7 @@ export function App() {
   const [openingsSubtab, setOpeningsSubtab] = useState<'academy' | 'explorer' | 'courses'>('academy')
   const [middlegameSubtab, setMiddlegameSubtab] = useState<'academy' | 'courses' | 'practice'>('academy')
   const [endgamesSubtab, setEndgamesSubtab] = useState<'academy' | 'courses' | 'lab' | 'syzygy'>('academy')
+  const [librarySubtab, setLibrarySubtab] = useState<'library' | 'packages'>('library')
   const [tournamentsSubtab, setTournamentsSubtab] = useState<'prep' | 'courses'>('prep')
   const [catalogSubtab, setCatalogSubtab] = useState<'catalog' | 'prodb'>('catalog')
   const [coachSubtab, setCoachSubtab] = useState<'plan' | 'intelligence'>('plan')
@@ -999,18 +1001,47 @@ export function App() {
           </div>
         )}
         {view === 'library' && (
-          <LibraryView
-            onPackagesChanged={() => setEduRevision((v) => v + 1)}
-            onDiagnosticCompleted={(res) => setDiagnosticResult(res)}
-            onOpenDomain={(targetDomain) => {
-              if (targetDomain === 'tactics') setTacticsSubtab('courses')
-              if (targetDomain === 'openings') setOpeningsSubtab('courses')
-              if (targetDomain === 'middlegame') setMiddlegameSubtab('courses')
-              if (targetDomain === 'endgames') setEndgamesSubtab('courses')
-              if (targetDomain === 'tournaments') setTournamentsSubtab('courses')
-              navigate(targetDomain)
-            }}
-          />
+          <div className="edu-body-stack">
+            <div className="edu-subtabs" role="tablist" aria-label="Modos da Biblioteca">
+              <button type="button" role="tab" aria-selected={librarySubtab === 'library'} className={librarySubtab === 'library' ? 'control accent' : 'control subtle'} onClick={() => setLibrarySubtab('library')}>
+                ChessForge Library (Acervo, Livros & PDFs)
+              </button>
+              <button type="button" role="tab" aria-selected={librarySubtab === 'packages'} className={librarySubtab === 'packages' ? 'control accent' : 'control subtle'} onClick={() => setLibrarySubtab('packages')}>
+                Pacotes Curriculares & Diagnóstico
+              </button>
+            </div>
+            {librarySubtab === 'library' ? (
+              <ChessForgeLibraryView
+                active={view === 'library' && librarySubtab === 'library'}
+                engineConfigured={effectiveEngineConfigured}
+                onOpenFenInAnalysis={(targetFen) => {
+                  updateStudy(importStudy(targetFen, 'fen'), 0)
+                  navigate('analysis')
+                }}
+                onOpenPgnInAnalysis={(targetPgn) => {
+                  updateStudy(importStudy(targetPgn, 'pgn'), 0)
+                  navigate('analysis')
+                }}
+                onOpenOpenings={() => navigate('openings')}
+                onOpenStrategy={() => navigate('middlegame')}
+                onOpenEndgames={() => navigate('endgames')}
+                onOpenTactics={() => navigate('tactics')}
+              />
+            ) : (
+              <LibraryView
+                onPackagesChanged={() => setEduRevision((v) => v + 1)}
+                onDiagnosticCompleted={(res) => setDiagnosticResult(res)}
+                onOpenDomain={(targetDomain) => {
+                  if (targetDomain === 'tactics') setTacticsSubtab('courses')
+                  if (targetDomain === 'openings') setOpeningsSubtab('courses')
+                  if (targetDomain === 'middlegame') setMiddlegameSubtab('courses')
+                  if (targetDomain === 'endgames') setEndgamesSubtab('courses')
+                  if (targetDomain === 'tournaments') setTournamentsSubtab('courses')
+                  navigate(targetDomain)
+                }}
+              />
+            )}
+          </div>
         )}
         {view === 'tournaments' && (
           <div className="edu-body-stack">

@@ -1951,7 +1951,8 @@ label.control { cursor: pointer; }
   margin-top: 0.75rem;
 }
 
-.strategy-academy {
+.strategy-academy,
+.cf-library {
   display: flex;
   flex-direction: column;
   gap: 1rem;

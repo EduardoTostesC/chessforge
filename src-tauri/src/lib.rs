@@ -8,6 +8,7 @@ pub mod endgames;
 pub mod engine;
 pub mod engines_hub;
 pub mod intelligence;
+pub mod library;
 pub mod normalization;
 pub mod online;
 pub mod openings;
@@ -1756,6 +1757,171 @@ async fn analyze_player_strategy_integration(
     background(move || strategy::analyze_player_strategy_integration(&path)).await
 }
 
+// ============================================================================
+// ChessForge Library (Acervo Histórico, Livros de Referência, Biblioteca Privada PDFs,
+// Conversor de Notação com Revisão Humana e Pipeline Editorial)
+// ============================================================================
+
+#[tauri::command]
+async fn search_library_overview(
+    app: AppHandle,
+    request: library::schema::LibrarySearchRequest,
+) -> AppResult<library::schema::LibraryOverview> {
+    let path = database(&app)?;
+    background(move || library::search_library_overview(&path, request)).await
+}
+
+#[tauri::command]
+async fn get_library_game_detail(
+    app: AppHandle,
+    game_id: String,
+) -> AppResult<library::schema::LibraryGameDetail> {
+    let path = database(&app)?;
+    background(move || library::get_library_game_detail(&path, &game_id)).await
+}
+
+#[tauri::command]
+async fn toggle_library_favorite(
+    app: AppHandle,
+    item_kind: String,
+    item_id: String,
+) -> AppResult<bool> {
+    let path = database(&app)?;
+    background(move || library::toggle_library_favorite(&path, &item_kind, &item_id)).await
+}
+
+#[tauri::command]
+async fn update_library_progress(
+    app: AppHandle,
+    request: library::schema::UpdateLibraryProgressRequest,
+) -> AppResult<library::schema::LibraryStudyProgressView> {
+    let path = database(&app)?;
+    background(move || library::update_library_progress(&path, request)).await
+}
+
+#[tauri::command]
+async fn add_library_comment(
+    app: AppHandle,
+    request: library::schema::AddLibraryCommentRequest,
+) -> AppResult<library::schema::LibraryCommentView> {
+    let path = database(&app)?;
+    background(move || library::add_library_comment(&path, request)).await
+}
+
+#[tauri::command]
+async fn submit_library_guess_move(
+    app: AppHandle,
+    request: library::schema::LibraryGuessMoveRequest,
+) -> AppResult<library::schema::LibraryGuessMoveResult> {
+    let path = database(&app)?;
+    background(move || library::submit_library_guess_move(&path, request)).await
+}
+
+#[tauri::command]
+async fn export_library_game_pgn(app: AppHandle, game_id: String) -> AppResult<String> {
+    let path = database(&app)?;
+    background(move || library::export_library_game_pgn(&path, &game_id)).await
+}
+
+#[tauri::command]
+async fn import_private_pdf(
+    app: AppHandle,
+    request: library::schema::ImportPrivatePdfRequest,
+) -> AppResult<library::schema::PrivatePdfView> {
+    let path = database(&app)?;
+    background(move || library::private_pdf::import_private_pdf(&path, request)).await
+}
+
+#[tauri::command]
+async fn list_private_pdfs(app: AppHandle) -> AppResult<Vec<library::schema::PrivatePdfView>> {
+    let path = database(&app)?;
+    background(move || library::private_pdf::list_private_pdfs(&path)).await
+}
+
+#[tauri::command]
+async fn read_private_pdf_base64(app: AppHandle, pdf_id: String) -> AppResult<String> {
+    let path = database(&app)?;
+    background(move || library::private_pdf::read_private_pdf_base64(&path, &pdf_id)).await
+}
+
+#[tauri::command]
+async fn update_private_pdf_state(
+    app: AppHandle,
+    request: library::schema::UpdatePrivatePdfStateRequest,
+) -> AppResult<library::schema::PrivatePdfView> {
+    let path = database(&app)?;
+    background(move || library::private_pdf::update_private_pdf_state(&path, request)).await
+}
+
+#[tauri::command]
+async fn add_private_pdf_link(
+    app: AppHandle,
+    request: library::schema::AddPrivatePdfLinkRequest,
+) -> AppResult<library::schema::PrivatePdfView> {
+    let path = database(&app)?;
+    background(move || library::private_pdf::add_private_pdf_link(&path, request)).await
+}
+
+#[tauri::command]
+async fn delete_private_pdf(app: AppHandle, pdf_id: String) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || library::private_pdf::delete_private_pdf(&path, &pdf_id)).await
+}
+
+#[tauri::command]
+async fn convert_chess_notation(
+    app: AppHandle,
+    request: library::schema::ConvertChessNotationRequest,
+) -> AppResult<library::schema::NotationConversionView> {
+    let path = database(&app)?;
+    background(move || library::notation::convert_chess_notation(&path, request)).await
+}
+
+#[tauri::command]
+async fn approve_notation_conversion(
+    app: AppHandle,
+    conversion_id: i64,
+    edited_pgn: String,
+    reviewer_notes: String,
+) -> AppResult<library::schema::NotationConversionView> {
+    let path = database(&app)?;
+    background(move || {
+        library::notation::approve_notation_conversion(
+            &path,
+            conversion_id,
+            &edited_pgn,
+            &reviewer_notes,
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+async fn import_editorial_pgn_batch(
+    app: AppHandle,
+    input: library::schema::EditorialManifestInput,
+) -> AppResult<library::schema::EditorialBatchImportReport> {
+    let path = database(&app)?;
+    background(move || library::editorial::import_editorial_pgn_batch(&path, input)).await
+}
+
+#[tauri::command]
+async fn list_editorial_packages(
+    app: AppHandle,
+) -> AppResult<Vec<library::schema::EditorialPackageView>> {
+    let path = database(&app)?;
+    background(move || library::editorial::list_editorial_packages(&path)).await
+}
+
+#[tauri::command]
+async fn publish_editorial_package(
+    app: AppHandle,
+    package_id: String,
+) -> AppResult<library::schema::EditorialPackageView> {
+    let path = database(&app)?;
+    background(move || library::editorial::publish_editorial_package(&path, &package_id)).await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let shutdown_started = AtomicBool::new(false);
@@ -1932,7 +2098,25 @@ pub fn run() {
             list_calculation_exercises,
             submit_calculation_proposal,
             submit_guess_move,
-            analyze_player_strategy_integration
+            analyze_player_strategy_integration,
+            search_library_overview,
+            get_library_game_detail,
+            toggle_library_favorite,
+            update_library_progress,
+            add_library_comment,
+            submit_library_guess_move,
+            export_library_game_pgn,
+            import_private_pdf,
+            list_private_pdfs,
+            read_private_pdf_base64,
+            update_private_pdf_state,
+            add_private_pdf_link,
+            delete_private_pdf,
+            convert_chess_notation,
+            approve_notation_conversion,
+            import_editorial_pgn_batch,
+            list_editorial_packages,
+            publish_editorial_package
         ])
         .build(tauri::generate_context!())
         .expect("Falha ao iniciar ChessForge")

@@ -124,7 +124,7 @@ fn legacy_upgrade_v1_to_v11_preserves_settings_workspace_and_migrates_cleanly() 
         let ver: i64 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(ver, 16);
+        assert_eq!(ver, 17);
     }
     let idx = get_pro_index_status(&db).unwrap();
     assert!(idx.fts5_enabled);

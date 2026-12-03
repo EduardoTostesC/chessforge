@@ -140,7 +140,7 @@ fn calculation_lab_accepts_san_and_uci_free_variations_defensible_alternatives_a
     let user_ver: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(user_ver, 16);
+    assert!(user_ver >= 16);
     let count: i64 = conn
         .query_row("SELECT COUNT(*) FROM strategy_calculation_logs", [], |r| {
             r.get(0)

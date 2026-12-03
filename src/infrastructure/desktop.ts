@@ -1160,6 +1160,47 @@ export const desktop = {
     invoke<GuessMoveResult>('submit_guess_move', { request }),
   analyzePlayerStrategyIntegration: () =>
     invoke<StrategyPlayerIntegrationReport>('analyze_player_strategy_integration'),
+  searchLibraryOverview: (request: LibrarySearchRequest) =>
+    invoke<LibraryOverview>('search_library_overview', { request }),
+  getLibraryGameDetail: (gameId: string) =>
+    invoke<LibraryGameDetail>('get_library_game_detail', { gameId }),
+  toggleLibraryFavorite: (itemKind: string, itemId: string) =>
+    invoke<boolean>('toggle_library_favorite', { itemKind, itemId }),
+  updateLibraryProgress: (request: UpdateLibraryProgressRequest) =>
+    invoke<LibraryStudyProgressView>('update_library_progress', { request }),
+  addLibraryComment: (request: AddLibraryCommentRequest) =>
+    invoke<LibraryCommentView>('add_library_comment', { request }),
+  submitLibraryGuessMove: (request: LibraryGuessMoveRequest) =>
+    invoke<LibraryGuessMoveResult>('submit_library_guess_move', { request }),
+  exportLibraryGamePgn: (gameId: string) =>
+    invoke<string>('export_library_game_pgn', { gameId }),
+  importPrivatePdf: (request: ImportPrivatePdfRequest) =>
+    invoke<PrivatePdfView>('import_private_pdf', { request }),
+  listPrivatePdfs: () => invoke<PrivatePdfView[]>('list_private_pdfs'),
+  readPrivatePdfBase64: (pdfId: string) =>
+    invoke<string>('read_private_pdf_base64', { pdfId }),
+  updatePrivatePdfState: (request: UpdatePrivatePdfStateRequest) =>
+    invoke<PrivatePdfView>('update_private_pdf_state', { request }),
+  addPrivatePdfLink: (request: AddPrivatePdfLinkRequest) =>
+    invoke<PrivatePdfView>('add_private_pdf_link', { request }),
+  deletePrivatePdf: (pdfId: string) => invoke<void>('delete_private_pdf', { pdfId }),
+  convertChessNotation: (request: ConvertChessNotationRequest) =>
+    invoke<NotationConversionView>('convert_chess_notation', { request }),
+  approveNotationConversion: (
+    conversionId: number,
+    editedPgn: string,
+    reviewerNotes: string,
+  ) =>
+    invoke<NotationConversionView>('approve_notation_conversion', {
+      conversionId,
+      editedPgn,
+      reviewerNotes,
+    }),
+  importEditorialPgnBatch: (input: EditorialManifestInput) =>
+    invoke<EditorialBatchImportReport>('import_editorial_pgn_batch', { input }),
+  listEditorialPackages: () => invoke<EditorialPackageView[]>('list_editorial_packages'),
+  publishEditorialPackage: (packageId: string) =>
+    invoke<EditorialPackageView>('publish_editorial_package', { packageId }),
   chooseStockfish: () => open({ title: 'Selecionar Stockfish', filters: [{ name: 'Executável Windows', extensions: ['exe'] }] }),
 }
 
@@ -3332,6 +3373,431 @@ export type StrategyAcademyOverview = {
   concepts: StrategyConceptSummary[]
   editorialPolicyNote: string
   engineLimitationsPolicy: string
+}
+
+// ============================================================================
+// ChessForge Library (Acervo Histórico, Livros de Referência, Biblioteca Privada PDFs,
+// Conversor de Notação com Revisão Humana e Pipeline Editorial)
+// ============================================================================
+
+export type LibraryProvenance = {
+  origin: string
+  author: string
+  edition: string
+  license: string
+  importedAtMs: number
+  distributionPermission: string
+  jurisdictionNote: string
+}
+
+export type LibraryCollectionView = {
+  id: string
+  slug: string
+  title: string
+  kind: string
+  description: string
+  targetGamesGoal: number
+  actualGamesCount: number
+  playerSlug: string | null
+  themes: string[]
+  provenance: LibraryProvenance
+  isFavorite: boolean
+}
+
+export type LibraryAuthorView = {
+  slug: string
+  name: string
+  role: string
+  bio: string
+  provenance: LibraryProvenance
+}
+
+export type LibraryPlayerView = {
+  slug: string
+  fullName: string
+  era: string
+  nationality: string
+  peakTitle: string
+  worldChampionYears: string
+  styleSummary: string
+  targetGamesGoal: number
+  availableGamesCount: number
+  priorityRank: number
+  provenance: LibraryProvenance
+  isFavorite: boolean
+}
+
+export type LibraryTournamentView = {
+  slug: string
+  name: string
+  location: string
+  year: string
+  format: string
+  historicalContext: string
+  gamesCount: number
+  provenance: LibraryProvenance
+}
+
+export type LibraryReferenceBookView = {
+  slug: string
+  title: string
+  authorName: string
+  translatorOrEditor: string
+  firstPublishedYear: string
+  edition: string
+  isbnOrRef: string
+  openSourceUrl: string
+  copyrightStatus: string
+  themes: string[]
+  pedagogicalSummary: string
+  crossAcademyDomains: string[]
+  provenance: LibraryProvenance
+  isFavorite: boolean
+  progressStatus: string
+  personalNotes: string
+}
+
+export type LibraryGameCriticalMoment = {
+  ply: number
+  moveSan: string
+  moveUci: string
+  fenBefore: string
+  title: string
+  explanationOriginal: string
+  acceptableMovesUci: string[]
+}
+
+export type LibraryGameVariation = {
+  atPly: number
+  label: string
+  movesSan: string
+  noteOriginal: string
+}
+
+export type LibraryCommentView = {
+  id: number
+  itemKind: string
+  itemId: string
+  ply: number
+  authorLabel: string
+  isUserComment: boolean
+  body: string
+  variationSan: string
+  createdAtMs: number
+}
+
+export type LibraryCrossRefView = {
+  fromKind: string
+  fromId: string
+  toKind: string
+  toId: string
+  relationLabel: string
+}
+
+export type LibraryStudyProgressView = {
+  itemKind: string
+  itemId: string
+  status: string
+  progressPct: number
+  lastPly: number
+  lastPage: number
+  guessAttempts: number
+  guessHits: number
+  personalNotes: string
+  updatedAtMs: number
+}
+
+export type LibraryGameSummary = {
+  id: string
+  collectionId: string
+  title: string
+  white: string
+  black: string
+  whiteSlug: string | null
+  blackSlug: string | null
+  tournamentSlug: string | null
+  event: string
+  site: string
+  dateStr: string
+  round: string
+  result: string
+  eco: string
+  openingName: string
+  plyCount: number
+  commentaryAuthor: string
+  themes: string[]
+  provenance: LibraryProvenance
+  editorialStatus: string
+  isFavorite: boolean
+  progressPct: number
+  progressStatus: string
+  canExportPgn: boolean
+}
+
+export type LibraryExerciseView = {
+  id: string
+  sourceKind: string
+  sourceId: string
+  title: string
+  fen: string
+  sideToMove: string
+  prompt: string
+  bestMoveUci: string
+  bestMoveSan: string
+  acceptableMovesUci: string[]
+  explanationOriginal: string
+  themes: string[]
+  provenance: LibraryProvenance
+  isFavorite: boolean
+}
+
+export type LibraryDiagramView = {
+  id: string
+  sourceKind: string
+  sourceId: string
+  title: string
+  fen: string
+  caption: string
+  themes: string[]
+  provenance: LibraryProvenance
+  isFavorite: boolean
+}
+
+export type LibraryStudyView = {
+  id: string
+  collectionId: string
+  title: string
+  composer: string
+  year: string
+  publication: string
+  fen: string
+  goal: string
+  solutionUci: string[]
+  solutionSan: string[]
+  commentaryOriginal: string
+  themes: string[]
+  provenance: LibraryProvenance
+  isFavorite: boolean
+  progressStatus: string
+}
+
+export type LibraryGameDetail = {
+  summary: LibraryGameSummary
+  pgn: string
+  initialFen: string
+  movesUci: string[]
+  movesSan: string[]
+  fensByPly: string[]
+  historicalContext: string
+  plans: string[]
+  criticalMoments: LibraryGameCriticalMoment[]
+  variations: LibraryGameVariation[]
+  comments: LibraryCommentView[]
+  derivedExercises: LibraryExerciseView[]
+  crossRefs: LibraryCrossRefView[]
+  progress: LibraryStudyProgressView
+}
+
+export type LibrarySearchRequest = {
+  query?: string
+  kindFilter?: string
+  playerSlug?: string
+  theme?: string
+  onlyFavorites?: boolean
+}
+
+export type LibraryOverview = {
+  editorialGoalGames: number
+  publishedHistoricalGames: number
+  collectionsCount: number
+  playersCount: number
+  authorsCount: number
+  tournamentsCount: number
+  referenceBooksCount: number
+  studiesCount: number
+  exercisesCount: number
+  diagramsCount: number
+  privatePdfsCount: number
+  favoritesCount: number
+  collections: LibraryCollectionView[]
+  players: LibraryPlayerView[]
+  authors: LibraryAuthorView[]
+  tournaments: LibraryTournamentView[]
+  referenceBooks: LibraryReferenceBookView[]
+  games: LibraryGameSummary[]
+  studies: LibraryStudyView[]
+  exercises: LibraryExerciseView[]
+  diagrams: LibraryDiagramView[]
+  openSourcesPolicyNote: string
+}
+
+export type LibraryGuessMoveRequest = {
+  gameId: string
+  criticalPly: number
+  playedMove: string
+}
+
+export type LibraryGuessMoveResult = {
+  playedMoveUci: string
+  playedMoveSan: string
+  verdict: string
+  verdictLabel: string
+  matchedMaster: boolean
+  masterMoveSan: string
+  explanationOriginal: string
+  progress: LibraryStudyProgressView
+}
+
+export type AddLibraryCommentRequest = {
+  itemKind: string
+  itemId: string
+  ply: number
+  body: string
+  variationSan?: string
+}
+
+export type UpdateLibraryProgressRequest = {
+  itemKind: string
+  itemId: string
+  status: string
+  progressPct: number
+  lastPly?: number
+  lastPage?: number
+  personalNotes?: string
+}
+
+export type PrivatePdfBookmark = {
+  page: number
+  label: string
+}
+
+export type PrivatePdfLinkView = {
+  id: number
+  pdfId: string
+  pageNumber: number
+  linkKind: string
+  title: string
+  content: string
+  validated: boolean
+  createdAtMs: number
+}
+
+export type PrivatePdfView = {
+  id: string
+  title: string
+  authorLabel: string
+  edition: string
+  fileName: string
+  localStoragePath: string
+  sha256: string
+  sizeBytes: number
+  pageCount: number | null
+  isPrivate: boolean
+  distributionPermission: string
+  currentPage: number
+  bookmarks: PrivatePdfBookmark[]
+  personalNotes: string
+  links: PrivatePdfLinkView[]
+  importedAtMs: number
+}
+
+export type ImportPrivatePdfRequest = {
+  title: string
+  authorLabel?: string
+  edition?: string
+  fileName: string
+  sourcePath?: string | null
+  contentBase64?: string | null
+}
+
+export type AddPrivatePdfLinkRequest = {
+  pdfId: string
+  pageNumber: number
+  linkKind: 'pgn' | 'fen' | 'exercise' | 'note'
+  title: string
+  content: string
+}
+
+export type UpdatePrivatePdfStateRequest = {
+  pdfId: string
+  currentPage: number
+  bookmarks: PrivatePdfBookmark[]
+  personalNotes: string
+}
+
+export type ConvertChessNotationRequest = {
+  rawInput: string
+  sourceNotationKind:
+    | 'algebraic_pgn'
+    | 'descriptive_english'
+    | 'descriptive_portuguese'
+    | 'mixed_text_extract'
+  startFen?: string | null
+  pdfId?: string | null
+  pageNumber?: number | null
+  persist?: boolean
+}
+
+export type NotationConversionView = {
+  id: number | null
+  pdfId: string | null
+  pageNumber: number | null
+  sourceNotationKind: string
+  rawInput: string
+  convertedPgn: string
+  movesSan: string[]
+  movesUci: string[]
+  resultingFen: string
+  extractedFens: string[]
+  warnings: string[]
+  requiresHumanReview: boolean
+  humanReviewed: boolean
+  reviewerNotes: string
+  pgnPreferenceNotice: string
+}
+
+export type EditorialManifestInput = {
+  packageId: string
+  title: string
+  version: string
+  origin: string
+  author: string
+  edition?: string
+  license: string
+  jurisdictionNote?: string
+  distributionPermission: string
+  targetCollectionId: string
+  commentaryAuthor?: string
+  pgnBatch?: string
+  containsPrivatePdf?: boolean
+  containsProtectedBookText?: boolean
+}
+
+export type EditorialPackageView = {
+  packageId: string
+  title: string
+  version: string
+  origin: string
+  author: string
+  edition: string
+  license: string
+  jurisdictionNote: string
+  distributionPermission: string
+  contentSha256: string
+  itemsCount: number
+  status: string
+  blockerReason: string
+  manifestJson: string
+  createdAtMs: number
+}
+
+export type EditorialBatchImportReport = {
+  package: EditorialPackageView
+  gamesParsed: number
+  gamesValidated: number
+  gamesImported: number
+  gamesRejected: number
+  validationMessages: string[]
 }
 
 export function describeError(error: unknown) {
