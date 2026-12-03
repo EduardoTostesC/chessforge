@@ -1950,3 +1950,10 @@ label.control { cursor: pointer; }
 .ea-modes-grid {
   margin-top: 0.75rem;
 }
+
+.strategy-academy {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}

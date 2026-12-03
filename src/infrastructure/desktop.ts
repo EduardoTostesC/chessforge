@@ -1142,6 +1142,24 @@ export const desktop = {
     invoke<PlayEndgameVsEngineResponse>('play_endgame_vs_engine_move', { request }),
   analyzePlayerEndgames: (autoGenerateExercises: boolean) =>
     invoke<PlayerEndgameDiagnosticReport>('analyze_player_endgames', { autoGenerateExercises }),
+  getStrategyAcademyOverview: () =>
+    invoke<StrategyAcademyOverview>('get_strategy_academy_overview'),
+  getStrategyConceptDetail: (slug: string) =>
+    invoke<StrategyConceptDetail>('get_strategy_concept_detail', { slug }),
+  completeStrategyStep: (slug: string, stepKind: 'lesson' | 'model_game') =>
+    invoke<StrategyConceptProgressView>('complete_strategy_step', { slug, stepKind }),
+  saveStrategyNotes: (slug: string, notes: string) =>
+    invoke<StrategyConceptProgressView>('save_strategy_notes', { slug, notes }),
+  listCalculationExercises: (category?: string | null) =>
+    invoke<CalculationExerciseItem[]>('list_calculation_exercises', {
+      category: category ?? null,
+    }),
+  submitCalculationProposal: (request: SubmitCalculationProposalRequest) =>
+    invoke<CalculationProposalResult>('submit_calculation_proposal', { request }),
+  submitGuessMove: (request: SubmitGuessMoveRequest) =>
+    invoke<GuessMoveResult>('submit_guess_move', { request }),
+  analyzePlayerStrategyIntegration: () =>
+    invoke<StrategyPlayerIntegrationReport>('analyze_player_strategy_integration'),
   chooseStockfish: () => open({ title: 'Selecionar Stockfish', filters: [{ name: 'Executável Windows', extensions: ['exe'] }] }),
 }
 
@@ -3091,6 +3109,229 @@ export type EndgameAcademyOverview = {
   syzygyInventory: SyzygyInventory
   references: EndgameReferenceNote[]
   evaluationMethodologySummary: string
+}
+
+// ============================================================================
+// ChessForge Strategy Academy (28 conceitos, Lab. de Cálculo, Adivinhe o Lance)
+// ============================================================================
+
+export type StrategyLinkedOpening = {
+  openingSlug: string
+  openingName: string
+  userGamesCount: number
+}
+
+export type StrategyLinkedEndgame = {
+  endgameSlug: string
+  endgameTitle: string
+}
+
+export type StrategyComprehensionQuestion = {
+  question: string
+  options: string[]
+  correctIndex: number
+  explanation: string
+}
+
+export type StrategyModelGameMoment = {
+  momentId: string
+  title: string
+  fen: string
+  sideToMove: 'white' | 'black' | string
+  contextExplanation: string
+  masterMoveUci: string
+  masterMoveSan: string
+  masterMoveNote: string
+  enginePreferredUci: string
+  enginePreferredSan: string
+  enginePreferredNote: string
+  equivalentMovesUci: string[]
+  practicalAcceptableUci: string[]
+  objectiveErrorUci: string[]
+  illustrativeVariation: string
+  engineLimitationNote: string
+}
+
+export type StrategyModelGame = {
+  title: string
+  white: string
+  black: string
+  event: string
+  year: string
+  eco: string
+  result: string
+  provenance: string
+  criticalMoment: StrategyModelGameMoment
+  comprehension: StrategyComprehensionQuestion
+}
+
+export type StrategyConceptProgressView = {
+  conceptSlug: string
+  lessonCompleted: boolean
+  modelGameCompleted: boolean
+  guessAttempts: number
+  guessGoodDecisions: number
+  calcAttempts: number
+  calcDefensible: number
+  masteryScore: number
+  masteryStatus: string
+  srsState: string
+  srsStability: number
+  srsReps: number
+  srsScheduledDays: number
+  isDueForReview: boolean
+  userNotes: string
+}
+
+export type StrategyConceptSummary = {
+  slug: string
+  title: string
+  group: 'evaluation_structures' | 'pieces_dynamics' | 'operations_transitions' | string
+  groupLabel: string
+  diagramFen: string
+  summary: string
+  modelGameLabel: string
+  relatedOpeningSlugs: string[]
+  relatedEndgameSlugs: string[]
+  userMatchingOpeningGames: number
+  editorialStatus: string
+  masteryStatus: string
+  masteryScore: number
+}
+
+export type StrategyConceptDetail = {
+  slug: string
+  title: string
+  group: string
+  groupLabel: string
+  diagramFen: string
+  deepExplanation: string
+  evaluationCriteria: string[]
+  whitePlans: string[]
+  blackPlans: string[]
+  commonMistakes: string[]
+  relatedOpenings: StrategyLinkedOpening[]
+  relatedEndgames: StrategyLinkedEndgame[]
+  modelGame: StrategyModelGame
+  editorialStatus: string
+  editorialVerifiedOn: string
+  engineLimitationsPolicy: string
+  progress: StrategyConceptProgressView
+}
+
+export type CalculationExerciseItem = {
+  exerciseId: string
+  conceptSlug: string
+  category: string
+  categoryLabel: string
+  title: string
+  fen: string
+  sideToMove: 'white' | 'black' | string
+  isBlindMode: boolean
+  prompt: string
+  candidateMovesHint: string[]
+  primaryLineUci: string[]
+  primaryLineSan: string[]
+  defensibleFirstMovesUci: string[]
+  practicalFirstMovesUci: string[]
+  expectedEval: string
+  strategicExplanation: string
+  engineLimitationNote: string
+}
+
+export type SubmitCalculationProposalRequest = {
+  exerciseId: string
+  proposedLine: string
+  userEval: string
+  userReasoning?: string
+}
+
+export type CalculationProposalResult = {
+  legal: boolean
+  acceptedDefensible: boolean
+  verdict: 'primary_plan' | 'defensible_alternative' | 'practical_acceptable' | 'objective_error' | string
+  verdictLabel: string
+  proposedLineSan: string[]
+  proposedLineUci: string[]
+  resultingFen: string
+  userEvalMatchesDirection: boolean
+  expectedEvalLabel: string
+  validationSource: string
+  engineNote: string
+  engineLimitationNote: string
+  feedback: string
+  progress: StrategyConceptProgressView
+}
+
+export type SubmitGuessMoveRequest = {
+  conceptSlug: string
+  playedMoveUci: string
+}
+
+export type GuessDecisionCategory =
+  | 'master_played'
+  | 'engine_preferred'
+  | 'equivalent_alternative'
+  | 'practical_acceptable'
+  | 'objective_error'
+
+export type GuessMoveResult = {
+  playedMoveUci: string
+  playedMoveSan: string
+  decisionCategory: GuessDecisionCategory | string
+  decisionLabel: string
+  isAcceptableDecision: boolean
+  masterMoveSan: string
+  masterMoveNote: string
+  enginePreferredSan: string
+  enginePreferredNote: string
+  illustrativeVariation: string
+  validationSource: string
+  engineLimitationNote: string
+  feedback: string
+  progress: StrategyConceptProgressView
+}
+
+export type CalculationCategorySummary = {
+  id: string
+  label: string
+  description: string
+  exercisesCount: number
+}
+
+export type StrategyPlayerRecommendation = {
+  conceptSlug: string
+  conceptTitle: string
+  groupLabel: string
+  reason: string
+  recurringPattern: string
+  evidenceCount: number
+  sampleGameIds: number[]
+  relatedOpenings: string[]
+  relatedEndgames: string[]
+}
+
+export type StrategyPlayerIntegrationReport = {
+  totalPersonalGamesAnalyzed: number
+  middlegameErrorsDetected: number
+  topUserOpeningsLinked: StrategyLinkedOpening[]
+  recommendations: StrategyPlayerRecommendation[]
+  recentCalculationLogsCount: number
+  methodologyNote: string
+}
+
+export type StrategyAcademyOverview = {
+  totalConcepts: number
+  evaluationStructuresCount: number
+  piecesDynamicsCount: number
+  operationsTransitionsCount: number
+  totalModelGames: number
+  totalCalculationExercises: number
+  dueReviewsCount: number
+  calculationCategories: CalculationCategorySummary[]
+  concepts: StrategyConceptSummary[]
+  editorialPolicyNote: string
+  engineLimitationsPolicy: string
 }
 
 export function describeError(error: unknown) {

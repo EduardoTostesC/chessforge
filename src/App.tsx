@@ -24,6 +24,7 @@ import { PlayerIntelligence } from './components/PlayerIntelligence'
 import { PlayerStrip } from './components/PlayerStrip'
 import { SettingsView } from './components/SettingsView'
 import { Sidebar, type View } from './components/Sidebar'
+import { StrategyAcademyView } from './components/StrategyAcademyView'
 import { TacticalAcademyView } from './components/TacticalAcademyView'
 import { appendMove, importStudy, newStudy, parseUciArrow, positionAt, positionLabel, type Format, type Promotion } from './domain/chess'
 import { computeMaterial } from './domain/material'
@@ -50,7 +51,7 @@ const content: Record<View, { title: string; description: string }> = {
   overview: { title: 'Visão geral', description: 'Acompanhe seu progresso na Academia, sessões salvas e partidas recentes.' },
   tactics: { title: 'Táticas', description: 'Cursos táticos do Básico ao Competitivo, laboratório interativo, cálculo sem mover peças e erros das próprias partidas.' },
   openings: { title: 'Aberturas', description: 'ChessForge Opening Academy (37 famílias do Básico ao Competitivo), prática adaptativa FSRS-5, repertórios por modalidade e explorador ECO.' },
-  middlegame: { title: 'Meio-jogo', description: 'Cursos de estratégia, estruturas de peões, ataque ao rei, defesa técnica e conversão de vantagens.' },
+  middlegame: { title: 'Meio-jogo', description: 'ChessForge Strategy Academy (28 conceitos posicionais, Laboratório de Cálculo em 9 categorias, 28 partidas modelo no modo Adivinhe o Lance e integração com suas aberturas e finais).' },
   endgames: { title: 'Finais', description: 'ChessForge Endgame Academy (40 módulos do Básico ao Especialista), 10 modos de estudo, Syzygy (WDL/DTZ/50 lances), Stockfish e finais das próprias partidas.' },
   library: { title: 'Biblioteca', description: 'Pacotes curriculares versionados (cf-edu-pack-v1), instalação modular para Android/Windows e avaliação diagnóstica inicial.' },
   tournaments: { title: 'Campeonatos', description: 'Planos pré-torneio, preparação contra adversários, múltiplas engines UCI, relatórios e currículo competitivo.' },
@@ -78,7 +79,7 @@ export function App() {
   const [academyCategory, setAcademyCategory] = useState<string | null>(null)
   const [tacticsSubtab, setTacticsSubtab] = useState<'academy' | 'courses' | 'lab'>('academy')
   const [openingsSubtab, setOpeningsSubtab] = useState<'academy' | 'explorer' | 'courses'>('academy')
-  const [middlegameSubtab, setMiddlegameSubtab] = useState<'courses' | 'practice'>('courses')
+  const [middlegameSubtab, setMiddlegameSubtab] = useState<'academy' | 'courses' | 'practice'>('academy')
   const [endgamesSubtab, setEndgamesSubtab] = useState<'academy' | 'courses' | 'lab' | 'syzygy'>('academy')
   const [tournamentsSubtab, setTournamentsSubtab] = useState<'prep' | 'courses'>('prep')
   const [catalogSubtab, setCatalogSubtab] = useState<'catalog' | 'prodb'>('catalog')
@@ -857,6 +858,9 @@ export function App() {
         {view === 'middlegame' && (
           <div className="edu-body-stack">
             <div className="edu-subtabs" role="tablist" aria-label="Modos de Meio-jogo">
+              <button type="button" role="tab" aria-selected={middlegameSubtab === 'academy'} className={middlegameSubtab === 'academy' ? 'control accent' : 'control subtle'} onClick={() => setMiddlegameSubtab('academy')}>
+                Strategy Academy (28 Conceitos)
+              </button>
               <button type="button" role="tab" aria-selected={middlegameSubtab === 'courses'} className={middlegameSubtab === 'courses' ? 'control accent' : 'control subtle'} onClick={() => setMiddlegameSubtab('courses')}>
                 Currículo de Meio-jogo
               </button>
@@ -864,7 +868,24 @@ export function App() {
                 Prática de Defesa & Conversão
               </button>
             </div>
-            {middlegameSubtab === 'courses' ? (
+            {middlegameSubtab === 'academy' ? (
+              <StrategyAcademyView
+                active={view === 'middlegame' && middlegameSubtab === 'academy'}
+                revision={onlineRevision + catalogRevision + eduRevision}
+                onOpenFenInAnalysis={(targetFen) => {
+                  updateStudy(importStudy(targetFen, 'fen'), 0)
+                  navigate('analysis')
+                }}
+                onOpenGameReview={(gameId, ply) => {
+                  setReviewGameId(gameId)
+                  setReviewPly(ply ?? null)
+                  setReviewsSubtab('games')
+                  navigate('reviews')
+                }}
+                onOpenOpenings={() => navigate('openings')}
+                onOpenEndgames={() => navigate('endgames')}
+              />
+            ) : middlegameSubtab === 'courses' ? (
               <EducationCourseHub
                 domain="middlegame"
                 recommendedLevel={diagnosticResult?.domainScores.find((d) => d.domain === 'middlegame')?.recommendedLevel ?? null}

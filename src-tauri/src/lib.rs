@@ -16,6 +16,7 @@ pub mod persistence;
 pub mod pro_db;
 pub mod profiles;
 pub mod reports;
+pub mod strategy;
 pub mod syzygy;
 pub mod tactics;
 pub mod tournaments;
@@ -1677,6 +1678,84 @@ async fn analyze_player_endgames(
     .await
 }
 
+// ============================================================================
+// ChessForge Strategy Academy (28 conceitos, Lab. de Cálculo, Adivinhe o Lance)
+// ============================================================================
+
+#[tauri::command]
+async fn get_strategy_academy_overview(
+    app: AppHandle,
+) -> AppResult<strategy::schema::StrategyAcademyOverview> {
+    let path = database(&app)?;
+    background(move || strategy::get_strategy_academy_overview(&path)).await
+}
+
+#[tauri::command]
+async fn get_strategy_concept_detail(
+    app: AppHandle,
+    slug: String,
+) -> AppResult<strategy::schema::StrategyConceptDetail> {
+    let path = database(&app)?;
+    background(move || strategy::get_strategy_concept_detail(&path, &slug)).await
+}
+
+#[tauri::command]
+async fn complete_strategy_step(
+    app: AppHandle,
+    slug: String,
+    step_kind: String,
+) -> AppResult<strategy::schema::StrategyConceptProgressView> {
+    let path = database(&app)?;
+    background(move || strategy::complete_strategy_step(&path, &slug, &step_kind)).await
+}
+
+#[tauri::command]
+async fn save_strategy_notes(
+    app: AppHandle,
+    slug: String,
+    notes: String,
+) -> AppResult<strategy::schema::StrategyConceptProgressView> {
+    let path = database(&app)?;
+    background(move || strategy::save_strategy_notes(&path, &slug, &notes)).await
+}
+
+#[tauri::command]
+async fn list_calculation_exercises(
+    category: Option<String>,
+) -> AppResult<Vec<strategy::schema::CalculationExerciseItem>> {
+    background(move || strategy::list_calculation_exercises(category.as_deref())).await
+}
+
+#[tauri::command]
+async fn submit_calculation_proposal(
+    app: AppHandle,
+    engine_slot: State<'_, engine::EngineSlot>,
+    request: strategy::schema::SubmitCalculationProposalRequest,
+) -> AppResult<strategy::schema::CalculationProposalResult> {
+    let path = database(&app)?;
+    let slot = engine_slot.inner().clone();
+    background(move || strategy::submit_calculation_proposal(&path, &slot, request)).await
+}
+
+#[tauri::command]
+async fn submit_guess_move(
+    app: AppHandle,
+    engine_slot: State<'_, engine::EngineSlot>,
+    request: strategy::schema::SubmitGuessMoveRequest,
+) -> AppResult<strategy::schema::GuessMoveResult> {
+    let path = database(&app)?;
+    let slot = engine_slot.inner().clone();
+    background(move || strategy::submit_guess_move(&path, &slot, request)).await
+}
+
+#[tauri::command]
+async fn analyze_player_strategy_integration(
+    app: AppHandle,
+) -> AppResult<strategy::schema::StrategyPlayerIntegrationReport> {
+    let path = database(&app)?;
+    background(move || strategy::analyze_player_strategy_integration(&path)).await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let shutdown_started = AtomicBool::new(false);
@@ -1845,7 +1924,15 @@ pub fn run() {
             get_endgame_session,
             submit_endgame_move,
             play_endgame_vs_engine_move,
-            analyze_player_endgames
+            analyze_player_endgames,
+            get_strategy_academy_overview,
+            get_strategy_concept_detail,
+            complete_strategy_step,
+            save_strategy_notes,
+            list_calculation_exercises,
+            submit_calculation_proposal,
+            submit_guess_move,
+            analyze_player_strategy_integration
         ])
         .build(tauri::generate_context!())
         .expect("Falha ao iniciar ChessForge")

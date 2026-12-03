@@ -113,3 +113,11 @@ Qualquer entrada corrompida (JSON inválido em `lines_json`) é removida automat
 | `endgame_exercise_retention` | Retenção **FSRS-5** por exercício/posição de final (`exercise_key`, `module_slug`, `fen`, `goal`, `expected_moves_json`, `last_validation_source` e agendamento) |
 | `endgame_sessions` | Persistência integral de sessões nos 10 modos de estudo de finais (incluindo avaliação sem dicas, defesa, conversão, treinamento cronometrado, FSRS-5 e finais das próprias partidas) |
 | `endgame_personal_exercises` | Exercícios de finais convertidos automaticamente das partidas pessoais analisadas (`game_id`, `ply`, `fen`, `endgame_class`, `recommended_module_slug`, `loss_kind` `'wasted_win' \| 'unpreserved_draw' \| 'endgame_error'`, `best_move_uci`/`san` e evidência) |
+
+### Migração v16 — ChessForge Strategy Academy (`016_strategy_academy.sql`)
+
+| Tabela / Índice | Responsabilidade |
+| --- | --- |
+| `strategy_concept_progress` | Progresso pedagógico nos **28 conceitos** de meio-jogo (`lesson_completed`, `model_game_completed`, `guess_attempts`, `guess_good_decisions`, `calc_attempts`, `calc_defensible`, pontuação/status de domínio com teto 20% para leitura/partida modelo isolada, estado completo **FSRS-5** e anotações pessoais `user_notes`) |
+| `strategy_calculation_logs` | Histórico do **Laboratório de Cálculo** (todas as 9 categorias): variante livre proposta (`proposed_line_uci`/`san`), `resulting_fen` validado via `cozy-chess`, avaliação posicional e raciocínio registrados pelo usuário, veredito (`primary_plan`, `defensible_alternative`, `practical_acceptable`, `objective_error`) e `validation_source` |
+| `strategy_guess_logs` | Histórico do modo **Adivinhe o Lance** nas 28 partidas modelo, registrando cada decisão classificada estritamente em uma das 5 categorias (`master_played`, `engine_preferred`, `equivalent_alternative`, `practical_acceptable`, `objective_error`) |
