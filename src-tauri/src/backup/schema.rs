@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 pub const BACKUP_FORMAT_VERSION: &str = "cf-backup-v1";
-pub const CURRENT_SCHEMA_VERSION: i32 = 14;
+pub const CURRENT_SCHEMA_VERSION: i32 = 15;
 pub const MIN_COMPATIBLE_SCHEMA: i32 = 6;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

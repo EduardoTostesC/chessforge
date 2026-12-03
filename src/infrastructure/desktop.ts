@@ -1124,6 +1124,24 @@ export const desktop = {
       nextStatus,
       reviewerNote,
     }),
+  getEndgameAcademyOverview: () =>
+    invoke<EndgameAcademyOverview>('get_endgame_academy_overview'),
+  getEndgameModuleDetail: (slug: string) =>
+    invoke<EndgameModuleDetail>('get_endgame_module_detail', { slug }),
+  completeEndgameStudyStep: (slug: string, stepKind: 'demo' | 'interactive' | 'vs_engine') =>
+    invoke<EndgameModuleProgressView>('complete_endgame_study_step', { slug, stepKind }),
+  saveEndgameNotes: (slug: string, notes: string) =>
+    invoke<EndgameModuleProgressView>('save_endgame_notes', { slug, notes }),
+  startEndgameSession: (request: StartEndgameSessionRequest) =>
+    invoke<EndgameSessionDetail>('start_endgame_session', { request }),
+  getEndgameSession: (sessionId: number) =>
+    invoke<EndgameSessionDetail>('get_endgame_session', { sessionId }),
+  submitEndgameMove: (request: SubmitEndgameMoveRequest) =>
+    invoke<EndgameMoveEvaluation>('submit_endgame_move', { request }),
+  playEndgameVsEngineMove: (request: PlayEndgameVsEngineRequest) =>
+    invoke<PlayEndgameVsEngineResponse>('play_endgame_vs_engine_move', { request }),
+  analyzePlayerEndgames: (autoGenerateExercises: boolean) =>
+    invoke<PlayerEndgameDiagnosticReport>('analyze_player_endgames', { autoGenerateExercises }),
   chooseStockfish: () => open({ title: 'Selecionar Stockfish', filters: [{ name: 'Executável Windows', extensions: ['exe'] }] }),
 }
 
@@ -2806,6 +2824,273 @@ export type OpeningAcademyOverview = {
   editorialPublishedCount: number
   editorialDraftCount: number
   curriculumExpansionNote: string
+}
+
+// ============================================================================
+// ChessForge Endgame Academy Types
+// ============================================================================
+
+export type EndgameDemoStep = {
+  ply: number
+  moveUci: string
+  moveSan: string
+  fenAfter: string
+  comment: string
+}
+
+export type EndgameInteractiveCheckpoint = {
+  id: string
+  title: string
+  fen: string
+  question: string
+  options: string[]
+  correctIndex: number
+  explanation: string
+}
+
+export type EndgameExerciseItem = {
+  exerciseKey: string
+  moduleSlug: string
+  title: string
+  fen: string
+  sideToMove: 'white' | 'black' | string
+  goal: 'win' | 'draw' | 'mate' | 'find_best' | string
+  goalLabel: string
+  primaryMoveUci: string
+  primaryMoveSan: string
+  equivalentMovesUci: string[]
+  materialSignature: string
+  pieceCount: number
+  hint: string
+  explanation: string
+  sourceKind: string
+  sourceGameId: number | null
+  sourcePly: number | null
+}
+
+export type EndgameReferenceNote = {
+  title: string
+  author: string
+  note: string
+}
+
+export type EndgameModuleProgressView = {
+  moduleSlug: string
+  demoCompleted: boolean
+  interactiveCompleted: boolean
+  exercisesAttempted: number
+  exercisesPassed: number
+  noHintPassed: number
+  defensePassed: number
+  conversionPassed: number
+  vsEngineCompleted: number
+  masteryScore: number
+  masteryStatus: string
+  srsState: string
+  srsStability: number
+  srsReps: number
+  srsScheduledDays: number
+  isDueForReview: boolean
+  userNotes: string
+}
+
+export type EndgameModuleSummary = {
+  slug: string
+  title: string
+  level: 'basic' | 'intermediate' | 'advanced' | 'specialist' | string
+  levelLabel: string
+  category: string
+  goal: string
+  startFen: string
+  materialSignature: string
+  pieceCount: number
+  summary: string
+  demoStepsCount: number
+  exercisesCount: number
+  syzygyEligible: boolean
+  masteryStatus: string
+  masteryScore: number
+  isDueForReview: boolean
+}
+
+export type EndgameModuleDetail = {
+  slug: string
+  title: string
+  level: string
+  levelLabel: string
+  category: string
+  goal: string
+  goalLabel: string
+  startFen: string
+  materialSignature: string
+  pieceCount: number
+  syzygyEligible: boolean
+  theoryExplanation: string
+  keyPrinciples: string[]
+  techniqueChecklist: string[]
+  commonMistakes: string[]
+  demoSteps: EndgameDemoStep[]
+  interactiveCheckpoints: EndgameInteractiveCheckpoint[]
+  exercises: EndgameExerciseItem[]
+  references: EndgameReferenceNote[]
+  syzygyProbe: SyzygyProbeResult
+  progress: EndgameModuleProgressView
+}
+
+export type EndgameStudyModeDescriptor = {
+  id: string
+  label: string
+  description: string
+}
+
+export type StartEndgameSessionRequest = {
+  mode: string
+  moduleSlug?: string | null
+  timedLimitSec?: number
+}
+
+export type EndgameSessionDetail = {
+  sessionId: number
+  mode: string
+  modeLabel: string
+  moduleSlug: string | null
+  timedLimitSec: number
+  noHints: boolean
+  status: string
+  currentIndex: number
+  totalItems: number
+  solvedCount: number
+  wrongCount: number
+  elapsedMs: number
+  currentExercise: EndgameExerciseItem | null
+  currentSyzygyProbe: SyzygyProbeResult | null
+}
+
+export type SubmitEndgameMoveRequest = {
+  sessionId?: number | null
+  moduleSlug: string
+  exerciseKey: string
+  fen: string
+  goal: string
+  primaryMoveUci: string
+  equivalentMovesUci?: string[]
+  playedMoveUci: string
+  mode?: string
+  usedHint?: boolean
+  elapsedMs?: number
+}
+
+export type EndgameMoveEvaluation = {
+  passed: boolean
+  acceptedAsAlternative: boolean
+  playedMoveSan: string
+  playedMoveUci: string
+  fenAfter: string
+  wdlBefore: SyzygyWdl
+  wdlAfter: SyzygyWdl
+  dtzAfter: number | null
+  mateInMovesAfter: number | null
+  fiftyMoveRuleTriggered: boolean
+  validationSource: string
+  confidenceNote: string
+  feedback: string
+  srsState: string
+  srsStability: number
+  srsScheduledDays: number
+  progress: EndgameModuleProgressView
+  session: EndgameSessionDetail | null
+}
+
+export type PlayEndgameVsEngineRequest = {
+  moduleSlug: string
+  fen: string
+  playerMoveUci: string
+  goal: string
+  fiftyMoveClock?: number
+}
+
+export type PlayEndgameVsEngineResponse = {
+  playerMoveSan: string
+  fenAfterPlayer: string
+  engineReplyUci: string | null
+  engineReplySan: string | null
+  fenAfterEngine: string
+  gameOver: boolean
+  outcome: 'ongoing' | 'player_won' | 'draw' | 'player_lost' | string
+  goalAchieved: boolean
+  engineSource: string
+  confidenceNote: string
+  syzygyWdl: SyzygyWdl
+  syzygyDtz: number | null
+  feedback: string
+}
+
+export type PlayerEndgameClassStat = {
+  endgameClass: string
+  label: string
+  gamesCount: number
+  avgWinPctLoss: number
+  wastedWins: number
+  unpreservedDraws: number
+  recommendedModules: string[]
+}
+
+export type PersonalEndgameExerciseView = {
+  id: number
+  gameId: number
+  ply: number
+  fen: string
+  side: string
+  endgameClass: string
+  recommendedModuleSlug: string
+  recommendedModuleTitle: string
+  goal: string
+  bestMoveUci: string
+  bestMoveSan: string
+  playedMoveSan: string
+  lossKind: string
+  winPctBefore: number
+  winPctAfter: number
+  evidenceNote: string
+  attempts: number
+  solved: number
+}
+
+export type EndgameModuleRecommendation = {
+  moduleSlug: string
+  moduleTitle: string
+  levelLabel: string
+  reason: string
+  evidenceCount: number
+  sampleGameIds: number[]
+}
+
+export type PlayerEndgameDiagnosticReport = {
+  totalAnalyzedPersonalGames: number
+  gamesReachingEndgame: number
+  wastedTheoreticalWins: number
+  unpreservedDraws: number
+  recurringEndgameErrors: number
+  classStats: PlayerEndgameClassStat[]
+  recommendations: EndgameModuleRecommendation[]
+  personalExercises: PersonalEndgameExerciseView[]
+  generatedNewExercises: number
+  methodologyNote: string
+}
+
+export type EndgameAcademyOverview = {
+  totalModules: number
+  basicCount: number
+  intermediateCount: number
+  advancedCount: number
+  specialistCount: number
+  dueReviewsCount: number
+  personalExercisesCount: number
+  studyModes: EndgameStudyModeDescriptor[]
+  modules: EndgameModuleSummary[]
+  syzygyInventory: SyzygyInventory
+  references: EndgameReferenceNote[]
+  evaluationMethodologySummary: string
 }
 
 export function describeError(error: unknown) {

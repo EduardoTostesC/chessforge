@@ -185,6 +185,7 @@ O projeto evolui em **8 fases incrementais** — detalhadas com checklist comple
 | [TESTING.md](TESTING.md) | Comandos de teste, cobertura automatizada e auditorias de dependências |
 | [TACTICAL_ACADEMY.md](TACTICAL_ACADEMY.md) | Academia tática: 31 trilhas, 12 modos, ciclos de repetição e base Lichess CC0 |
 | [OPENING_ACADEMY.md](OPENING_ACADEMY.md) | Academia de aberturas: 37 famílias, subvariantes, prática FSRS-5, lacunas e pipeline editorial |
+| [ENDGAME_ACADEMY.md](ENDGAME_ACADEMY.md) | Academia de finais: 40 módulos, 10 modos, Syzygy (WDL/DTZ/50 lances), Stockfish e finais próprios |
 | [SECURITY.md](SECURITY.md) | Modelo local-first, CSP, validação de entradas e rede HTTPS |
 | [CONTENT_POLICY.md](CONTENT_POLICY.md) | Política de autoria, procedência e direitos de conteúdo |
 | [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) | Licenças de terceiros, peças SVG autorais e política GPLv3 do Stockfish |

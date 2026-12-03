@@ -7,6 +7,7 @@ import { Board } from './components/Board'
 import { CompetitivePrepView } from './components/CompetitivePrepView'
 import { EduReviewsPanel } from './components/EduReviewsPanel'
 import { EducationCourseHub } from './components/EducationCourseHub'
+import { EndgameAcademyView } from './components/EndgameAcademyView'
 import { EnginePanel, resolveProfileOptions, type AnyEngineProfile } from './components/EnginePanel'
 import { EvalBar } from './components/EvalBar'
 import { GameCatalog } from './components/GameCatalog'
@@ -50,7 +51,7 @@ const content: Record<View, { title: string; description: string }> = {
   tactics: { title: 'Táticas', description: 'Cursos táticos do Básico ao Competitivo, laboratório interativo, cálculo sem mover peças e erros das próprias partidas.' },
   openings: { title: 'Aberturas', description: 'ChessForge Opening Academy (37 famílias do Básico ao Competitivo), prática adaptativa FSRS-5, repertórios por modalidade e explorador ECO.' },
   middlegame: { title: 'Meio-jogo', description: 'Cursos de estratégia, estruturas de peões, ataque ao rei, defesa técnica e conversão de vantagens.' },
-  endgames: { title: 'Finais', description: 'Cursos técnicos do Básico ao Especialista, laboratório de finais e consulta local de tablebases Syzygy.' },
+  endgames: { title: 'Finais', description: 'ChessForge Endgame Academy (40 módulos do Básico ao Especialista), 10 modos de estudo, Syzygy (WDL/DTZ/50 lances), Stockfish e finais das próprias partidas.' },
   library: { title: 'Biblioteca', description: 'Pacotes curriculares versionados (cf-edu-pack-v1), instalação modular para Android/Windows e avaliação diagnóstica inicial.' },
   tournaments: { title: 'Campeonatos', description: 'Planos pré-torneio, preparação contra adversários, múltiplas engines UCI, relatórios e currículo competitivo.' },
   analysis: { title: 'Análise', description: 'Explore posições, revise seus lances e compare linhas com o Stockfish local.' },
@@ -78,7 +79,7 @@ export function App() {
   const [tacticsSubtab, setTacticsSubtab] = useState<'academy' | 'courses' | 'lab'>('academy')
   const [openingsSubtab, setOpeningsSubtab] = useState<'academy' | 'explorer' | 'courses'>('academy')
   const [middlegameSubtab, setMiddlegameSubtab] = useState<'courses' | 'practice'>('courses')
-  const [endgamesSubtab, setEndgamesSubtab] = useState<'courses' | 'lab' | 'syzygy'>('courses')
+  const [endgamesSubtab, setEndgamesSubtab] = useState<'academy' | 'courses' | 'lab' | 'syzygy'>('academy')
   const [tournamentsSubtab, setTournamentsSubtab] = useState<'prep' | 'courses'>('prep')
   const [catalogSubtab, setCatalogSubtab] = useState<'catalog' | 'prodb'>('catalog')
   const [coachSubtab, setCoachSubtab] = useState<'plan' | 'intelligence'>('plan')
@@ -897,6 +898,9 @@ export function App() {
         {view === 'endgames' && (
           <div className="edu-body-stack">
             <div className="edu-subtabs" role="tablist" aria-label="Modos de Finais">
+              <button type="button" role="tab" aria-selected={endgamesSubtab === 'academy'} className={endgamesSubtab === 'academy' ? 'control accent' : 'control subtle'} onClick={() => setEndgamesSubtab('academy')}>
+                Endgame Academy (40 Módulos)
+              </button>
               <button type="button" role="tab" aria-selected={endgamesSubtab === 'courses'} className={endgamesSubtab === 'courses' ? 'control accent' : 'control subtle'} onClick={() => setEndgamesSubtab('courses')}>
                 Currículo de Finais
               </button>
@@ -907,6 +911,22 @@ export function App() {
                 Tablebases Syzygy Local
               </button>
             </div>
+            {endgamesSubtab === 'academy' && (
+              <EndgameAcademyView
+                active={view === 'endgames' && endgamesSubtab === 'academy'}
+                revision={onlineRevision + catalogRevision + eduRevision}
+                onOpenFenInAnalysis={(targetFen) => {
+                  updateStudy(importStudy(targetFen, 'fen'), 0)
+                  navigate('analysis')
+                }}
+                onOpenGameReview={(gameId, ply) => {
+                  setReviewGameId(gameId)
+                  setReviewPly(ply ?? null)
+                  setReviewsSubtab('games')
+                  navigate('reviews')
+                }}
+              />
+            )}
             {endgamesSubtab === 'courses' && (
               <EducationCourseHub
                 domain="endgames"

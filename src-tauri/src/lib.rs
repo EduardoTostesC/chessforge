@@ -4,6 +4,7 @@ pub mod backup;
 pub mod catalog;
 pub mod coach;
 pub mod education;
+pub mod endgames;
 pub mod engine;
 pub mod engines_hub;
 pub mod intelligence;
@@ -1583,6 +1584,99 @@ async fn transition_opening_editorial_status(
     .await
 }
 
+// ============================================================================
+// ChessForge Endgame Academy (40 módulos, 10 modos, Syzygy/Stockfish e integração real)
+// ============================================================================
+
+#[tauri::command]
+async fn get_endgame_academy_overview(
+    app: AppHandle,
+) -> AppResult<endgames::schema::EndgameAcademyOverview> {
+    let path = database(&app)?;
+    background(move || endgames::get_endgame_academy_overview(&path)).await
+}
+
+#[tauri::command]
+async fn get_endgame_module_detail(
+    app: AppHandle,
+    slug: String,
+) -> AppResult<endgames::schema::EndgameModuleDetail> {
+    let path = database(&app)?;
+    background(move || endgames::get_endgame_module_detail(&path, &slug)).await
+}
+
+#[tauri::command]
+async fn complete_endgame_study_step(
+    app: AppHandle,
+    slug: String,
+    step_kind: String,
+) -> AppResult<endgames::schema::EndgameModuleProgressView> {
+    let path = database(&app)?;
+    background(move || endgames::complete_endgame_study_step(&path, &slug, &step_kind)).await
+}
+
+#[tauri::command]
+async fn save_endgame_notes(
+    app: AppHandle,
+    slug: String,
+    notes: String,
+) -> AppResult<endgames::schema::EndgameModuleProgressView> {
+    let path = database(&app)?;
+    background(move || endgames::save_endgame_notes(&path, &slug, &notes)).await
+}
+
+#[tauri::command]
+async fn start_endgame_session(
+    app: AppHandle,
+    request: endgames::schema::StartEndgameSessionRequest,
+) -> AppResult<endgames::schema::EndgameSessionDetail> {
+    let path = database(&app)?;
+    background(move || endgames::start_endgame_session(&path, request)).await
+}
+
+#[tauri::command]
+async fn get_endgame_session(
+    app: AppHandle,
+    session_id: i64,
+) -> AppResult<endgames::schema::EndgameSessionDetail> {
+    let path = database(&app)?;
+    background(move || endgames::get_endgame_session(&path, session_id)).await
+}
+
+#[tauri::command]
+async fn submit_endgame_move(
+    app: AppHandle,
+    engine_slot: State<'_, engine::EngineSlot>,
+    request: endgames::schema::SubmitEndgameMoveRequest,
+) -> AppResult<endgames::schema::EndgameMoveEvaluation> {
+    let path = database(&app)?;
+    let slot = engine_slot.inner().clone();
+    background(move || endgames::submit_endgame_move(&path, &slot, request)).await
+}
+
+#[tauri::command]
+async fn play_endgame_vs_engine_move(
+    app: AppHandle,
+    engine_slot: State<'_, engine::EngineSlot>,
+    request: endgames::schema::PlayEndgameVsEngineRequest,
+) -> AppResult<endgames::schema::PlayEndgameVsEngineResponse> {
+    let path = database(&app)?;
+    let slot = engine_slot.inner().clone();
+    background(move || endgames::play_vs_engine(&path, &slot, request)).await
+}
+
+#[tauri::command]
+async fn analyze_player_endgames(
+    app: AppHandle,
+    auto_generate_exercises: bool,
+) -> AppResult<endgames::schema::PlayerEndgameDiagnosticReport> {
+    let path = database(&app)?;
+    background(move || {
+        endgames::player_analysis::analyze_player_endgames(&path, auto_generate_exercises)
+    })
+    .await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let shutdown_started = AtomicBool::new(false);
@@ -1742,7 +1836,16 @@ pub fn run() {
             create_opening_editorial_item,
             auto_validate_opening_editorial_item,
             check_opening_editorial_item_with_stockfish,
-            transition_opening_editorial_status
+            transition_opening_editorial_status,
+            get_endgame_academy_overview,
+            get_endgame_module_detail,
+            complete_endgame_study_step,
+            save_endgame_notes,
+            start_endgame_session,
+            get_endgame_session,
+            submit_endgame_move,
+            play_endgame_vs_engine_move,
+            analyze_player_endgames
         ])
         .build(tauri::generate_context!())
         .expect("Falha ao iniciar ChessForge")

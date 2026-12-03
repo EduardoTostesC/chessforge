@@ -104,3 +104,12 @@ Qualquer entrada corrompida (JSON inválido em `lines_json`) é removida automat
 | `opening_course_progress` | Progresso pedagógico por família de abertura (`studied_levels_json`, lições, exercícios, prova de domínio, pontuação/status de domínio, estado completo **FSRS-5** e anotações pessoais `user_notes`) |
 | `opening_line_retention` | Retenção **FSRS-5** individual por posição/linha `(opening_slug, pos_key, expected_move_uci)` com rastreamento da política de prática adaptativa e cartões gerados por desvios reais |
 | `opening_editorial_items` | Pipeline editorial local de conteúdo original em `pt-BR` (`draft` → `auto_validated` → `under_review` → `published` / `rejected`), notas de validação `cozy-chess`, auditoria opcional no Stockfish (`stockfish_checked`, `stockfish_eval_note`), nota do revisor e data de revisão teórica |
+
+### Migração v15 — ChessForge Endgame Academy (`015_endgame_academy.sql`)
+
+| Tabela / Índice | Responsabilidade |
+| --- | --- |
+| `endgame_module_progress` | Progresso pedagógico nos 40 módulos (`demo_completed`, `interactive_completed`, acertos gerais, sem dicas, defesa, conversão, prática contra engine, pontuação/status de domínio com teto 20% para leitura/demo isolada, estado **FSRS-5** e `user_notes`) |
+| `endgame_exercise_retention` | Retenção **FSRS-5** por exercício/posição de final (`exercise_key`, `module_slug`, `fen`, `goal`, `expected_moves_json`, `last_validation_source` e agendamento) |
+| `endgame_sessions` | Persistência integral de sessões nos 10 modos de estudo de finais (incluindo avaliação sem dicas, defesa, conversão, treinamento cronometrado, FSRS-5 e finais das próprias partidas) |
+| `endgame_personal_exercises` | Exercícios de finais convertidos automaticamente das partidas pessoais analisadas (`game_id`, `ply`, `fen`, `endgame_class`, `recommended_module_slug`, `loss_kind` `'wasted_win' \| 'unpreserved_draw' \| 'endgame_error'`, `best_move_uci`/`san` e evidência) |
