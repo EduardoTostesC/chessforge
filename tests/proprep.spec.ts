@@ -347,38 +347,39 @@ test('Preparação Competitiva Pro: Banco FTS5/Posicional, Torneios, Adversário
   })
 
   await page.goto('/')
-  await page.getByRole('button', { name: 'Preparação Pro', exact: true }).click()
-  await expect(page.getByRole('heading', { name: /Preparação Competitiva Pro/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Campeonatos', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Campeonatos', exact: true })).toBeVisible()
 
-  // 1) Banco Profissional FTS5 + Posição
+  // 1) Banco Profissional FTS5 + Posição (também acessível via aba Banco Profissional dentro de Campeonatos)
+  await page.getByRole('tab', { name: 'Banco Profissional' }).click()
   await page.getByLabel('Busca textual indexada (SQLite FTS5)').fill('Paulista')
   await page.getByRole('button', { name: 'Executar busca profissional' }).click()
   await expect(page.getByTestId('prodb-results')).toContainText('Sicilian Defense: Najdorf')
   await expect(page.getByTestId('prodb-search-meta')).toContainText('FTS5')
 
   // 2) Torneios
-  await page.getByRole('tab', { name: 'Torneios' }).click()
+  await page.getByRole('tab', { name: 'Torneios', exact: true }).click()
   await expect(page.getByTestId('tournament-detail')).toContainText('Aberto Estadual 2027')
   await expect(page.getByTestId('tournament-detail')).toContainText('Revisão de repertório ativo')
 
   // 3) Adversários
-  await page.getByRole('tab', { name: 'Adversários' }).click()
+  await page.getByRole('tab', { name: 'Adversários', exact: true }).click()
   await page.getByRole('button', { name: /GM Adversário/ }).click()
   await expect(page.getByTestId('opponent-prep-report')).toContainText('Frequências passadas não garantem escolhas futuras')
 
   // 4) Engines UCI
-  await page.getByRole('tab', { name: 'Engines UCI' }).click()
+  await page.getByRole('tab', { name: 'Engines UCI', exact: true }).click()
   await page.getByRole('button', { name: 'Comparar engines configuradas' }).click()
   await expect(page.getByTestId('engine-compare-report')).toContainText('Consenso entre as engines para o lance e2e4')
 
   // 5) Syzygy (WDL, DTZ e regra dos 50 lances)
-  await page.getByRole('tab', { name: 'Syzygy' }).click()
+  await page.getByRole('tab', { name: 'Syzygy', exact: true }).click()
   await page.getByRole('button', { name: /Consultar Syzygy/ }).click()
   await expect(page.getByTestId('syzygy-probe-result')).toContainText('Vitória amaldiçoada')
   await expect(page.getByTestId('syzygy-probe-result')).toContainText('Regra dos 50 lances ativa')
 
   // 6) Relatórios exportáveis
-  await page.getByRole('tab', { name: 'Relatórios' }).click()
+  await page.getByRole('tab', { name: 'Relatórios', exact: true }).click()
   await page.getByRole('button', { name: 'Visualizar relatório' }).click()
   await expect(page.getByTestId('generated-report-preview')).toContainText('Relatório de Desempenho Competitivo')
   await expect(page.getByTestId('generated-report-preview')).toContainText('Cobertura: 8/10 (80%)')

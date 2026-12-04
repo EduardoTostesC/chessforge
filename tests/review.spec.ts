@@ -270,7 +270,7 @@ test('tela de revisão exibe precisão, gráfico interativo, momentos críticos,
   }, { detail: analysisDetail })
 
   await page.goto('/')
-  await page.getByRole('button', { name: 'Revisão e fila', exact: true }).click()
+  await page.getByRole('button', { name: 'Revisões', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Fila persistente de análise' })).toBeVisible()
 
   // Abre a revisão a partir do item concluído na fila.

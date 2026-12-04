@@ -204,7 +204,8 @@ test('Opening Intelligence exibe explorador com base CC0, repertório editável 
   })
 
   await page.goto('/')
-  await page.getByRole('button', { name: 'Aberturas e repertório', exact: true }).click()
+  await page.getByRole('button', { name: 'Aberturas', exact: true }).click()
+  await page.getByRole('tab', { name: 'Explorador ECO, Repertório & FSRS-5' }).click()
 
   // Aba Explorador: base oficial CC0, abertura identificada, aviso de amostra pequena e ritmos separados.
   await expect(page.getByText(/lichess-org\/chess-openings \(CC0-1\.0/)).toBeVisible()

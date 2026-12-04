@@ -74,7 +74,7 @@ test('importa vários PGNs pelo worker, exibe metadados, exclui partida e atuali
   // Abre pelo catálogo e verifica tabuleiro.
   await page.getByRole('button', { name: 'Banco de partidas', exact: true }).first().click()
   await page.getByRole('button', { name: 'Abrir Álvaro × Beatriz' }).click()
-  await expect(page.getByRole('heading', { name: 'Análise de partidas' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Análise', exact: true })).toBeVisible()
   await expect(page.getByText('Álvaro × Beatriz')).toBeVisible()
   await expect(page.getByText('Brancas a jogar')).toBeVisible()
   await page.getByRole('button', { name: 'Último lance' }).click()

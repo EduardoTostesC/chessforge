@@ -733,6 +733,43 @@ pub fn probe_syzygy_position(
                     "O lado em desvantagem pode capturar a peça imediatamente (lance de zeragem), garantindo empate teórico (WDL = Empate, DTZ = 0)."
                         .into(),
             });
+        } else if !stm_has_major && draw_capture_moves.is_empty() {
+            let est_dtz = if material_signature == "KQvK" {
+                -20
+            } else {
+                -32
+            };
+            let (wdl, fifty_applies) = classify_wdl_with_fifty_move_rule(
+                SyzygyWdl::Loss,
+                Some(est_dtz),
+                halfmove_clock,
+                fifty_enabled,
+            );
+            return Ok(SyzygyProbeResult {
+                fen: fen.trim().to_owned(),
+                material_signature: material_signature.clone(),
+                piece_count,
+                castling_rights_present: false,
+                halfmove_clock,
+                fifty_move_rule_enabled: fifty_enabled,
+                fifty_move_rule_applies: fifty_applies,
+                wdl,
+                dtz: Some(est_dtz),
+                mate_in_moves: None,
+                local_table_available,
+                probe_source: "elementary_exact_oracle".into(),
+                tb_hits: None,
+                best_moves: Vec::new(),
+                explanation: if fifty_applies {
+                    format!(
+                        "Final elementar {material_signature}: derrota teórica que pode se salvar pela regra dos 50 lances (Derrota abençoada / Blessed Loss; relógio {halfmove_clock}/100)."
+                    )
+                } else {
+                    format!(
+                        "Final elementar {material_signature}: o lado fraco não pode capturar a peça nem afogar-se (WDL = Derrota teórica para o lado a jogar)."
+                    )
+                },
+            });
         }
     }
 

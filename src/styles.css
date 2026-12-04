@@ -1064,3 +1064,1012 @@ label.control { cursor: pointer; }
   max-height: 380px;
   overflow: auto;
 }
+
+
+/* ============================================================================
+   Academia Profissional ChessForge (Cursos, Lições, Domínio 4 Pilares, Biblioteca)
+   ============================================================================ */
+.edu-subtabs,
+.edu-tabbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.edu-hub,
+.edu-library-layout,
+.edu-lesson-shell,
+.edu-body-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.edu-hub-header,
+.edu-lesson-topbar,
+.edu-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.edu-course-grid,
+.edu-diag-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  gap: 1rem;
+}
+
+.edu-overview-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 0.75rem;
+}
+
+.edu-shortcut-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  text-align: left;
+  padding: 0.8rem 0.95rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--text);
+}
+
+.edu-shortcut-card:hover {
+  border-color: var(--accent-text);
+  background: var(--active);
+}
+
+.edu-shortcut-card strong {
+  display: block;
+  font-size: 0.95rem;
+}
+
+.edu-shortcut-card small {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.edu-pill,
+.edu-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--text);
+}
+
+.edu-pill.verified,
+.edu-badge.mastered {
+  border-color: var(--accent-text);
+  background: var(--active);
+  color: var(--accent-text);
+}
+
+.edu-badge.retention,
+.edu-pill.retention {
+  border-color: #d6a954;
+  color: #e4be70;
+}
+
+.edu-badge.practicing {
+  border-color: #6ea8d6;
+  color: #8bc2ec;
+}
+
+.edu-badge.reading {
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+.edu-course-stat {
+  text-align: right;
+  flex: none;
+}
+
+.edu-course-stat strong {
+  display: block;
+  font-size: 1.1rem;
+  color: var(--accent-text);
+}
+
+.edu-course-stat small {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.edu-lesson-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.edu-lesson-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.7rem 0.85rem;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--text);
+}
+
+.edu-lesson-row:hover {
+  border-color: var(--accent-text);
+  background: var(--active);
+}
+
+.edu-lesson-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.edu-lesson-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.edu-practice-column {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.edu-mastery-grid,
+.edu-diag-scores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.65rem;
+}
+
+.edu-pillar {
+  padding: 0.65rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.edu-pillar span {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.edu-pillar strong {
+  font-size: 1.15rem;
+  color: var(--accent-text);
+}
+
+.edu-pillar small {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.edu-blocking-box {
+  grid-column: 1 / -1;
+  padding: 0.75rem 0.9rem;
+  border-radius: 8px;
+  border: 1px dashed var(--line);
+  background: var(--raised);
+  font-size: 0.84rem;
+}
+
+.edu-blocking-box ul,
+.edu-bullet-list,
+.edu-ref-list {
+  margin: 0.35rem 0 0 1.15rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.edu-bullet-list.compact {
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.edu-advisory-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.75rem 0.95rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  font-size: 0.86rem;
+}
+
+.edu-preview-note {
+  font-size: 0.82rem;
+  color: var(--muted);
+  padding: 0.55rem 0.8rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.edu-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.edu-section h3 {
+  font-size: 0.96rem;
+}
+
+.edu-prose {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  line-height: 1.55;
+  font-size: 0.92rem;
+}
+
+.edu-prose h4 {
+  margin: 0.25rem 0 0;
+  font-size: 0.95rem;
+  color: var(--accent-text);
+}
+
+.edu-diagram-box {
+  display: grid;
+  grid-template-columns: minmax(220px, 290px) minmax(0, 1fr);
+  gap: 0.9rem;
+  align-items: start;
+}
+
+.edu-mini-board {
+  width: 100%;
+  max-width: 310px;
+}
+
+.edu-mini-board.compact {
+  max-width: 240px;
+}
+
+.edu-diagram-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.88rem;
+}
+
+.edu-fen-code,
+.edu-pgn-code {
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 7px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  overflow-x: auto;
+  word-break: break-all;
+}
+
+.edu-variant-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.edu-variant-card,
+.edu-example-card {
+  padding: 0.75rem 0.85rem;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.edu-options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.edu-option-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  cursor: pointer;
+  font-size: 0.88rem;
+}
+
+.edu-option-card.selected {
+  border-color: var(--accent-text);
+  background: var(--active);
+}
+
+.edu-hint-box {
+  padding: 0.6rem 0.8rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  font-size: 0.86rem;
+}
+
+.edu-notes-input,
+.edu-json-input {
+  width: 100%;
+  padding: 0.65rem 0.8rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.88rem;
+  resize: vertical;
+}
+
+.edu-json-input {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+}
+
+.edu-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.55rem;
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.edu-meta-grid dt {
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.edu-meta-grid dd {
+  margin: 0.1rem 0 0;
+  word-break: break-word;
+}
+
+.edu-empty {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+}
+
+@media (max-width: 980px) {
+  .edu-lesson-grid,
+  .edu-diagram-box {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+
+/* ============================================================================
+   ChessForge Tactical Academy (31 Trilhas, 12 Modos, Ciclos, Lichess CC0)
+   ============================================================================ */
+.tac-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 0.75rem;
+}
+
+.tac-separation-note {
+  padding: 0 1rem 0.8rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.tac-modes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+  gap: 0.85rem;
+}
+
+.tac-mode-card .panel-heading h3 {
+  margin-top: 0.35rem;
+  font-size: 0.98rem;
+}
+
+.tac-tracks-layout {
+  display: grid;
+  grid-template-columns: minmax(270px, 340px) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.tac-track-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  max-height: 540px;
+  overflow-y: auto;
+  padding-right: 0.2rem;
+}
+
+.edu-lesson-row.active-track {
+  border-color: var(--accent-text);
+  background: var(--active);
+}
+
+.tac-board-wrap {
+  width: 100%;
+  max-width: 390px;
+}
+
+.tac-text-input {
+  width: 100%;
+  min-width: 140px;
+  padding: 0.5rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.88rem;
+}
+
+.tac-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.75rem;
+}
+
+.tac-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.tac-check-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+@media (max-width: 960px) {
+  .tac-tracks-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ============================================================================
+   ChessForge Opening Academy
+   ============================================================================ */
+
+.opening-academy {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.oa-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.oa-kpi-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.oa-kpi {
+  display: flex;
+  flex-direction: column;
+  padding: 0.55rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  min-width: 96px;
+}
+
+.oa-kpi strong {
+  font-size: 1.15rem;
+}
+
+.oa-kpi span {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.oa-mode-tabs {
+  margin-top: 0.85rem;
+}
+
+.oa-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.oa-group-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.oa-search-input {
+  flex: 1 1 260px;
+  min-width: 200px;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.oa-family-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 0.9rem;
+}
+
+.oa-family-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  justify-content: space-between;
+}
+
+.oa-card-head,
+.oa-card-meta,
+.oa-card-footer,
+.oa-course-topbar,
+.oa-ex-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.oa-card-meta {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.oa-card-summary {
+  font-size: 0.86rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.oa-pgn-chip {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.82rem;
+  padding: 0.3rem 0.5rem;
+  border-radius: 6px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  overflow-x: auto;
+}
+
+.oa-subvariant-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.tag-chip {
+  font-size: 0.75rem;
+  padding: 0.18rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--text);
+}
+
+.oa-course-view,
+.oa-catalog-shell,
+.oa-repertoires-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.oa-course-actions,
+.oa-ex-controls,
+.oa-editorial-actions,
+.oa-level-tabs,
+.oa-theory-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.oa-uncertainty-note {
+  margin-top: 0.4rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  border-left: 3px solid var(--accent);
+  background: var(--raised);
+  font-size: 0.88rem;
+}
+
+.oa-course-main-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.oa-content-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.oa-board-frame {
+  width: 100%;
+  max-width: 360px;
+  margin: 0.4rem auto;
+}
+
+.oa-board-sm {
+  max-width: 320px;
+}
+
+.oa-board-caption {
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.oa-check-ok {
+  color: #3fb950;
+  font-size: 0.84rem;
+}
+
+.oa-check-err {
+  color: #f85149;
+  font-size: 0.84rem;
+}
+
+.oa-levels-box {
+  margin-top: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.oa-level-card {
+  padding: 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.oa-variant-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.oa-variant-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+}
+
+.oa-subheading {
+  margin-top: 1rem;
+}
+
+.oa-pedagogy-grid,
+.oa-two-col,
+.oa-course-bottom-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 0.9rem;
+}
+
+.oa-transposition-box,
+.oa-trap-box,
+.oa-model-game {
+  padding: 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  margin-top: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.oa-goals-box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  margin: 0.5rem 0;
+}
+
+.oa-notes-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0.65rem 0;
+  font-size: 0.86rem;
+}
+
+.oa-notes-label textarea,
+.oa-form-row input,
+.oa-form-row select,
+.oa-editorial-inputs input,
+.oa-editorial-inputs textarea,
+.oa-reviewer-note input {
+  padding: 0.5rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.88rem;
+}
+
+.oa-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+  margin-top: 0.65rem;
+}
+
+.oa-form-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+  flex: 1 1 180px;
+}
+
+.oa-checkbox-inline {
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 0.45rem !important;
+  color: var(--text) !important;
+}
+
+.oa-practice-stage {
+  display: grid;
+  grid-template-columns: minmax(240px, 340px) minmax(0, 1fr);
+  gap: 1rem;
+  margin-top: 1rem;
+  align-items: start;
+}
+
+.oa-practice-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.oa-editorial-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin-top: 0.75rem;
+}
+
+.oa-editorial-inputs label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.oa-table-wrap {
+  overflow-x: auto;
+  margin-top: 0.5rem;
+}
+
+.oa-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.oa-table th,
+.oa-table td {
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.oa-expansion-note {
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+@media (max-width: 920px) {
+  .oa-course-main-grid,
+  .oa-practice-stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.endgame-academy {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.ea-modes-grid {
+  margin-top: 0.75rem;
+}
+
+.strategy-academy,
+.cf-library,
+.books-view {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.books-header-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.books-meta-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  font-size: 0.81rem;
+  color: var(--muted);
+  margin: 0.45rem 0;
+  word-break: break-word;
+}
+
+.books-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 0.45rem;
+  padding: 0.55rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-2, rgba(128, 128, 128, 0.06));
+}
+
+.books-metrics-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.books-metrics-grid small {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.books-unit-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.books-unit-nav select {
+  flex: 1 1 240px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.books-companion-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 1rem;
+  align-items: start;
+  min-width: 0;
+}
+
+.books-study-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.books-reader-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+  min-width: 0;
+}
+
+.books-board-col,
+.books-content-col,
+.books-pdf-pane {
+  min-width: 0;
+}
+
+.books-turn-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.55rem;
+}
+
+.books-pdf-iframe {
+  width: 100%;
+  height: 400px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin-top: 0.55rem;
+  background: #fff;
+}
+
+.books-layer-author {
+  border-left: 3px solid var(--accent);
+}
+
+.books-layer-editorial {
+  border-left: 3px solid var(--ok, #22c55e);
+}
+
+@media (max-width: 1080px) {
+  .books-companion-split,
+  .books-reader-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

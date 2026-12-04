@@ -15,7 +15,8 @@ use crate::{
 use super::{
     crypto::{encrypt_payload, sha256_hex, BACKUP_CIPHER_ID, BACKUP_KDF_ID},
     schema::{
-        BackupAcademyAttempt, BackupAcademyExercise, BackupAccount, BackupCoachPlan,
+        BackupAcademyAttempt, BackupAcademyExercise, BackupAccount, BackupBookAnnotationItem,
+        BackupBookAttemptItem, BackupBookProgressItem, BackupBookReviewItem, BackupCoachPlan,
         BackupCoachProfile, BackupCoachSessionLog, BackupDiagnosticTag, BackupEnvelope,
         BackupExportReport, BackupGame, BackupGameAnalysis, BackupGameSource,
         BackupIntelligenceIndex, BackupManifest, BackupMoveAnalysis, BackupPayload, BackupProfile,
@@ -238,6 +239,10 @@ pub(crate) fn compute_counts(p: &BackupPayload) -> BackupRecordCounts {
         academy_attempts: p.academy_attempts.len(),
         coach_plans: p.coach_plans.len(),
         coach_sessions: p.coach_sessions.len(),
+        book_progress_items: p.book_progress.len(),
+        book_annotations: p.book_annotations.len(),
+        book_attempts: p.book_attempts.len(),
+        book_reviews: p.book_reviews.len(),
     }
 }
 
@@ -626,7 +631,7 @@ fn read_payload_from_snapshot(conn: &Connection) -> AppResult<BackupPayload> {
     // 6. Repertórios, nós, arestas, referências e SRS FSRS-5
     if table_exists(conn, "repertoires") {
         let mut st = conn
-            .prepare("SELECT id, name, color, description, root_fen, created_at_ms, updated_at_ms FROM repertoires ORDER BY id ASC")
+            .prepare("SELECT id, name, color, modality_scope, description, root_fen, created_at_ms, updated_at_ms FROM repertoires ORDER BY id ASC")
             .map_err(db_error)?;
         payload.repertoires = st
             .query_map([], |r| {
@@ -634,10 +639,11 @@ fn read_payload_from_snapshot(conn: &Connection) -> AppResult<BackupPayload> {
                     id: r.get(0)?,
                     name: r.get(1)?,
                     color: r.get(2)?,
-                    description: r.get(3)?,
-                    root_fen: r.get(4)?,
-                    created_at_ms: r.get(5)?,
-                    updated_at_ms: r.get(6)?,
+                    modality_scope: r.get(3)?,
+                    description: r.get(4)?,
+                    root_fen: r.get(5)?,
+                    created_at_ms: r.get(6)?,
+                    updated_at_ms: r.get(7)?,
                 })
             })
             .map_err(db_error)?
@@ -977,6 +983,157 @@ fn read_payload_from_snapshot(conn: &Connection) -> AppResult<BackupPayload> {
                     completed: r.get::<_, i64>(6)? != 0,
                     notes: r.get(7)?,
                     logged_at_ms: r.get(8)?,
+                })
+            })
+            .map_err(db_error)?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(db_error)?;
+    }
+
+    // 9. Interactive Books (progresso, notas/variantes pessoais, tentativas e revisões FSRS-5)
+    if table_exists(conn, "book_progress") {
+        let mut st = conn
+            .prepare(
+                "SELECT book_id, read_units_json, completed_unit_ids_json, read_pct,
+                        activities_completed_pct, demonstrated_mastery_pct, retention_pct,
+                        accuracy_pct, avg_solve_ms, total_study_time_sec, attempts_count,
+                        hints_used_count, mastered_concepts_json, deficient_concepts_json,
+                        mastery_status, last_mode, last_unit_id, last_position_id, last_ply,
+                        last_physical_pdf_page, last_printed_page, last_activity_at_ms
+                 FROM book_progress ORDER BY book_id ASC",
+            )
+            .map_err(db_error)?;
+        payload.book_progress = st
+            .query_map([], |r| {
+                Ok(BackupBookProgressItem {
+                    book_id: r.get(0)?,
+                    read_units_json: r.get(1)?,
+                    completed_unit_ids_json: r.get(2)?,
+                    read_pct: r.get(3)?,
+                    activities_completed_pct: r.get(4)?,
+                    demonstrated_mastery_pct: r.get(5)?,
+                    retention_pct: r.get(6)?,
+                    accuracy_pct: r.get(7)?,
+                    avg_solve_ms: r.get(8)?,
+                    total_study_time_sec: r.get(9)?,
+                    attempts_count: r.get(10)?,
+                    hints_used_count: r.get(11)?,
+                    mastered_concepts_json: r.get(12)?,
+                    deficient_concepts_json: r.get(13)?,
+                    mastery_status: r.get(14)?,
+                    last_mode: r.get(15)?,
+                    last_unit_id: r.get(16)?,
+                    last_position_id: r.get(17)?,
+                    last_ply: r.get(18)?,
+                    last_physical_pdf_page: r.get(19)?,
+                    last_printed_page: r.get(20)?,
+                    last_activity_at_ms: r.get(21)?,
+                })
+            })
+            .map_err(db_error)?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(db_error)?;
+    }
+
+    if table_exists(conn, "book_annotations") {
+        let mut st = conn
+            .prepare(
+                "SELECT id, book_id, unit_id, position_id, ply, annotation_layer,
+                        author_label, body, personal_variation_uci, personal_variation_san,
+                        physical_pdf_page, printed_page, created_at_ms, updated_at_ms
+                 FROM book_annotations
+                 WHERE annotation_layer IN ('personal_note', 'personal_variation', 'page_reference')
+                 ORDER BY created_at_ms ASC",
+            )
+            .map_err(db_error)?;
+        payload.book_annotations = st
+            .query_map([], |r| {
+                Ok(BackupBookAnnotationItem {
+                    id: r.get(0)?,
+                    book_id: r.get(1)?,
+                    unit_id: r.get(2)?,
+                    position_id: r.get(3)?,
+                    ply: r.get(4)?,
+                    annotation_layer: r.get(5)?,
+                    author_label: r.get(6)?,
+                    body: r.get(7)?,
+                    personal_variation_uci: r.get(8)?,
+                    personal_variation_san: r.get(9)?,
+                    physical_pdf_page: r.get(10)?,
+                    printed_page: r.get(11)?,
+                    created_at_ms: r.get(12)?,
+                    updated_at_ms: r.get(13)?,
+                })
+            })
+            .map_err(db_error)?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(db_error)?;
+    }
+
+    if table_exists(conn, "book_attempts") {
+        let mut st = conn
+            .prepare(
+                "SELECT book_id, unit_id, exercise_id, study_mode, activity_type,
+                        submitted_move_uci, submitted_line_san, submitted_choice,
+                        submitted_reasoning, passed, score_pct, hints_used, elapsed_ms,
+                        is_unseen_transfer, feedback_verdict, attempted_at_ms
+                 FROM book_attempts ORDER BY id ASC",
+            )
+            .map_err(db_error)?;
+        payload.book_attempts = st
+            .query_map([], |r| {
+                Ok(BackupBookAttemptItem {
+                    book_id: r.get(0)?,
+                    unit_id: r.get(1)?,
+                    exercise_id: r.get(2)?,
+                    study_mode: r.get(3)?,
+                    activity_type: r.get(4)?,
+                    submitted_move_uci: r.get(5)?,
+                    submitted_line_san: r.get(6)?,
+                    submitted_choice: r.get(7)?,
+                    submitted_reasoning: r.get(8)?,
+                    passed: r.get::<_, i64>(9)? != 0,
+                    score_pct: r.get(10)?,
+                    hints_used: r.get(11)?,
+                    elapsed_ms: r.get(12)?,
+                    is_unseen_transfer: r.get::<_, i64>(13)? != 0,
+                    feedback_verdict: r.get(14)?,
+                    attempted_at_ms: r.get(15)?,
+                })
+            })
+            .map_err(db_error)?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(db_error)?;
+    }
+
+    if table_exists(conn, "book_review_schedule") {
+        let mut st = conn
+            .prepare(
+                "SELECT id, book_id, unit_id, exercise_id, concept_tag, source_reason,
+                        srs_state, srs_stability, srs_difficulty, srs_reps, srs_lapses,
+                        srs_due_at_ms, srs_last_review_ms, srs_scheduled_days, srs_algo_version, updated_at_ms
+                 FROM book_review_schedule ORDER BY id ASC",
+            )
+            .map_err(db_error)?;
+        payload.book_reviews = st
+            .query_map([], |r| {
+                Ok(BackupBookReviewItem {
+                    id: r.get(0)?,
+                    book_id: r.get(1)?,
+                    unit_id: r.get(2)?,
+                    exercise_id: r.get(3)?,
+                    concept_tag: r.get(4)?,
+                    source_reason: r.get(5)?,
+                    srs_state: r.get(6)?,
+                    srs_stability: r.get(7)?,
+                    srs_difficulty: r.get(8)?,
+                    srs_reps: r.get(9)?,
+                    srs_lapses: r.get(10)?,
+                    srs_due_at_ms: r.get(11)?,
+                    srs_last_review_ms: r.get(12)?,
+                    srs_scheduled_days: r.get(13)?,
+                    srs_algo_version: r.get(14)?,
+                    updated_at_ms: r.get(15)?,
                 })
             })
             .map_err(db_error)?

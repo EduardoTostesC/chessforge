@@ -184,6 +184,22 @@ impl OpeningBook {
         self.by_pos_key.get(pos_key)
     }
 
+    pub fn entry_count(&self) -> usize {
+        self.entry_count
+    }
+
+    pub fn count_matching_keywords(&self, keywords: &[&str]) -> usize {
+        self.by_moves
+            .values()
+            .filter(|e| {
+                let low = e.full_name.to_ascii_lowercase();
+                keywords
+                    .iter()
+                    .any(|k| low.contains(&k.to_ascii_lowercase()))
+            })
+            .count()
+    }
+
     pub fn lookup_by_fen(&self, fen: &str) -> Option<&OpeningEntry> {
         let pos_key = repertoire_pos_key_from_fen(fen).ok()?;
         self.lookup_by_pos_key(&pos_key)

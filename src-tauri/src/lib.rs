@@ -1,11 +1,15 @@
 pub mod academy;
 pub mod analysis;
 pub mod backup;
+pub mod books;
 pub mod catalog;
 pub mod coach;
+pub mod education;
+pub mod endgames;
 pub mod engine;
 pub mod engines_hub;
 pub mod intelligence;
+pub mod library;
 pub mod normalization;
 pub mod online;
 pub mod openings;
@@ -14,7 +18,9 @@ pub mod persistence;
 pub mod pro_db;
 pub mod profiles;
 pub mod reports;
+pub mod strategy;
 pub mod syzygy;
+pub mod tactics;
 pub mod tournaments;
 
 use std::{
@@ -1128,6 +1134,888 @@ async fn save_competitive_report_to_file(
     .await
 }
 
+// ============================================================================
+// Plataforma Educacional & Pacotes Curriculares (cf-edu-pack-v1)
+// ============================================================================
+
+#[tauri::command]
+async fn list_edu_packages(app: AppHandle) -> AppResult<Vec<education::schema::EduPackageSummary>> {
+    let path = database(&app)?;
+    background(move || education::list_edu_packages(&path)).await
+}
+
+#[tauri::command]
+async fn validate_edu_package_json(
+    raw_json: String,
+) -> AppResult<education::schema::EduValidationReport> {
+    background(move || education::validate_edu_package_json(&raw_json)).await
+}
+
+#[tauri::command]
+async fn import_edu_package_json(
+    app: AppHandle,
+    raw_json: String,
+) -> AppResult<education::schema::EduValidationReport> {
+    let path = database(&app)?;
+    background(move || education::import_edu_package_json(&path, &raw_json)).await
+}
+
+#[tauri::command]
+async fn install_builtin_optional_edu_package(
+    app: AppHandle,
+    package_id: String,
+) -> AppResult<education::schema::EduValidationReport> {
+    let path = database(&app)?;
+    background(move || education::install_builtin_optional_package(&path, &package_id)).await
+}
+
+#[tauri::command]
+async fn uninstall_edu_package(app: AppHandle, package_id: String) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || education::uninstall_edu_package(&path, &package_id)).await
+}
+
+#[tauri::command]
+async fn export_edu_package_template_json(package_id: String) -> AppResult<String> {
+    background(move || education::export_builtin_package_template_json(&package_id)).await
+}
+
+#[tauri::command]
+async fn list_edu_courses(
+    app: AppHandle,
+    domain: Option<String>,
+    level: Option<String>,
+) -> AppResult<Vec<education::schema::EduCourseOverview>> {
+    let path = database(&app)?;
+    background(move || education::list_edu_courses(&path, domain.as_deref(), level.as_deref()))
+        .await
+}
+
+#[tauri::command]
+async fn get_edu_lesson_detail(
+    app: AppHandle,
+    lesson_id: String,
+) -> AppResult<education::schema::EduLessonDetail> {
+    let path = database(&app)?;
+    background(move || education::get_edu_lesson_detail(&path, &lesson_id)).await
+}
+
+#[tauri::command]
+async fn mark_edu_lesson_read(
+    app: AppHandle,
+    lesson_id: String,
+) -> AppResult<education::schema::EduMasteryBreakdown> {
+    let path = database(&app)?;
+    background(move || education::mark_edu_lesson_read(&path, &lesson_id)).await
+}
+
+#[tauri::command]
+async fn save_edu_lesson_notes(
+    app: AppHandle,
+    lesson_id: String,
+    notes: String,
+) -> AppResult<education::schema::EduMasteryBreakdown> {
+    let path = database(&app)?;
+    background(move || education::save_edu_lesson_notes(&path, &lesson_id, &notes)).await
+}
+
+#[tauri::command]
+async fn submit_edu_activity_attempt(
+    app: AppHandle,
+    request: education::schema::SubmitActivityAttemptRequest,
+) -> AppResult<education::schema::SubmitActivityAttemptResult> {
+    let path = database(&app)?;
+    background(move || education::submit_edu_activity_attempt(&path, request)).await
+}
+
+#[tauri::command]
+async fn list_due_edu_reviews(
+    app: AppHandle,
+) -> AppResult<Vec<education::schema::EduLessonOverview>> {
+    let path = database(&app)?;
+    background(move || education::list_due_edu_reviews(&path)).await
+}
+
+#[tauri::command]
+async fn get_diagnostic_questions() -> AppResult<Vec<education::schema::EduDiagnosticQuestion>> {
+    Ok(education::get_diagnostic_assessment_questions())
+}
+
+#[tauri::command]
+async fn submit_diagnostic_assessment(
+    app: AppHandle,
+    answers: Vec<education::schema::EduDiagnosticAnswer>,
+) -> AppResult<education::schema::EduDiagnosticResult> {
+    let path = database(&app)?;
+    background(move || education::submit_diagnostic_assessment(&path, answers)).await
+}
+
+#[tauri::command]
+async fn get_latest_diagnostic_assessment(
+    app: AppHandle,
+) -> AppResult<Option<education::schema::EduDiagnosticResult>> {
+    let path = database(&app)?;
+    background(move || education::get_latest_diagnostic_assessment(&path)).await
+}
+
+// ============================================================================
+// ChessForge Tactical Academy (31 Trilhas, 12 Modos, Ciclos, Lichess Cancelável)
+// ============================================================================
+
+#[tauri::command]
+async fn get_tactical_academy_overview(
+    app: AppHandle,
+    modality: Option<String>,
+) -> AppResult<tactics::schema::TacticalAcademyOverview> {
+    let path = database(&app)?;
+    background(move || tactics::get_tactical_academy_overview(&path, modality.as_deref())).await
+}
+
+#[tauri::command]
+async fn install_offline_tactical_pack(app: AppHandle, pack_id: String) -> AppResult<usize> {
+    let path = database(&app)?;
+    background(move || tactics::tracks::install_offline_tactical_pack(&path, &pack_id)).await
+}
+
+#[tauri::command]
+async fn uninstall_offline_tactical_pack(app: AppHandle, pack_id: String) -> AppResult<usize> {
+    let path = database(&app)?;
+    background(move || tactics::tracks::uninstall_offline_tactical_pack(&path, &pack_id)).await
+}
+
+#[tauri::command]
+async fn import_tactical_lichess_file_cancelable(
+    app: AppHandle,
+    cancel_state: State<'_, academy::lichess_import::TacticalImportCancelState>,
+    file_path: String,
+    filter: academy::lichess_import::LichessImportFilter,
+) -> AppResult<academy::lichess_import::LichessImportReport> {
+    let path = database(&app)?;
+    let flag = cancel_state.reset();
+    background(move || {
+        let rep = academy::lichess_import::import_lichess_puzzles_file_cancelable(
+            &path,
+            std::path::Path::new(&file_path),
+            &filter,
+            Some(flag),
+        )?;
+        let _ = tactics::tracks::sync_tactical_theme_index(&path);
+        Ok(rep)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn import_tactical_lichess_subset_cancelable(
+    app: AppHandle,
+    cancel_state: State<'_, academy::lichess_import::TacticalImportCancelState>,
+    filter: academy::lichess_import::LichessImportFilter,
+) -> AppResult<academy::lichess_import::LichessImportReport> {
+    let path = database(&app)?;
+    let flag = cancel_state.reset();
+    let rep = academy::lichess_import::import_lichess_puzzles_subset_cancelable(
+        &path,
+        filter,
+        Some(flag),
+    )
+    .await?;
+    let path_idx = path.clone();
+    let _ = background(move || tactics::tracks::sync_tactical_theme_index(&path_idx)).await;
+    Ok(rep)
+}
+
+#[tauri::command]
+fn cancel_tactical_import(
+    cancel_state: State<'_, academy::lichess_import::TacticalImportCancelState>,
+) {
+    cancel_state.cancel();
+}
+
+#[tauri::command]
+async fn start_tactical_session(
+    app: AppHandle,
+    request: tactics::schema::StartTacticalSessionRequest,
+) -> AppResult<tactics::schema::TacticalSessionDetail> {
+    let path = database(&app)?;
+    background(move || tactics::start_tactical_session(&path, request)).await
+}
+
+#[tauri::command]
+async fn get_tactical_session(
+    app: AppHandle,
+    session_id: i64,
+) -> AppResult<tactics::schema::TacticalSessionDetail> {
+    let path = database(&app)?;
+    background(move || tactics::get_tactical_session(&path, session_id)).await
+}
+
+#[tauri::command]
+async fn submit_tactical_session_move(
+    app: AppHandle,
+    request: tactics::schema::SubmitTacticalSessionMoveRequest,
+) -> AppResult<tactics::schema::TacticalValidationOutcome> {
+    let path = database(&app)?;
+    background(move || tactics::submit_tactical_session_move(&path, request)).await
+}
+
+#[tauri::command]
+async fn update_tactical_session_status(
+    app: AppHandle,
+    session_id: i64,
+    status: String,
+) -> AppResult<tactics::schema::TacticalSessionDetail> {
+    let path = database(&app)?;
+    background(move || tactics::update_tactical_session_status(&path, session_id, &status)).await
+}
+
+#[tauri::command]
+async fn verify_tactical_alternative_with_engine(
+    app: AppHandle,
+    engine_slot: State<'_, engine::EngineSlot>,
+    exercise_id: i64,
+    candidate_move_uci: String,
+) -> AppResult<tactics::schema::VerifyAlternativeWithEngineResult> {
+    let path = database(&app)?;
+    let slot = engine_slot.inner().clone();
+    background(move || {
+        let conn = persistence::connect(&path)?;
+        let ex = academy::evaluator::load_exercise_by_id(&conn, exercise_id, academy::now_ms())?
+            .ok_or_else(|| "Exercício tático não encontrado.".to_owned())?;
+        drop(conn);
+        tactics::validator::verify_alternative_with_engine(&path, &slot, &ex, &candidate_move_uci)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn create_repetition_set(
+    app: AppHandle,
+    request: tactics::schema::CreateRepetitionSetRequest,
+) -> AppResult<tactics::schema::RepetitionSetSummary> {
+    let path = database(&app)?;
+    background(move || tactics::cycles::create_repetition_set(&path, request)).await
+}
+
+#[tauri::command]
+async fn list_repetition_sets(
+    app: AppHandle,
+) -> AppResult<Vec<tactics::schema::RepetitionSetSummary>> {
+    let path = database(&app)?;
+    background(move || tactics::cycles::list_repetition_sets(&path)).await
+}
+
+#[tauri::command]
+async fn start_next_repetition_cycle(
+    app: AppHandle,
+    set_id: i64,
+) -> AppResult<tactics::schema::RepetitionCycleDetail> {
+    let path = database(&app)?;
+    background(move || tactics::cycles::start_next_repetition_cycle(&path, set_id)).await
+}
+
+#[tauri::command]
+async fn get_repetition_cycle_detail(
+    app: AppHandle,
+    cycle_id: i64,
+) -> AppResult<tactics::schema::RepetitionCycleDetail> {
+    let path = database(&app)?;
+    background(move || tactics::cycles::get_repetition_cycle_detail(&path, cycle_id)).await
+}
+
+#[tauri::command]
+async fn submit_repetition_cycle_attempt(
+    app: AppHandle,
+    request: tactics::schema::SubmitRepetitionCycleAttemptRequest,
+) -> AppResult<tactics::schema::SubmitRepetitionCycleAttemptResult> {
+    let path = database(&app)?;
+    background(move || tactics::cycles::submit_repetition_cycle_attempt(&path, request)).await
+}
+
+#[tauri::command]
+async fn delete_repetition_set(app: AppHandle, set_id: i64) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || tactics::cycles::delete_repetition_set(&path, set_id)).await
+}
+
+#[tauri::command]
+async fn compute_tactical_priorities(
+    app: AppHandle,
+    modality: Option<String>,
+) -> AppResult<Vec<tactics::schema::TacticalPriorityTheme>> {
+    let path = database(&app)?;
+    background(move || tactics::priorities::compute_tactical_priorities(&path, modality.as_deref()))
+        .await
+}
+
+// ============================================================================
+// ChessForge Opening Academy (37 famílias, prática adaptativa, lacunas e pipeline editorial)
+// ============================================================================
+
+#[tauri::command]
+async fn get_opening_academy_overview(
+    app: AppHandle,
+) -> AppResult<openings::academy_schema::OpeningAcademyOverview> {
+    let path = database(&app)?;
+    background(move || openings::academy::get_opening_academy_overview(&path)).await
+}
+
+#[tauri::command]
+async fn get_opening_course_detail(
+    app: AppHandle,
+    slug: String,
+) -> AppResult<openings::academy_schema::OpeningCourseDetail> {
+    let path = database(&app)?;
+    background(move || openings::academy::get_opening_course_detail(&path, &slug)).await
+}
+
+#[tauri::command]
+async fn mark_opening_level_studied(
+    app: AppHandle,
+    slug: String,
+    level: String,
+) -> AppResult<openings::academy_schema::OpeningCourseProgressView> {
+    let path = database(&app)?;
+    background(move || openings::academy::mark_opening_level_studied(&path, &slug, &level)).await
+}
+
+#[tauri::command]
+async fn save_opening_course_notes(
+    app: AppHandle,
+    slug: String,
+    notes: String,
+) -> AppResult<openings::academy_schema::OpeningCourseProgressView> {
+    let path = database(&app)?;
+    background(move || openings::academy::save_opening_course_notes(&path, &slug, &notes)).await
+}
+
+#[tauri::command]
+async fn analyze_repertoire_vs_real_games(
+    app: AppHandle,
+    repertoire_id: i64,
+    generate_srs_cards: bool,
+) -> AppResult<openings::academy_schema::RepertoireComparisonReport> {
+    let path = database(&app)?;
+    background(move || {
+        openings::academy::analyze_repertoire_vs_real_games(
+            &path,
+            repertoire_id,
+            generate_srs_cards,
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+async fn next_opening_practice_prompt(
+    app: AppHandle,
+    request: openings::academy_schema::OpeningPracticeRequest,
+) -> AppResult<openings::academy_schema::OpeningPracticePrompt> {
+    let path = database(&app)?;
+    background(move || openings::academy::next_opening_practice_prompt(&path, request)).await
+}
+
+#[tauri::command]
+async fn submit_opening_practice_move(
+    app: AppHandle,
+    request: openings::academy_schema::SubmitOpeningPracticeMoveRequest,
+) -> AppResult<openings::academy_schema::SubmitOpeningPracticeMoveResult> {
+    let path = database(&app)?;
+    background(move || openings::academy::submit_opening_practice_move(&path, request)).await
+}
+
+#[tauri::command]
+async fn list_opening_editorial_items(
+    app: AppHandle,
+    opening_slug: Option<String>,
+) -> AppResult<Vec<openings::academy_schema::OpeningEditorialItem>> {
+    let path = database(&app)?;
+    background(move || {
+        openings::academy::list_opening_editorial_items(&path, opening_slug.as_deref())
+    })
+    .await
+}
+
+#[tauri::command]
+async fn create_opening_editorial_item(
+    app: AppHandle,
+    request: openings::academy_schema::CreateEditorialItemRequest,
+) -> AppResult<openings::academy_schema::OpeningEditorialItem> {
+    let path = database(&app)?;
+    background(move || openings::academy::create_opening_editorial_item(&path, request)).await
+}
+
+#[tauri::command]
+async fn auto_validate_opening_editorial_item(
+    app: AppHandle,
+    item_id: i64,
+) -> AppResult<openings::academy_schema::OpeningEditorialItem> {
+    let path = database(&app)?;
+    background(move || openings::academy::auto_validate_opening_editorial_item(&path, item_id))
+        .await
+}
+
+#[tauri::command]
+async fn check_opening_editorial_item_with_stockfish(
+    app: AppHandle,
+    engine_slot: State<'_, engine::EngineSlot>,
+    item_id: i64,
+) -> AppResult<openings::academy_schema::OpeningEditorialItem> {
+    let path = database(&app)?;
+    let slot = engine_slot.inner().clone();
+    background(move || {
+        openings::academy::check_opening_editorial_item_with_stockfish(&path, &slot, item_id)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn transition_opening_editorial_status(
+    app: AppHandle,
+    item_id: i64,
+    next_status: String,
+    reviewer_note: String,
+) -> AppResult<openings::academy_schema::OpeningEditorialItem> {
+    let path = database(&app)?;
+    background(move || {
+        openings::academy::transition_opening_editorial_status(
+            &path,
+            item_id,
+            &next_status,
+            &reviewer_note,
+        )
+    })
+    .await
+}
+
+// ============================================================================
+// ChessForge Endgame Academy (40 módulos, 10 modos, Syzygy/Stockfish e integração real)
+// ============================================================================
+
+#[tauri::command]
+async fn get_endgame_academy_overview(
+    app: AppHandle,
+) -> AppResult<endgames::schema::EndgameAcademyOverview> {
+    let path = database(&app)?;
+    background(move || endgames::get_endgame_academy_overview(&path)).await
+}
+
+#[tauri::command]
+async fn get_endgame_module_detail(
+    app: AppHandle,
+    slug: String,
+) -> AppResult<endgames::schema::EndgameModuleDetail> {
+    let path = database(&app)?;
+    background(move || endgames::get_endgame_module_detail(&path, &slug)).await
+}
+
+#[tauri::command]
+async fn complete_endgame_study_step(
+    app: AppHandle,
+    slug: String,
+    step_kind: String,
+) -> AppResult<endgames::schema::EndgameModuleProgressView> {
+    let path = database(&app)?;
+    background(move || endgames::complete_endgame_study_step(&path, &slug, &step_kind)).await
+}
+
+#[tauri::command]
+async fn save_endgame_notes(
+    app: AppHandle,
+    slug: String,
+    notes: String,
+) -> AppResult<endgames::schema::EndgameModuleProgressView> {
+    let path = database(&app)?;
+    background(move || endgames::save_endgame_notes(&path, &slug, &notes)).await
+}
+
+#[tauri::command]
+async fn start_endgame_session(
+    app: AppHandle,
+    request: endgames::schema::StartEndgameSessionRequest,
+) -> AppResult<endgames::schema::EndgameSessionDetail> {
+    let path = database(&app)?;
+    background(move || endgames::start_endgame_session(&path, request)).await
+}
+
+#[tauri::command]
+async fn get_endgame_session(
+    app: AppHandle,
+    session_id: i64,
+) -> AppResult<endgames::schema::EndgameSessionDetail> {
+    let path = database(&app)?;
+    background(move || endgames::get_endgame_session(&path, session_id)).await
+}
+
+#[tauri::command]
+async fn submit_endgame_move(
+    app: AppHandle,
+    engine_slot: State<'_, engine::EngineSlot>,
+    request: endgames::schema::SubmitEndgameMoveRequest,
+) -> AppResult<endgames::schema::EndgameMoveEvaluation> {
+    let path = database(&app)?;
+    let slot = engine_slot.inner().clone();
+    background(move || endgames::submit_endgame_move(&path, &slot, request)).await
+}
+
+#[tauri::command]
+async fn play_endgame_vs_engine_move(
+    app: AppHandle,
+    engine_slot: State<'_, engine::EngineSlot>,
+    request: endgames::schema::PlayEndgameVsEngineRequest,
+) -> AppResult<endgames::schema::PlayEndgameVsEngineResponse> {
+    let path = database(&app)?;
+    let slot = engine_slot.inner().clone();
+    background(move || endgames::play_vs_engine(&path, &slot, request)).await
+}
+
+#[tauri::command]
+async fn analyze_player_endgames(
+    app: AppHandle,
+    auto_generate_exercises: bool,
+) -> AppResult<endgames::schema::PlayerEndgameDiagnosticReport> {
+    let path = database(&app)?;
+    background(move || {
+        endgames::player_analysis::analyze_player_endgames(&path, auto_generate_exercises)
+    })
+    .await
+}
+
+// ============================================================================
+// ChessForge Strategy Academy (28 conceitos, Lab. de Cálculo, Adivinhe o Lance)
+// ============================================================================
+
+#[tauri::command]
+async fn get_strategy_academy_overview(
+    app: AppHandle,
+) -> AppResult<strategy::schema::StrategyAcademyOverview> {
+    let path = database(&app)?;
+    background(move || strategy::get_strategy_academy_overview(&path)).await
+}
+
+#[tauri::command]
+async fn get_strategy_concept_detail(
+    app: AppHandle,
+    slug: String,
+) -> AppResult<strategy::schema::StrategyConceptDetail> {
+    let path = database(&app)?;
+    background(move || strategy::get_strategy_concept_detail(&path, &slug)).await
+}
+
+#[tauri::command]
+async fn complete_strategy_step(
+    app: AppHandle,
+    slug: String,
+    step_kind: String,
+) -> AppResult<strategy::schema::StrategyConceptProgressView> {
+    let path = database(&app)?;
+    background(move || strategy::complete_strategy_step(&path, &slug, &step_kind)).await
+}
+
+#[tauri::command]
+async fn save_strategy_notes(
+    app: AppHandle,
+    slug: String,
+    notes: String,
+) -> AppResult<strategy::schema::StrategyConceptProgressView> {
+    let path = database(&app)?;
+    background(move || strategy::save_strategy_notes(&path, &slug, &notes)).await
+}
+
+#[tauri::command]
+async fn list_calculation_exercises(
+    category: Option<String>,
+) -> AppResult<Vec<strategy::schema::CalculationExerciseItem>> {
+    background(move || strategy::list_calculation_exercises(category.as_deref())).await
+}
+
+#[tauri::command]
+async fn submit_calculation_proposal(
+    app: AppHandle,
+    engine_slot: State<'_, engine::EngineSlot>,
+    request: strategy::schema::SubmitCalculationProposalRequest,
+) -> AppResult<strategy::schema::CalculationProposalResult> {
+    let path = database(&app)?;
+    let slot = engine_slot.inner().clone();
+    background(move || strategy::submit_calculation_proposal(&path, &slot, request)).await
+}
+
+#[tauri::command]
+async fn submit_guess_move(
+    app: AppHandle,
+    engine_slot: State<'_, engine::EngineSlot>,
+    request: strategy::schema::SubmitGuessMoveRequest,
+) -> AppResult<strategy::schema::GuessMoveResult> {
+    let path = database(&app)?;
+    let slot = engine_slot.inner().clone();
+    background(move || strategy::submit_guess_move(&path, &slot, request)).await
+}
+
+#[tauri::command]
+async fn analyze_player_strategy_integration(
+    app: AppHandle,
+) -> AppResult<strategy::schema::StrategyPlayerIntegrationReport> {
+    let path = database(&app)?;
+    background(move || strategy::analyze_player_strategy_integration(&path)).await
+}
+
+// ============================================================================
+// ChessForge Library (Acervo Histórico, Livros de Referência, Biblioteca Privada PDFs,
+// Conversor de Notação com Revisão Humana e Pipeline Editorial)
+// ============================================================================
+
+#[tauri::command]
+async fn search_library_overview(
+    app: AppHandle,
+    request: library::schema::LibrarySearchRequest,
+) -> AppResult<library::schema::LibraryOverview> {
+    let path = database(&app)?;
+    background(move || library::search_library_overview(&path, request)).await
+}
+
+#[tauri::command]
+async fn get_library_game_detail(
+    app: AppHandle,
+    game_id: String,
+) -> AppResult<library::schema::LibraryGameDetail> {
+    let path = database(&app)?;
+    background(move || library::get_library_game_detail(&path, &game_id)).await
+}
+
+#[tauri::command]
+async fn toggle_library_favorite(
+    app: AppHandle,
+    item_kind: String,
+    item_id: String,
+) -> AppResult<bool> {
+    let path = database(&app)?;
+    background(move || library::toggle_library_favorite(&path, &item_kind, &item_id)).await
+}
+
+#[tauri::command]
+async fn update_library_progress(
+    app: AppHandle,
+    request: library::schema::UpdateLibraryProgressRequest,
+) -> AppResult<library::schema::LibraryStudyProgressView> {
+    let path = database(&app)?;
+    background(move || library::update_library_progress(&path, request)).await
+}
+
+#[tauri::command]
+async fn add_library_comment(
+    app: AppHandle,
+    request: library::schema::AddLibraryCommentRequest,
+) -> AppResult<library::schema::LibraryCommentView> {
+    let path = database(&app)?;
+    background(move || library::add_library_comment(&path, request)).await
+}
+
+#[tauri::command]
+async fn submit_library_guess_move(
+    app: AppHandle,
+    request: library::schema::LibraryGuessMoveRequest,
+) -> AppResult<library::schema::LibraryGuessMoveResult> {
+    let path = database(&app)?;
+    background(move || library::submit_library_guess_move(&path, request)).await
+}
+
+#[tauri::command]
+async fn export_library_game_pgn(app: AppHandle, game_id: String) -> AppResult<String> {
+    let path = database(&app)?;
+    background(move || library::export_library_game_pgn(&path, &game_id)).await
+}
+
+#[tauri::command]
+async fn import_private_pdf(
+    app: AppHandle,
+    request: library::schema::ImportPrivatePdfRequest,
+) -> AppResult<library::schema::PrivatePdfView> {
+    let path = database(&app)?;
+    background(move || library::private_pdf::import_private_pdf(&path, request)).await
+}
+
+#[tauri::command]
+async fn list_private_pdfs(app: AppHandle) -> AppResult<Vec<library::schema::PrivatePdfView>> {
+    let path = database(&app)?;
+    background(move || library::private_pdf::list_private_pdfs(&path)).await
+}
+
+#[tauri::command]
+async fn read_private_pdf_base64(app: AppHandle, pdf_id: String) -> AppResult<String> {
+    let path = database(&app)?;
+    background(move || library::private_pdf::read_private_pdf_base64(&path, &pdf_id)).await
+}
+
+#[tauri::command]
+async fn update_private_pdf_state(
+    app: AppHandle,
+    request: library::schema::UpdatePrivatePdfStateRequest,
+) -> AppResult<library::schema::PrivatePdfView> {
+    let path = database(&app)?;
+    background(move || library::private_pdf::update_private_pdf_state(&path, request)).await
+}
+
+#[tauri::command]
+async fn add_private_pdf_link(
+    app: AppHandle,
+    request: library::schema::AddPrivatePdfLinkRequest,
+) -> AppResult<library::schema::PrivatePdfView> {
+    let path = database(&app)?;
+    background(move || library::private_pdf::add_private_pdf_link(&path, request)).await
+}
+
+#[tauri::command]
+async fn delete_private_pdf(app: AppHandle, pdf_id: String) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || library::private_pdf::delete_private_pdf(&path, &pdf_id)).await
+}
+
+#[tauri::command]
+async fn convert_chess_notation(
+    app: AppHandle,
+    request: library::schema::ConvertChessNotationRequest,
+) -> AppResult<library::schema::NotationConversionView> {
+    let path = database(&app)?;
+    background(move || library::notation::convert_chess_notation(&path, request)).await
+}
+
+#[tauri::command]
+async fn approve_notation_conversion(
+    app: AppHandle,
+    conversion_id: i64,
+    edited_pgn: String,
+    reviewer_notes: String,
+) -> AppResult<library::schema::NotationConversionView> {
+    let path = database(&app)?;
+    background(move || {
+        library::notation::approve_notation_conversion(
+            &path,
+            conversion_id,
+            &edited_pgn,
+            &reviewer_notes,
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+async fn import_editorial_pgn_batch(
+    app: AppHandle,
+    input: library::schema::EditorialManifestInput,
+) -> AppResult<library::schema::EditorialBatchImportReport> {
+    let path = database(&app)?;
+    background(move || library::editorial::import_editorial_pgn_batch(&path, input)).await
+}
+
+#[tauri::command]
+async fn list_editorial_packages(
+    app: AppHandle,
+) -> AppResult<Vec<library::schema::EditorialPackageView>> {
+    let path = database(&app)?;
+    background(move || library::editorial::list_editorial_packages(&path)).await
+}
+
+#[tauri::command]
+async fn publish_editorial_package(
+    app: AppHandle,
+    package_id: String,
+) -> AppResult<library::schema::EditorialPackageView> {
+    let path = database(&app)?;
+    background(move || library::editorial::publish_editorial_package(&path, &package_id)).await
+}
+
+#[tauri::command]
+async fn list_books_shelf_overview(
+    app: AppHandle,
+    filter: books::schema::BooksShelfFilter,
+) -> AppResult<books::schema::BooksShelfOverview> {
+    let path = database(&app)?;
+    background(move || books::list_books_shelf_overview(&path, filter)).await
+}
+
+#[tauri::command]
+async fn get_book_detail(
+    app: AppHandle,
+    book_id: String,
+) -> AppResult<books::schema::BookDetailView> {
+    let path = database(&app)?;
+    background(move || books::get_book_detail(&path, &book_id)).await
+}
+
+#[tauri::command]
+async fn toggle_book_favorite(app: AppHandle, book_id: String) -> AppResult<bool> {
+    let path = database(&app)?;
+    background(move || books::toggle_book_favorite(&path, &book_id)).await
+}
+
+#[tauri::command]
+async fn set_book_installed(
+    app: AppHandle,
+    book_id: String,
+    installed: bool,
+) -> AppResult<books::schema::BookSummaryView> {
+    let path = database(&app)?;
+    background(move || books::set_book_installed(&path, &book_id, installed)).await
+}
+
+#[tauri::command]
+async fn export_demo_book_pack_json(book_id: Option<String>) -> AppResult<String> {
+    background(move || books::export_demo_book_pack_json(book_id.as_deref())).await
+}
+
+#[tauri::command]
+async fn import_book_pack_json(
+    app: AppHandle,
+    raw_json: String,
+) -> AppResult<books::schema::BookImportJobView> {
+    let path = database(&app)?;
+    background(move || books::import_book_pack_json(&path, &raw_json)).await
+}
+
+#[tauri::command]
+async fn save_book_checkpoint(
+    app: AppHandle,
+    req: books::schema::SaveBookCheckpointRequest,
+) -> AppResult<books::schema::BookProgressView> {
+    let path = database(&app)?;
+    background(move || books::save_book_checkpoint(&path, req)).await
+}
+
+#[tauri::command]
+async fn add_book_annotation(
+    app: AppHandle,
+    req: books::schema::AddBookAnnotationRequest,
+) -> AppResult<books::schema::BookAnnotationView> {
+    let path = database(&app)?;
+    background(move || books::add_book_annotation(&path, req)).await
+}
+
+#[tauri::command]
+async fn link_book_pdf_and_page(
+    app: AppHandle,
+    req: books::schema::LinkBookPdfAndPageRequest,
+) -> AppResult<books::schema::BookPageReferenceView> {
+    let path = database(&app)?;
+    background(move || books::link_book_pdf_and_page(&path, req)).await
+}
+
+#[tauri::command]
+async fn submit_book_attempt(
+    app: AppHandle,
+    req: books::schema::SubmitBookAttemptRequest,
+) -> AppResult<books::schema::SubmitBookAttemptResult> {
+    let path = database(&app)?;
+    background(move || books::submit_book_attempt(&path, req)).await
+}
+
+#[tauri::command]
+async fn list_book_review_queue(
+    app: AppHandle,
+    book_id: Option<String>,
+) -> AppResult<Vec<books::schema::BookReviewItemView>> {
+    let path = database(&app)?;
+    background(move || books::list_book_review_queue(&path, book_id.as_deref())).await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let shutdown_started = AtomicBool::new(false);
@@ -1138,6 +2026,7 @@ pub fn run() {
         .manage(engine_slot)
         .manage(analysis_queue)
         .manage(online::SyncState::default())
+        .manage(academy::lichess_import::TacticalImportCancelState::default())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             get_platform_info,
@@ -1241,7 +2130,98 @@ pub fn run() {
             save_syzygy_settings,
             probe_syzygy_position,
             generate_competitive_report,
-            save_competitive_report_to_file
+            save_competitive_report_to_file,
+            list_edu_packages,
+            validate_edu_package_json,
+            import_edu_package_json,
+            install_builtin_optional_edu_package,
+            uninstall_edu_package,
+            export_edu_package_template_json,
+            list_edu_courses,
+            get_edu_lesson_detail,
+            mark_edu_lesson_read,
+            save_edu_lesson_notes,
+            submit_edu_activity_attempt,
+            list_due_edu_reviews,
+            get_diagnostic_questions,
+            submit_diagnostic_assessment,
+            get_latest_diagnostic_assessment,
+            get_tactical_academy_overview,
+            install_offline_tactical_pack,
+            uninstall_offline_tactical_pack,
+            import_tactical_lichess_file_cancelable,
+            import_tactical_lichess_subset_cancelable,
+            cancel_tactical_import,
+            start_tactical_session,
+            get_tactical_session,
+            submit_tactical_session_move,
+            update_tactical_session_status,
+            verify_tactical_alternative_with_engine,
+            create_repetition_set,
+            list_repetition_sets,
+            start_next_repetition_cycle,
+            get_repetition_cycle_detail,
+            submit_repetition_cycle_attempt,
+            delete_repetition_set,
+            compute_tactical_priorities,
+            get_opening_academy_overview,
+            get_opening_course_detail,
+            mark_opening_level_studied,
+            save_opening_course_notes,
+            analyze_repertoire_vs_real_games,
+            next_opening_practice_prompt,
+            submit_opening_practice_move,
+            list_opening_editorial_items,
+            create_opening_editorial_item,
+            auto_validate_opening_editorial_item,
+            check_opening_editorial_item_with_stockfish,
+            transition_opening_editorial_status,
+            get_endgame_academy_overview,
+            get_endgame_module_detail,
+            complete_endgame_study_step,
+            save_endgame_notes,
+            start_endgame_session,
+            get_endgame_session,
+            submit_endgame_move,
+            play_endgame_vs_engine_move,
+            analyze_player_endgames,
+            get_strategy_academy_overview,
+            get_strategy_concept_detail,
+            complete_strategy_step,
+            save_strategy_notes,
+            list_calculation_exercises,
+            submit_calculation_proposal,
+            submit_guess_move,
+            analyze_player_strategy_integration,
+            search_library_overview,
+            get_library_game_detail,
+            toggle_library_favorite,
+            update_library_progress,
+            add_library_comment,
+            submit_library_guess_move,
+            export_library_game_pgn,
+            import_private_pdf,
+            list_private_pdfs,
+            read_private_pdf_base64,
+            update_private_pdf_state,
+            add_private_pdf_link,
+            delete_private_pdf,
+            convert_chess_notation,
+            approve_notation_conversion,
+            import_editorial_pgn_batch,
+            list_editorial_packages,
+            publish_editorial_package,
+            list_books_shelf_overview,
+            get_book_detail,
+            toggle_book_favorite,
+            set_book_installed,
+            export_demo_book_pack_json,
+            import_book_pack_json,
+            save_book_checkpoint,
+            add_book_annotation,
+            link_book_pdf_and_page,
+            submit_book_attempt,
+            list_book_review_queue
         ])
         .build(tauri::generate_context!())
         .expect("Falha ao iniciar ChessForge")

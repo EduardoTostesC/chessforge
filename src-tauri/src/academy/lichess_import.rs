@@ -6,10 +6,33 @@ use std::{
     fs::File,
     io::{self, BufRead, BufReader, Read},
     path::Path,
-    sync::mpsc,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc, Arc,
+    },
     thread,
     time::Duration,
 };
+
+#[derive(Clone, Default)]
+pub struct TacticalImportCancelState {
+    cancelled: Arc<AtomicBool>,
+}
+
+impl TacticalImportCancelState {
+    pub fn reset(&self) -> Arc<AtomicBool> {
+        self.cancelled.store(false, Ordering::SeqCst);
+        self.cancelled.clone()
+    }
+
+    pub fn cancel(&self) {
+        self.cancelled.store(true, Ordering::SeqCst);
+    }
+
+    pub fn is_cancelled(&self) -> bool {
+        self.cancelled.load(Ordering::SeqCst)
+    }
+}
 
 use crate::{
     analysis::pgn_parser::{move_to_san, move_to_standard_uci},
@@ -101,6 +124,15 @@ pub fn import_lichess_puzzles_file(
     file_path: &Path,
     filter: &LichessImportFilter,
 ) -> AppResult<LichessImportReport> {
+    import_lichess_puzzles_file_cancelable(db_path, file_path, filter, None)
+}
+
+pub fn import_lichess_puzzles_file_cancelable(
+    db_path: &Path,
+    file_path: &Path,
+    filter: &LichessImportFilter,
+    cancel_flag: Option<Arc<AtomicBool>>,
+) -> AppResult<LichessImportReport> {
     if !file_path.exists() {
         return Err("Arquivo local de puzzles não encontrado.".into());
     }
@@ -116,36 +148,46 @@ pub fn import_lichess_puzzles_file(
     if is_zst {
         let decoder = StreamingDecoder::new(BufReader::with_capacity(64 * 1024, file))
             .map_err(|e| format!("Falha ao iniciar decodificador Zstandard (.zst): {e}"))?;
-        import_from_reader(
+        import_from_reader_cancelable(
             db_path,
             BufReader::with_capacity(64 * 1024, decoder),
             "local_file",
             &source_ref,
             "lichess-db-local-zst",
             filter,
+            cancel_flag.as_deref(),
         )
     } else {
-        import_from_reader(
+        import_from_reader_cancelable(
             db_path,
             BufReader::with_capacity(64 * 1024, file),
             "local_file",
             &source_ref,
             "lichess-db-local-csv",
             filter,
+            cancel_flag.as_deref(),
         )
     }
 }
 
 /// Baixa por streaming apenas um **subconjunto limitado** diretamente de
 /// `https://database.lichess.org/lichess_db_puzzle.csv.zst`, interrompendo o download assim que
-/// a cota solicitada (`max_puzzles`) ou o teto de segurança (32 MiB) for atingido.
+/// a cota solicitada (`max_puzzles`), o teto de segurança (32 MiB) ou cancelamento for acionado.
 /// Ideal para desktop e Android sem exigir um arquivo completo de centenas de MB.
 pub async fn import_lichess_puzzles_subset(
     db_path: &Path,
     filter: LichessImportFilter,
 ) -> AppResult<LichessImportReport> {
+    import_lichess_puzzles_subset_cancelable(db_path, filter, None).await
+}
+
+pub async fn import_lichess_puzzles_subset_cancelable(
+    db_path: &Path,
+    filter: LichessImportFilter,
+    cancel_flag: Option<Arc<AtomicBool>>,
+) -> AppResult<LichessImportReport> {
     let client = reqwest::Client::builder()
-        .user_agent("ChessForge/0.4.1 (https://github.com/EduardoTostesC/chessforge)")
+        .user_agent("ChessForge/1.0.0-rc.1 (https://github.com/EduardoTostesC/chessforge)")
         .connect_timeout(Duration::from_secs(15))
         .timeout(Duration::from_secs(120))
         .build()
@@ -176,6 +218,7 @@ pub async fn import_lichess_puzzles_subset(
     let (tx, rx) = mpsc::sync_channel::<Vec<u8>>(8);
     let db_owned = db_path.to_path_buf();
     let version_clone = dataset_version.clone();
+    let worker_cancel = cancel_flag.clone();
 
     let worker = thread::spawn(move || -> AppResult<LichessImportReport> {
         let reader = ChannelReader {
@@ -185,13 +228,14 @@ pub async fn import_lichess_puzzles_subset(
         };
         let decoder = StreamingDecoder::new(BufReader::with_capacity(64 * 1024, reader))
             .map_err(|e| format!("Falha ao decodificar fluxo Zstandard do Lichess: {e}"))?;
-        import_from_reader(
+        import_from_reader_cancelable(
             &db_owned,
             BufReader::with_capacity(64 * 1024, decoder),
             "remote_subset",
             LICHESS_PUZZLES_DOWNLOAD_URL,
             &version_clone,
             &filter,
+            worker_cancel.as_deref(),
         )
     });
 
@@ -201,6 +245,12 @@ pub async fn import_lichess_puzzles_subset(
         .await
         .map_err(|e| format!("Erro durante streaming da base Lichess: {e}"))?
     {
+        if cancel_flag
+            .as_ref()
+            .is_some_and(|flag| flag.load(Ordering::SeqCst))
+        {
+            break;
+        }
         total_bytes = total_bytes.saturating_add(chunk.len() as u64);
         if tx.send(chunk.to_vec()).is_err() {
             // O leitor já atingiu a cota de subconjunto solicitada e fechou o canal!
@@ -246,11 +296,31 @@ impl Read for ChannelReader {
 /// arquivos `.csv`/`.csv.zst` locais quanto para downloads remotos de subconjuntos e testes.
 pub fn import_from_reader<R: BufRead>(
     db_path: &Path,
+    reader: R,
+    source_mode: &str,
+    source_ref: &str,
+    dataset_version: &str,
+    filter: &LichessImportFilter,
+) -> AppResult<LichessImportReport> {
+    import_from_reader_cancelable(
+        db_path,
+        reader,
+        source_mode,
+        source_ref,
+        dataset_version,
+        filter,
+        None,
+    )
+}
+
+pub fn import_from_reader_cancelable<R: BufRead>(
+    db_path: &Path,
     mut reader: R,
     source_mode: &str,
     source_ref: &str,
     dataset_version: &str,
     filter: &LichessImportFilter,
+    cancel_flag: Option<&AtomicBool>,
 ) -> AppResult<LichessImportReport> {
     let max_puzzles = filter.max_puzzles.clamp(1, 25_000);
     let max_scan = filter.max_scan_rows.clamp(max_puzzles, 500_000);
@@ -262,6 +332,7 @@ pub fn import_from_reader<R: BufRead>(
     let mut imported = 0usize;
     let mut skipped = 0usize;
     let mut invalid = 0usize;
+    let mut was_cancelled = false;
     let mut batch: Vec<ParsedLichessPuzzle> = Vec::with_capacity(BATCH_COMMIT_SIZE);
 
     let normalized_themes: Vec<String> = filter
@@ -278,6 +349,10 @@ pub fn import_from_reader<R: BufRead>(
 
     let mut is_first_line = true;
     loop {
+        if cancel_flag.is_some_and(|flag| flag.load(Ordering::SeqCst)) {
+            was_cancelled = true;
+            break;
+        }
         line_buf.clear();
         let read_res = reader.read_line(&mut line_buf);
         let bytes = match read_res {
@@ -334,11 +409,21 @@ pub fn import_from_reader<R: BufRead>(
 
     let finished = now_ms();
     let filter_json = serde_json::to_string(filter).unwrap_or_else(|_| "{}".into());
+    let run_status = if was_cancelled {
+        "partial"
+    } else {
+        "completed"
+    };
+    let cancel_msg = if was_cancelled {
+        "Importação cancelada pelo usuário — lotes já confirmados foram preservados."
+    } else {
+        ""
+    };
     conn.execute(
         "INSERT INTO academy_import_runs (
             source_mode, source_ref, dataset_version, scanned_rows, imported_rows,
             skipped_rows, invalid_rows, filter_json, status, error_message, started_at_ms, finished_at_ms
-         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'completed', '', ?9, ?10)",
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
         params![
             source_mode,
             source_ref,
@@ -348,6 +433,8 @@ pub fn import_from_reader<R: BufRead>(
             skipped as i64,
             invalid as i64,
             filter_json,
+            run_status,
+            cancel_msg,
             started,
             finished,
         ],
@@ -364,7 +451,7 @@ pub fn import_from_reader<R: BufRead>(
         imported_rows: imported,
         skipped_rows: skipped,
         invalid_rows: invalid,
-        status: "completed".to_owned(),
+        status: run_status.to_owned(),
         license: LICHESS_PUZZLES_LICENSE.to_owned(),
         attribution: format!(
             "Lichess Puzzle Database ({LICHESS_PUZZLES_LICENSE} — {LICHESS_PUZZLES_SOURCE_URL})"

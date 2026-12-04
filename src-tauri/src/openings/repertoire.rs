@@ -30,6 +30,24 @@ pub struct BoardMarking {
     pub color: String,
 }
 
+fn default_modality_scope() -> String {
+    "all".to_owned()
+}
+
+pub fn normalize_modality_scope(raw: Option<&str>) -> AppResult<String> {
+    let val = raw.unwrap_or("all").trim().to_ascii_lowercase();
+    if val.is_empty() {
+        return Ok("all".to_owned());
+    }
+    match val.as_str() {
+        "all" | "blitz" | "rapid" | "classical" => Ok(val),
+        _ => Err(
+            "Modalidade do repertório inválida (use 'all', 'blitz', 'rapid' ou 'classical')."
+                .into(),
+        ),
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RepertoireSummary {
@@ -37,6 +55,8 @@ pub struct RepertoireSummary {
     pub profile_id: Option<i64>,
     pub name: String,
     pub color: String,
+    #[serde(default = "default_modality_scope")]
+    pub modality_scope: String,
     pub description: String,
     pub root_fen: String,
     pub node_count: usize,
@@ -53,6 +73,8 @@ pub struct RepertoireInput {
     pub profile_id: Option<i64>,
     pub name: String,
     pub color: String,
+    #[serde(default)]
+    pub modality_scope: Option<String>,
     #[serde(default)]
     pub description: String,
     pub root_fen: Option<String>,
@@ -121,7 +143,7 @@ pub fn list_repertoires(path: &Path) -> AppResult<Vec<RepertoireSummary>> {
     let conn = connect(path)?;
     let mut stmt = conn
         .prepare(
-            "SELECT r.id, r.profile_id, r.name, r.color, r.description, r.root_fen,
+            "SELECT r.id, r.profile_id, r.name, r.color, r.modality_scope, r.description, r.root_fen,
                     (SELECT COUNT(*) FROM repertoire_nodes n WHERE n.repertoire_id = r.id),
                     (SELECT COUNT(*) FROM repertoire_edges e WHERE e.repertoire_id = r.id),
                     (SELECT COUNT(*) FROM repertoire_reference_games g WHERE g.repertoire_id = r.id),
@@ -137,13 +159,14 @@ pub fn list_repertoires(path: &Path) -> AppResult<Vec<RepertoireSummary>> {
                 profile_id: row.get(1)?,
                 name: row.get(2)?,
                 color: row.get(3)?,
-                description: row.get(4)?,
-                root_fen: row.get(5)?,
-                node_count: row.get::<_, i64>(6)? as usize,
-                edge_count: row.get::<_, i64>(7)? as usize,
-                reference_count: row.get::<_, i64>(8)? as usize,
-                created_at_ms: row.get(9)?,
-                updated_at_ms: row.get(10)?,
+                modality_scope: row.get(4)?,
+                description: row.get(5)?,
+                root_fen: row.get(6)?,
+                node_count: row.get::<_, i64>(7)? as usize,
+                edge_count: row.get::<_, i64>(8)? as usize,
+                reference_count: row.get::<_, i64>(9)? as usize,
+                created_at_ms: row.get(10)?,
+                updated_at_ms: row.get(11)?,
             })
         })
         .map_err(db_error)?;
@@ -162,6 +185,7 @@ pub fn save_repertoire(path: &Path, input: RepertoireInput) -> AppResult<Reperto
     if !matches!(input.color.as_str(), "white" | "black") {
         return Err("Cor do repertório inválida (use 'white' ou 'black').".into());
     }
+    let modality_scope = normalize_modality_scope(input.modality_scope.as_deref())?;
     let root_fen = input
         .root_fen
         .as_deref()
@@ -180,12 +204,13 @@ pub fn save_repertoire(path: &Path, input: RepertoireInput) -> AppResult<Reperto
     let rep_id = if let Some(id) = input.id {
         tx.execute(
             "UPDATE repertoires
-             SET profile_id = ?1, name = ?2, color = ?3, description = ?4, updated_at_ms = ?5
-             WHERE id = ?6",
+             SET profile_id = ?1, name = ?2, color = ?3, modality_scope = ?4, description = ?5, updated_at_ms = ?6
+             WHERE id = ?7",
             params![
                 input.profile_id,
                 name,
                 input.color,
+                modality_scope,
                 input.description.trim(),
                 now,
                 id
@@ -195,12 +220,13 @@ pub fn save_repertoire(path: &Path, input: RepertoireInput) -> AppResult<Reperto
         id
     } else {
         tx.execute(
-            "INSERT INTO repertoires (profile_id, name, color, description, root_fen, created_at_ms, updated_at_ms)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
+            "INSERT INTO repertoires (profile_id, name, color, modality_scope, description, root_fen, created_at_ms, updated_at_ms)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)",
             params![
                 input.profile_id,
                 name,
                 input.color,
+                modality_scope,
                 input.description.trim(),
                 root_fen,
                 now

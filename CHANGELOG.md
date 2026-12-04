@@ -4,6 +4,34 @@ Todas as alterações relevantes do ChessForge estão registradas neste document
 
 ---
 
+## [Não publicado — evolução sobre `1.0.0-rc.1` (`SQLite v18`)] — 2026-12-02 a 2026-12-04
+
+### Adicionado
+- **Consolidação de Contexto, Governança Documental e Blindagem Git/CI (`2026-12-04`):**
+  - Sincronização integral de [PROJECT_STATE.md](PROJECT_STATE.md), [HANDOFF.md](HANDOFF.md), [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), [ROADMAP.md](ROADMAP.md), [TESTING.md](TESTING.md), [PLATFORM_PARITY.md](PLATFORM_PARITY.md) e [README.md](README.md) com o estado real verificado (`SQLite v18`, 14 módulos).
+  - Blindagem preventiva em [`.gitignore`](.gitignore) contra inclusão acidental de PDFs comerciais/privados (`*.pdf`, `private_library_pdfs/`), bancos SQLite pessoais (`*.sqlite*`, `*.db`), backups `.cfbackup`, chaves criptográficas e temporários.
+  - Alinhamento de permissão executável (`100755`) em `src-tauri/gen/android/gradlew` e nomeação dinâmica de versão em [`.github/workflows/android.yml`](.github/workflows/android.yml).
+- **ChessForge Interactive Books — Complemento 16-A (migração SQLite `v18`, `2026-12-03`):**
+  - Aba independente **`Livros`** (coexistindo com **`Biblioteca`**, totalizando **14 módulos** no Windows x64 e Android `arm64-v8a`) com busca, filtros, ordenação e favoritos nas **11 categorias obrigatórias** (`Fundamentos`, `Aberturas`, `Táticas`, `Combinações`, `Meio-jogo`, `Estratégia`, `Ataque`, `Defesa`, `Finais`, `Partidas de mestres`, `Preparação competitiva`).
+  - **4 modalidades independentes de estudo:** `Modo 1 — Leitura acompanhada` (lado a lado no Windows e painéis alternáveis no Android com PDF pessoal anti-DRM), `Modo 2 — Curso interativo`, `Modo 3 — Treinamento` (ocultando soluções e avaliações durante tentativas) e `Modo 4 — Revisão` integrada ao **FSRS-5**.
+  - **Leitor Enxadrístico Interativo completo:** navegação lance a lance, autoplay (`0.5x`/`1x`/`2x`), troca de variantes, setas pedagógicas, casas destacadas, identificação de peças, Stockfish MultiPV sob demanda, exploração livre não destrutiva e gravação de variantes pessoais separadas.
+  - **20 tipos de unidades pedagógicas** com critérios específicos de avaliação, **5 camadas explícitas de atribuição**, rastreamento honesto de metadados FEN ausentes (`missing_fen_fields_json`), pacotes portáveis **`cf-book-pack-v1`**, recomendações cruzadas com as partidas do jogador (`ownership != 'opponent'`) e transporte criptografado via `cf-backup-v1` (`v18`).
+- **ChessForge Library — Prompt 16 (migração SQLite `v17`, `2026-12-03`):**
+  - Acervo pesquisável com **12 Grandes Mestres prioritários** (12 obras-primas iniciais 100% reais + meta editorial de ~825 partidas), **4 estudos clássicos** (Saavedra, Réti, Lucena, Philidor) e **14 livros de referência** com análise jurisdicional vida+70 (Project Gutenberg `#33870` e `#5614`).
+  - **Biblioteca Privada de PDFs locais** (`private_local_only`, recusa automática anti-DRM `/Encrypt`), **Conversor de Notação** (algébrica, figurinhas e descritiva histórica EN/PT com revisão humana obrigatória) e **Pipeline Editorial** com manifesto SHA-256 e travas contra vazamento privado ou falsa atribuição.
+- **ChessForge Strategy Academy — Prompt 15 (migração SQLite `v16`, `2026-12-02`):**
+  - Aba própria **`Meio-jogo`** com **28 conceitos originais em `pt-BR`**, **28 partidas modelo** no modo **Adivinhe o Lance** (diferenciando 5 categorias de decisão) e **Laboratório de Cálculo** em **9 categorias** (incluindo cálculo sem mover peças e variantes livres SAN/UCI sem restringir à única PV da engine).
+- **ChessForge Endgame Academy — Prompt 14 (migração SQLite `v15`, `2026-12-02`):**
+  - Aba própria **`Finais`** com **40 módulos** em 4 níveis (incluindo Saavedra `c8=T!` e Réti `Rg7!`), **10 modos de estudo**, integração **Syzygy** (WDL/DTZ/Mate/50 lances) com fallback transparente Stockfish e conversão automática dos finais reais do jogador.
+- **ChessForge Opening Academy — Prompt 13 (migração SQLite `v14`, `2026-12-02`):**
+  - Aba própria **`Aberturas`** com **37 famílias obrigatórias** e subvariantes nomeadas sobre `lichess-org/chess-openings` (`CC0-1.0`), dupla validação (`cozy-chess` + `chess.js`), repertórios por modalidade, detecção de lacunas planejado vs. real, prática adaptativa em 3 políticas com **FSRS-5** e pipeline editorial.
+- **ChessForge Tactical Academy — Prompt 12 (migração SQLite `v13`, `2026-12-02`):**
+  - Aba própria **`Táticas`** com **31 trilhas progressivas**, **12 modos persistentes**, ciclos de repetição intensiva (50–500+) separando posições conhecidas vs. inéditas, importador Lichess CC0 cancelável e 3 pacotes offline leves.
+- **Plataforma Educacional & Academia Profissional — Prompt 11 (migração SQLite `v12`, `2026-12-02`):**
+  - Arquitetura curricular reutilizável (`Cursos → Módulos → Capítulos → Lições`), pacotes versionados **`cf-edu-pack-v1`** (SHA-256 + `cozy-chess`), **12 tipos pedagógicos de atividade**, política rigorosa de domínio em 4 pilares (leitura isolada limitada a `<= 15%`) e avaliação diagnóstica orientativa sem bloqueios.
+
+---
+
 ## [1.0.0-rc.1] — 2026-12-01 *(Release Candidata — aguardando autorização para 1.0.0 definitiva)*
 
 ### Adicionado

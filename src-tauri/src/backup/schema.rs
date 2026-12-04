@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 pub const BACKUP_FORMAT_VERSION: &str = "cf-backup-v1";
-pub const CURRENT_SCHEMA_VERSION: i32 = 11;
+pub const CURRENT_SCHEMA_VERSION: i32 = 18;
 pub const MIN_COMPATIBLE_SCHEMA: i32 = 6;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -32,6 +32,14 @@ pub struct BackupRecordCounts {
     pub academy_attempts: usize,
     pub coach_plans: usize,
     pub coach_sessions: usize,
+    #[serde(default)]
+    pub book_progress_items: usize,
+    #[serde(default)]
+    pub book_annotations: usize,
+    #[serde(default)]
+    pub book_attempts: usize,
+    #[serde(default)]
+    pub book_reviews: usize,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -326,12 +334,18 @@ pub struct BackupDiagnosticTag {
     pub intel_version: String,
 }
 
+fn default_backup_modality_scope() -> String {
+    "all".to_owned()
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BackupRepertoire {
     pub id: i64,
     pub name: String,
     pub color: String,
+    #[serde(default = "default_backup_modality_scope")]
+    pub modality_scope: String,
     pub description: String,
     pub root_fen: String,
     pub created_at_ms: i64,
@@ -541,6 +555,94 @@ pub struct BackupCoachSessionLog {
     pub logged_at_ms: i64,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupBookProgressItem {
+    pub book_id: String,
+    pub read_units_json: String,
+    pub completed_unit_ids_json: String,
+    pub read_pct: f64,
+    pub activities_completed_pct: f64,
+    pub demonstrated_mastery_pct: f64,
+    pub retention_pct: f64,
+    pub accuracy_pct: f64,
+    pub avg_solve_ms: i64,
+    pub total_study_time_sec: i64,
+    pub attempts_count: i64,
+    pub hints_used_count: i64,
+    pub mastered_concepts_json: String,
+    pub deficient_concepts_json: String,
+    pub mastery_status: String,
+    pub last_mode: String,
+    pub last_unit_id: String,
+    pub last_position_id: String,
+    pub last_ply: i64,
+    pub last_physical_pdf_page: i64,
+    pub last_printed_page: String,
+    pub last_activity_at_ms: i64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupBookAnnotationItem {
+    pub id: String,
+    pub book_id: String,
+    pub unit_id: String,
+    pub position_id: String,
+    pub ply: i64,
+    pub annotation_layer: String,
+    pub author_label: String,
+    pub body: String,
+    pub personal_variation_uci: String,
+    pub personal_variation_san: String,
+    pub physical_pdf_page: Option<i64>,
+    pub printed_page: String,
+    pub created_at_ms: i64,
+    pub updated_at_ms: i64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupBookAttemptItem {
+    pub book_id: String,
+    pub unit_id: String,
+    pub exercise_id: String,
+    pub study_mode: String,
+    pub activity_type: String,
+    pub submitted_move_uci: String,
+    pub submitted_line_san: String,
+    pub submitted_choice: String,
+    pub submitted_reasoning: String,
+    pub passed: bool,
+    pub score_pct: f64,
+    pub hints_used: i64,
+    pub elapsed_ms: i64,
+    pub is_unseen_transfer: bool,
+    pub feedback_verdict: String,
+    pub attempted_at_ms: i64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupBookReviewItem {
+    pub id: String,
+    pub book_id: String,
+    pub unit_id: String,
+    pub exercise_id: String,
+    pub concept_tag: String,
+    pub source_reason: String,
+    pub srs_state: String,
+    pub srs_stability: f64,
+    pub srs_difficulty: f64,
+    pub srs_reps: i64,
+    pub srs_lapses: i64,
+    pub srs_due_at_ms: i64,
+    pub srs_last_review_ms: Option<i64>,
+    pub srs_scheduled_days: f64,
+    pub srs_algo_version: String,
+    pub updated_at_ms: i64,
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BackupPayload {
@@ -588,6 +690,14 @@ pub struct BackupPayload {
     pub coach_plans: Vec<BackupCoachPlan>,
     #[serde(default)]
     pub coach_sessions: Vec<BackupCoachSessionLog>,
+    #[serde(default)]
+    pub book_progress: Vec<BackupBookProgressItem>,
+    #[serde(default)]
+    pub book_annotations: Vec<BackupBookAnnotationItem>,
+    #[serde(default)]
+    pub book_attempts: Vec<BackupBookAttemptItem>,
+    #[serde(default)]
+    pub book_reviews: Vec<BackupBookReviewItem>,
 }
 
 #[derive(Clone, Debug, Serialize)]

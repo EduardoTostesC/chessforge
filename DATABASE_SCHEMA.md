@@ -75,3 +75,74 @@ Qualquer entrada corrompida (JSON inválido em `lines_json`) é removida automat
 | `tournaments`, `tournament_prep_items`, `tournament_rounds` | Cadastro de torneios, checklist pré-torneio gerado por evidências reais e acompanhamento/revisão pós-rodada |
 | `opponent_profiles`, `opponent_game_links` | Perfis de adversários vinculados exclusivamente a partidas `games.ownership = 'opponent'`, mantendo isolamento total das métricas pessoais |
 | `configured_engines`, `syzygy_settings` | Cadastro máquina-local de múltiplas engines UCI (com perfis de recursos, `UCI_Elo` e `Skill Level`) e pastas locais de tablebases Syzygy (`.rtbw`/`.rtbz`) |
+
+### Migração v12 — Plataforma Educacional & Academia Profissional (`012_educational_academy_platform.sql`)
+
+| Tabela / Índice | Responsabilidade |
+| --- | --- |
+| `edu_packages` | Registro de pacotes curriculares versionados (`cf-edu-pack-v1`): manifesto, versão SemVer, domínio, autor, licença, origem, idioma, nível, `review_status`, `content_sha256`, tamanho em bytes, flag `is_optional` e `is_installed` |
+| `edu_courses`, `edu_modules`, `edu_chapters`, `edu_lessons` | Hierarquia educacional completa armazenando objetivos pedagógicos, pré-requisitos orientativos, explicação `pt-BR`, diagramas FEN, exemplos PGN, árvore de variantes, atividades (todos os 12 tipos), referências bibliográficas e status de revisão editorial |
+| `edu_lesson_progress` | Progresso e domínio de 4 pilares por `lesson_id` (`read_completed`, acertos/tentativas regulares, independência de dicas, acertos em posições inéditas, estado **FSRS-5** completo e `user_notes`). **Sem `ON DELETE CASCADE`** para `edu_lessons`, garantindo preservação total em atualizações ou desinstalações de pacotes |
+| `edu_activity_attempts` | Histórico completo de tentativas avaliadas por atividade (`activity_kind`, `is_unseen`, `passed`, `used_hint`, `submitted_answer`, `elapsed_ms`, `score_pct`, `attempted_at_ms`), também preservado independentemente do ciclo de vida do pacote |
+| `edu_diagnostic_assessments` | Avaliações diagnósticas iniciais recomendando nível inicial por domínio sem bloquear acesso voluntário a qualquer curso |
+
+### Migração v13 — ChessForge Tactical Academy (`013_tactical_academy.sql`)
+
+| Tabela / Índice | Responsabilidade |
+| --- | --- |
+| `tactical_theme_index` | Índice incremental normalizado `(exercise_id, theme_slug)` mapeando todos os exercícios locais (Lichess CC0, próprios e originais) às 31 trilhas táticas por dificuldade e popularidade |
+| `tactical_offline_packs` | Catálogo dos 3 pacotes táticos offline opcionais (leves para Android e Windows), controlando instalação/remoção sob demanda sem exigir base milionária |
+| `tactical_user_profile` | Rating tático adaptativo (`tactical_rating`, `rating_rd`), recorde sem dicas/velocidade e métricas **estritamente separadas** entre reconhecimento de posições conhecidas (`known_*`) e resolução de posições inéditas (`novel_*`) |
+| `tactical_sessions` | Persistência integral de sessões nos 12 modos de treinamento (suportando pausa/interrupção, retomada, vidas, cronômetro, bloqueio de dicas e filtro de posições inéditas) |
+| `tactical_repetition_sets`, `tactical_repetition_cycles`, `tactical_repetition_cycle_items` | Sistema original de ciclos de repetição intensiva (tamanhos configuráveis 50–500+, metas progressivas adaptadas por precisão, tempo, erros, dicas e delta de retenção entre ciclos) |
+
+### Migração v14 — ChessForge Opening Academy (`014_opening_academy.sql`)
+
+| Tabela / Coluna | Responsabilidade |
+| --- | --- |
+| `repertoires.modality_scope` | Escopo de ritmo do repertório pessoal (`all`, `blitz`, `rapid`, `classical`), preservado também na exportação/restauração portátil `.cfbackup` |
+| `opening_course_progress` | Progresso pedagógico por família de abertura (`studied_levels_json`, lições, exercícios, prova de domínio, pontuação/status de domínio, estado completo **FSRS-5** e anotações pessoais `user_notes`) |
+| `opening_line_retention` | Retenção **FSRS-5** individual por posição/linha `(opening_slug, pos_key, expected_move_uci)` com rastreamento da política de prática adaptativa e cartões gerados por desvios reais |
+| `opening_editorial_items` | Pipeline editorial local de conteúdo original em `pt-BR` (`draft` → `auto_validated` → `under_review` → `published` / `rejected`), notas de validação `cozy-chess`, auditoria opcional no Stockfish (`stockfish_checked`, `stockfish_eval_note`), nota do revisor e data de revisão teórica |
+
+### Migração v15 — ChessForge Endgame Academy (`015_endgame_academy.sql`)
+
+| Tabela / Índice | Responsabilidade |
+| --- | --- |
+| `endgame_module_progress` | Progresso pedagógico nos 40 módulos (`demo_completed`, `interactive_completed`, acertos gerais, sem dicas, defesa, conversão, prática contra engine, pontuação/status de domínio com teto 20% para leitura/demo isolada, estado **FSRS-5** e `user_notes`) |
+| `endgame_exercise_retention` | Retenção **FSRS-5** por exercício/posição de final (`exercise_key`, `module_slug`, `fen`, `goal`, `expected_moves_json`, `last_validation_source` e agendamento) |
+| `endgame_sessions` | Persistência integral de sessões nos 10 modos de estudo de finais (incluindo avaliação sem dicas, defesa, conversão, treinamento cronometrado, FSRS-5 e finais das próprias partidas) |
+| `endgame_personal_exercises` | Exercícios de finais convertidos automaticamente das partidas pessoais analisadas (`game_id`, `ply`, `fen`, `endgame_class`, `recommended_module_slug`, `loss_kind` `'wasted_win' \| 'unpreserved_draw' \| 'endgame_error'`, `best_move_uci`/`san` e evidência) |
+
+### Migração v16 — ChessForge Strategy Academy (`016_strategy_academy.sql`)
+
+| Tabela / Índice | Responsabilidade |
+| --- | --- |
+| `strategy_concept_progress` | Progresso pedagógico nos **28 conceitos** de meio-jogo (`lesson_completed`, `model_game_completed`, `guess_attempts`, `guess_good_decisions`, `calc_attempts`, `calc_defensible`, pontuação/status de domínio com teto 20% para leitura/partida modelo isolada, estado completo **FSRS-5** e anotações pessoais `user_notes`) |
+| `strategy_calculation_logs` | Histórico do **Laboratório de Cálculo** (todas as 9 categorias): variante livre proposta (`proposed_line_uci`/`san`), `resulting_fen` validado via `cozy-chess`, avaliação posicional e raciocínio registrados pelo usuário, veredito (`primary_plan`, `defensible_alternative`, `practical_acceptable`, `objective_error`) e `validation_source` |
+| `strategy_guess_logs` | Histórico do modo **Adivinhe o Lance** nas 28 partidas modelo, registrando cada decisão classificada estritamente em uma das 5 categorias (`master_played`, `engine_preferred`, `equivalent_alternative`, `practical_acceptable`, `objective_error`) |
+
+### Migração v17 — ChessForge Library (`017_chessforge_library.sql`)
+
+| Tabela / Índice | Responsabilidade |
+| --- | --- |
+| `library_collections`, `library_authors`, `library_players`, `library_tournaments` | Entidades pesquisáveis com metadados obrigatórios de procedência, autoria, edição, licença, data de importação, permissão de distribuição e nota jurisdicional (incluindo os 12 grandes mestres prioritários com meta editorial somando 825 partidas) |
+| `library_reference_books` | Fichas bibliográficas dos 14 livros de referência clássicos e modernos com `copyright_status`, `open_source_url` (Gutenberg `#33870`, `#5614`), `jurisdiction_note` e trava `reference_metadata_only` para obras protegidas |
+| `library_games`, `library_studies`, `library_diagrams`, `library_exercises` | Partidas históricas verificadas via `cozy-chess` (com `commentary_author` explicitamente editorial, planos, momentos críticos e variantes), estudos clássicos (Saavedra, Réti, Lucena, Philidor), diagramas e exercícios derivados |
+| `library_comments`, `library_cross_refs`, `library_favorites`, `library_study_progress` | Comentários originais vs. pessoais por meio-lance, referências cruzadas (livros ↔ partidas ↔ academias), favoritos universais e progresso de leitura/estudo/Adivinhe o Lance |
+| `library_private_pdfs`, `library_private_pdf_links`, `library_notation_conversions` | **Biblioteca Privada de PDFs locais** (`CHECK (is_private = 1)` e `CHECK (distribution_permission = 'private_local_only')`, bloqueio anti-DRM `/Encrypt`, marcadores, notas, PGNs/FENs/exercícios por página) e **Conversor de Notação** (algébrica + descritiva histórica EN/PT) com fluxo obrigatório de revisão humana |
+| `library_editorial_packages` | Manifestos de procedência e licença (`content_sha256`, `manifest_json`, status `draft` / `validated` / `reviewed` / `published` / `blocked`) com bloqueio automatizado contra PDFs privados, textos protegidos e falsa atribuição |
+
+### Migração v18 — ChessForge Interactive Books (`018_interactive_books.sql`)
+
+| Tabela / Índice | Responsabilidade |
+| --- | --- |
+| `books` | Catálogo da aba independente **`Livros`** nas **11 categorias obrigatórias** (`Fundamentos`, `Aberturas`, `Táticas`, `Combinações`, `Meio-jogo`, `Estratégia`, `Ataque`, `Defesa`, `Finais`, `Partidas de mestres`, `Preparação competitiva`), nível recomendado, idioma, `bibliographic_id`, `package_id`/`package_version` (`cf-book-pack-v1`), `content_sha256`, `is_installed` e `is_favorite` |
+| `book_editions`, `book_sources` | Edições (ano, editora/repositório, sistema de notação, total de páginas impressas) e fontes (`original_chessforge_pack`, `public_domain_verified`, `authorized_pack`, `private_user_pdf` vinculado sem duplicar binário a `library_private_pdfs.id`, `bibliographic_reference`) |
+| `content_permissions`, `content_validation` | Permissões multinível (`book`, `package`, `unit`, `position`, `annotation`) e validação enxadrística (`cozy_chess_and_chessjs`, `cozy_chess`, `stockfish_uci`, `syzygy`, `human_review`), registrando explicitamente em `missing_fen_fields_json` campos não informados na fonte impressa (`partial_metadata` / `inferred_partial`) sem inventar roque, *en passant*, contadores ou histórico de repetição |
+| `book_sections`, `book_page_references` | Capítulos/seções hierárquicas e mapeamento entre página física do PDF (`physical_pdf_page`), página impressa (`printed_page_label`), identificador do diagrama e posição associada |
+| `book_study_units` | Unidades interativas cobrindo todos os **20 tipos pedagógicos obrigatórios**, separando `conceptual_explanation_original`, `author_commentary_authorized` + `author_quote_source_page`, `engine_analysis_summary`, `concepts_json` e `cross_links_json` |
+| `book_positions`, `book_game_references` | Posições com `original_fen`, flags explícitas de metadados (`fen_has_explicit_castling`/`ep`/`clocks`), `known_move_history_uci`, lado a jogar, orientação, linha principal SAN/UCI, variantes, setas, casas destacadas, identificação de peças (`piece_callouts_json`), comentários por lance, soluções/alternativas e vínculos sem duplicação a `library_games.id` / `games.id` |
+| `book_annotations` | Camadas explícitas de comentários e variantes pessoais separadas (`author_authorized`, `page_reference`, `chessforge_editorial`, `engine_analysis`, `personal_note`, `personal_variation`) — **sem `ON DELETE CASCADE`** para preservar dados do usuário |
+| `book_exercises`, `book_training_methods` | Exercícios com critérios específicos por modalidade (`evaluation_criteria_json` — não apenas múltipla escolha), dicas progressivas, linhas de refutação, flag `is_unseen_transfer` e metodologias específicas de aprendizagem literária |
+| `book_progress`, `book_attempts`, `book_review_schedule`, `book_import_jobs` | Progresso separado (leitura %, atividades %, domínio demonstrado % com teto 15% para mera leitura, retenção FSRS-5 %, precisão %, tempo médio, tentativas, dicas, conceitos dominados/deficientes e retomada exata `last_unit_id`/`last_position_id`/`last_ply`/`last_physical_pdf_page`), histórico de tentativas, fila **FSRS-5** (`fsrs-5-v1`) e jobs auditados de importação; transportados via `cf-backup-v1` (schema `v18`) entre Windows e Android |

@@ -291,6 +291,7 @@ test('ChessForge Academy (Cálculo sem mover peças, Gerador 7 critérios, Guias
           })
           return sessions[0]
         }
+        if (cmd === 'list_edu_courses') return []
         return null
       },
     }
@@ -298,8 +299,9 @@ test('ChessForge Academy (Cálculo sem mover peças, Gerador 7 critérios, Guias
 
   await page.goto('/')
 
-  // 1) Abre a ChessForge Academy e testa Cálculo sem mover peças com alternativa equivalente
-  await page.getByRole('button', { name: 'Academia' }).click()
+  // 1) Abre Táticas -> Laboratório e testa Cálculo sem mover peças com alternativa equivalente
+  await page.getByRole('button', { name: 'Táticas', exact: true }).click()
+  await page.getByRole('tab', { name: /Laboratório de Tática/ }).click()
   await expect(page.getByText('Exercícios offline')).toBeVisible()
   await expect(page.getByText('134', { exact: true })).toBeVisible()
   await expect(page.getByText('Laboratório de Cálculo sem mover peças:')).toBeVisible()
@@ -316,8 +318,8 @@ test('ChessForge Academy (Cálculo sem mover peças, Gerador 7 critérios, Guias
   await expect(page.getByText(/4 exercício\(s\) validado\(s\)/)).toBeVisible()
   await expect(page.getByText('Cálculo limpo sem mover peças (árvore enxuta)')).toBeVisible()
 
-  // 3) Abre o Treinador Adaptativo, verifica aviso sem promessa de rating, registra conclusão e confere aderência
-  await page.getByRole('navigation').getByRole('button', { name: 'Treinador adaptativo' }).click()
+  // 3) Abre o Treinador pessoal, verifica aviso sem promessa de rating, registra conclusão e confere aderência
+  await page.getByRole('navigation').getByRole('button', { name: 'Treinador pessoal', exact: true }).click()
   await expect(page.getByText(/sem prometer ganhos específicos de rating/)).toBeVisible()
   await expect(page.getByText(/Distribuição adaptativa do tempo/)).toBeVisible()
 

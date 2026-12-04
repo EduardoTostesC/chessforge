@@ -50,7 +50,7 @@ test('exporta PGN e navega pela visão geral e pela aparência', async ({ page }
   await page.getByRole('button', { name: 'Configurações', exact: true }).click()
   await page.getByRole('button', { name: 'Claro', exact: true }).click()
   await expect(page.locator('.app')).toHaveAttribute('data-theme', 'light')
-  await page.getByRole('button', { name: 'Análise de partidas', exact: true }).click()
+  await page.getByRole('button', { name: 'Análise', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Tabuleiro de análise' })).toBeVisible()
 })
 
@@ -103,7 +103,7 @@ test('cancela análise automaticamente ao mudar de posição sem exibir erro e m
   await page.getByRole('button', { name: 'Claro', exact: true }).click()
   await expect(page.locator('.app')).toHaveAttribute('data-theme', 'light')
   // Voltar e jogar um lance cancela a análise anterior sem erro vermelho.
-  await page.getByRole('button', { name: 'Análise de partidas', exact: true }).click()
+  await page.getByRole('button', { name: 'Análise', exact: true }).click()
   await page.locator('[data-square=e2]').click()
   await page.locator('[data-square=e4]').click()
   await expect(page.getByRole('button', { name: 'Analisar posição' })).toBeVisible()

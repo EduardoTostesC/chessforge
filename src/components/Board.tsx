@@ -20,6 +20,8 @@ type Props = {
   lastMove?: Move
   engineArrow?: { from: Square; to: Square } | null
   previewArrow?: { from: Square; to: Square } | null
+  pedagogicalArrows?: { from: Square; to: Square }[]
+  highlightedSquares?: Square[]
   onMove: (from: Square, to: Square, promotion?: Promotion) => void
 }
 
@@ -80,7 +82,17 @@ function arrowGeometry(from: Square, to: Square, flipped: boolean) {
   return { startX, startY, shaftEndX, shaftEndY, headPoints: `${p1} ${p2} ${p3}` }
 }
 
-export function Board({ position, flipped, editable, lastMove, engineArrow, previewArrow, onMove }: Props) {
+export function Board({
+  position,
+  flipped,
+  editable,
+  lastMove,
+  engineArrow,
+  previewArrow,
+  pedagogicalArrows,
+  highlightedSquares,
+  onMove,
+}: Props) {
   const [selection, setSelection] = useState<{ square: Square; position: Chess }>()
   const [focus, setFocus] = useState<Square>('a8')
   const [promotion, setPromotion] = useState<{ from: Square; to: Square; position: Chess }>()
@@ -305,7 +317,15 @@ export function Board({ position, flipped, editable, lastMove, engineArrow, prev
   if (previewArrow && (previewArrow.from !== engineArrow?.from || previewArrow.to !== engineArrow?.to)) {
     arrows.push({ ...previewArrow, kind: 'preview' })
   }
+  if (pedagogicalArrows) {
+    for (const pa of pedagogicalArrows) {
+      if (!arrows.some((a) => a.from === pa.from && a.to === pa.to)) {
+        arrows.push({ from: pa.from, to: pa.to, kind: 'preview' })
+      }
+    }
+  }
   for (const arrow of userArrows) arrows.push({ ...arrow, kind: 'user' })
+  const externalHighlights = new Set<Square>(highlightedSquares ?? [])
 
   const promotionColor = position.turn()
 
@@ -348,7 +368,7 @@ export function Board({ position, flipped, editable, lastMove, engineArrow, prev
                 last && 'last',
                 selected === square && 'selected',
                 checked && 'checked',
-                marks.has(square) && 'marked',
+                (marks.has(square) || externalHighlights.has(square)) && 'marked',
                 isDragHover && 'drag-target',
               ].filter(Boolean).join(' ')}
               onFocus={() => setFocus(square)}

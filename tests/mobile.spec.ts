@@ -65,7 +65,7 @@ test('Interface mobile (retrato/paisagem): navegação inferior, tap-to-move, ar
 
   // Simula botão Voltar do Android (`popstate`) -> retorna à Análise
   await page.evaluate(() => window.dispatchEvent(new PopStateEvent('popstate')))
-  await expect(page.getByRole('heading', { name: 'Análise de partidas' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Análise', exact: true })).toBeVisible()
 
   // 8) Rotação do dispositivo para paisagem (844x390) -> mantém tabuleiro visível e alterna EvalBar para vertical
   await page.setViewportSize({ width: 844, height: 390 })

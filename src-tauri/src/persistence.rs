@@ -34,6 +34,13 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/009_opening_intelligence_and_fsrs.sql"),
     include_str!("../migrations/010_academy_and_adaptive_coach.sql"),
     include_str!("../migrations/011_competitive_prep_pro.sql"),
+    include_str!("../migrations/012_educational_academy_platform.sql"),
+    include_str!("../migrations/013_tactical_academy.sql"),
+    include_str!("../migrations/014_opening_academy.sql"),
+    include_str!("../migrations/015_endgame_academy.sql"),
+    include_str!("../migrations/016_strategy_academy.sql"),
+    include_str!("../migrations/017_chessforge_library.sql"),
+    include_str!("../migrations/018_interactive_books.sql"),
 ];
 pub const MAX_PGN_BYTES: usize = 256 * 1024;
 
