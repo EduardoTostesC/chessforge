@@ -4,8 +4,9 @@
 
 Construído com **Tauri 2**, **React 19**, **TypeScript**, **Rust**, **SQLite (WAL + FTS5)** e integração nativa com **Stockfish via UCI**, em arquitetura compartilhada para **Windows x64** e **Android (`arm64-v8a`)**.
 
-> **Versão atual:** `1.0.0-rc.1` *(release candidata)* · **Plataformas:** Windows x64 (NSIS) e Android `arm64-v8a` (APK / AAB) · **Idioma:** Português do Brasil (`pt-BR`) · **Dados:** 100% locais por padrão
+> **Versão atual:** `1.0.0-rc.1` *(release candidata — `SQLite v18`, 14 módulos)* · **Plataformas:** Windows x64 (NSIS) e Android `arm64-v8a` (APK / AAB) · **Idioma:** Português do Brasil (`pt-BR`) · **Dados:** 100% locais por padrão
 
+**Continuidade rápida:** [Estado do Projeto (`PROJECT_STATE.md`)](PROJECT_STATE.md) · [Handoff (`HANDOFF.md`)](HANDOFF.md) · [Estado da Implementação](IMPLEMENTATION_STATUS.md)  
 **Documentação essencial:** [Interactive Books](INTERACTIVE_BOOKS.md) · [Arquitetura de Livros](BOOKS_ARCHITECTURE.md) · [Formato `cf-book-pack-v1`](BOOK_CONTENT_FORMAT.md) · [Importação de Livros](BOOK_IMPORT.md) · [Paridade Windows/Android](PLATFORM_PARITY.md) · [Tactical Academy](TACTICAL_ACADEMY.md) · [Opening Academy](OPENING_ACADEMY.md) · [Endgame Academy](ENDGAME_ACADEMY.md) · [Strategy Academy](STRATEGY_ACADEMY.md) · [ChessForge Library](LIBRARY.md) · [Fontes de Conteúdo](CONTENT_SOURCES.md) · [Política de Conteúdo](CONTENT_POLICY.md) · [Currículo da Academia](CURRICULUM.md) · [Formato de Pacotes (`cf-edu-pack-v1`)](CONTENT_FORMAT.md) · [Metodologia Pedagógica](PEDAGOGY.md) · [Algoritmos de Treinamento](TRAINING_ALGORITHM.md) · [Instalação e Atualização](INSTALL.md) · [Guia do Usuário](USER_GUIDE.md) · [Guia do Desenvolvedor](DEVELOPER_GUIDE.md) · [Changelog](CHANGELOG.md) · [Auditoria `1.0.0-rc.1`](RELEASE_AUDIT_1.0.0-rc.1.md) · [Backup Portátil (`cf-backup-v1`)](BACKUP_FORMAT.md) · [SBOM CycloneDX](sbom/chessforge-sbom.cdx.json)
 
 ---
@@ -19,7 +20,7 @@ Construído com **Tauri 2**, **React 19**, **TypeScript**, **Rust**, **SQLite (W
 
 ---
 
-## O que já funciona na `v0.4.1`
+## O que já funciona na `1.0.0-rc.1` (`SQLite v18` — 14 Módulos)
 
 ### 1. Mesa de análise enxadrística
 - **Peças Staunton vetoriais SVG autorais** ([`ChessPiece.tsx`](src/components/ChessPiece.tsx)): nitidez total em qualquer escala DPI do Windows (100%–200%), nos temas **Escuro** e **Claro**, sem dependência de fontes Unicode pesadas.
@@ -36,7 +37,7 @@ Construído com **Tauri 2**, **React 19**, **TypeScript**, **Rust**, **SQLite (W
 - **`MultiPvTracker`:** preserva o snapshot completo mais profundo de variantes (sem perder linhas 2..N quando o tempo encerra uma iteração pela metade) e protege avaliações exatas contra sobrescrita por `lowerbound`/`upperbound`.
 - **Suporte a posições terminais (`mate 0` / `cp 0`), barra visual WDL** (Vitória / Empate / Derrota na perspectiva das brancas), **linhas PV clicáveis** para testar o lance no tabuleiro, **análise automática opcional ao navegar**, cancelamento automático ao mudar de posição e encerramento gracioso.
 
-### 3. Banco de partidas local (SQLite v5)
+### 3. Banco de partidas profissional e sincronização local (`SQLite v18`, WAL + FTS5)
 - **Importação PGN em lotes via Web Worker:** lê arquivos UTF-8 estritos com uma ou várias partidas (também aplicado na importação individual em `PGN / FEN`), mede o limite de 256 KiB em bytes UTF-8 reais, trata quebras CR-only, separa registros sem lances, recupera após aspas abertas em tags e conserva lotes já gravados em caso de cancelamento.
 - **Deduplicação determinística (SHA-256) e tombstones:** preserva o PGN original (incluindo comentários, NAGs e variantes), distingue partidas legitimamente diferentes no mesmo dia via `UTCTime`/`StartTime`/`Link` e identidade de plataforma, e grava tombstones (`deleted_game_sources`, migração v5) para impedir que partidas sincronizadas excluídas voltem na próxima sincronização.
 - **Metadados completos na interface:** extração e backfill (migração v4) de **ECO**, **ratings Elo**, **modalidade** e **controle de tempo** (tanto de PGNs locais quanto de partidas sincronizadas).
@@ -47,9 +48,12 @@ Construído com **Tauri 2**, **React 19**, **TypeScript**, **Rust**, **SQLite (W
 - **Sincronização incremental real:** cache mensal com `ETag`/`Last-Modified` no Chess.com e janela sobreposta de 7 dias com cursor por conta no Lichess, além de opção para **Revisar histórico completo**.
 - **Eficiência e resiliência:** pré-filtra IDs já existentes em `game_sources` antes de acionar o Web Worker, isola erros por partida, persiste pausas de `HTTP 429` (`Retry-After`), valida domínios oficiais sobre HTTPS e executa encerramento coordenado ao fechar o aplicativo (`SyncState::shutdown()`).
 
-### 5. Visão geral e estabilidade
-- **Painel Visão geral:** resume o estudo salvo/aberto, exibe totais reais do banco por origem (Total, PGN, Chess.com, Lichess), mostra o status do Stockfish e lista as 5 partidas mais recentes com abertura em um clique.
-- **Proteção contra falhas de interface:** `ErrorBoundary` dedicado em português preservando os dados locais no SQLite, além de prévia funcional do tabuleiro no navegador (`npm run dev`).
+### 5. Academias Especializadas, Biblioteca Histórica, Livros Interativos e Preparação Competitiva
+- **Academias Completas com FSRS-5 (`v12`–`v16`):** **Táticas** (31 trilhas, 12 modos, ciclos 50–500+, base Lichess CC0), **Aberturas** (3.865 linhas ECO CC0, 37 famílias, repertórios em DAG e lacunas reais), **Meio-jogo** (28 conceitos, 28 partidas modelo no modo Adivinhe o Lance em 5 categorias e Laboratório de Cálculo em 9 categorias) e **Finais** (40 módulos, 10 modos, tablebases **Syzygy** WDL/DTZ/50 lances e finais das próprias partidas).
+- **Biblioteca Histórica (`ChessForge Library`, `v17`):** 12 Grandes Mestres prioritários (obras-primas iniciais verificadas + meta ~825 partidas), 4 estudos clássicos, 14 livros de referência, Biblioteca Privada de PDFs locais anti-DRM (`/Encrypt`), Conversor de Notação algébrica/descritiva histórica EN/PT com revisão humana e Pipeline Editorial.
+- **Livros Interativos (`ChessForge Interactive Books`, `v18`):** aba independente **`Livros`** nas 11 categorias, 4 modos independentes (`Leitura acompanhada`, `Curso interativo`, `Treinamento`, `Revisão FSRS-5`), 20 tipos de unidades pedagógicas, 5 camadas explícitas de atribuição, pacotes portáveis `cf-book-pack-v1` e transporte criptografado Windows ↔ Android (`.cfbackup`).
+- **Inteligência do Jogador, Treinador Adaptativo e Preparação Pro (`v8`–`v11`):** 19 padrões verificáveis com IC 95% de Wilson, `Adaptive Coach` (`cf-coach-v1`), busca posicional/estrutura de peões/FTS5, torneios, adversários isolados (`ownership='opponent'`), múltiplas engines UCI e 7 relatórios exportáveis.
+- **Painel Visão geral e estabilidade:** resume estudo salvo/aberto, estatísticas reais do banco, status do Stockfish e partidas recentes, protegido por `ErrorBoundary` dedicado em português.
 
 ---
 
@@ -73,11 +77,11 @@ Construído com **Tauri 2**, **React 19**, **TypeScript**, **Rust**, **SQLite (W
 
 | Camada | Tecnologia / Caminho | Responsabilidade |
 | --- | --- | --- |
-| **Apresentação** | React 19, TypeScript, CSS customizado com Preflight do Tailwind 4 (`src/components/`, `src/App.tsx`, `src/styles.css`) | Mesa de análise, peças Staunton SVG, `EvalBar`, `PlayerStrip`, `MoveHistory`, `EnginePanel`, `GameCatalog`, `OnlineSync`, `OverviewView`, `SettingsView` e `ErrorBoundary` |
-| **Domínio enxadrístico** | TypeScript + `chess.js` (`src/domain/`) | Validação FEN/PGN, saldo material e capturas, formatação/proporção de avaliação, extração de metadados e divisão streaming de PGN |
-| **Infraestrutura Web** | Tauri API + Web Workers (`src/infrastructure/`) | Transporte tipado IPC, importação PGN em lotes e validação assíncrona de lotes remotos |
-| **Backend nativo** | Rust + Tauri 2 (`src-tauri/src/lib.rs`, `src-tauri/src/`) | Comandos off-thread (`spawn_blocking`), ciclo de vida da engine UCI com Windows Job Object (`engine.rs`), catálogo (`catalog.rs`), persistência (`persistence.rs`) e cliente HTTPS (`online/*`) |
-| **Banco de dados** | SQLite embutido via `rusqlite` (`src-tauri/migrations/`) | WAL + `synchronous = NORMAL`, chaves estrangeiras, migrações v1–v5 (incluindo tombstones) com `PRAGMA user_version` |
+| **Apresentação** | React 19, TypeScript, CSS customizado com Preflight do Tailwind 4 (`src/components/`, `src/App.tsx`, `src/styles.css`) | 14 módulos independentes (desktop e Android Pointer Events), peças Staunton SVG, `EvalBar`, `GameReview`, Academias (`Táticas`, `Aberturas`, `Meio-jogo`, `Finais`), `InteractiveBooksView`, `ChessForgeLibraryView`, `PlayerIntelligence`, `AdaptiveCoachView`, `CompetitivePrepView`, `BackupPanel` e `ErrorBoundary` |
+| **Domínio enxadrístico** | TypeScript + `chess.js` (`src/domain/`) | Validação independente FEN/PGN, métricas `cf-eval-v1`, conversor de notação EN/PT, validação das academias e livros interativos e divisão streaming de PGN |
+| **Infraestrutura Web** | Tauri API + Web Workers (`src/infrastructure/`) | Transporte tipado IPC/Channel, detecção multiplataforma SAF/Share, controle térmico mobile e Web Workers dedicados |
+| **Backend nativo** | Rust + Tauri 2 (`src-tauri/src/lib.rs`, `src-tauri/src/`) | Comandos off-thread (`spawn_blocking`), `EngineBackend` persistente (Windows Job Object + Android `libstockfish.so` W^X), fila/cache de análise, academias, biblioteca, livros interativos, FTS5, Syzygy, backup Argon2id + XChaCha20-Poly1305 e sync HTTPS |
+| **Banco de dados** | SQLite embutido via `rusqlite` (`src-tauri/migrations/`) | WAL + FTS5 + `synchronous = NORMAL`, chaves estrangeiras e 18 migrações transacionais (`v1–v18`) com `PRAGMA user_version` |
 | **Engine** | Stockfish oficial (externo, GPLv3) | Análise UCI local executada em processo filho isolado |
 
 Mais detalhes em [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) e [ENGINE_PROTOCOL.md](ENGINE_PROTOCOL.md).
@@ -138,30 +142,30 @@ $env:CHESSFORGE_TEST_STOCKFISH = 'C:\caminho\stockfish.exe'
 cargo test --locked --manifest-path src-tauri/Cargo.toml -- --ignored
 ```
 
-**Situação verificada na `v0.4.1`:**
-- **18 testes Vitest** aprovados (regras, FEN/SetUp, scanner PGN para variantes/NAGs, `mate 0`, barra de avaliação, saldo material, metadados e parser PGN streaming com whitespace final e CR-only).
-- **8 fluxos E2E Playwright** aprovados no Microsoft Edge sobre o bundle de produção (`vite preview`, testando Web Workers reais, bloqueio de atalhos no modal de promoção, salvamento de estudo, exploração, *en passant*, cancelamento de engine, catálogo e visão geral).
-- **21 testes unitários Rust + 5 testes de integração nativa real (`src-tauri/tests/native_integration.rs`) + 2 testes reais com Stockfish 19** aprovados (migrações v1→v5, tombstones, revanches no mesmo dia, WAL concorrente, contratos Serde IPC, `MultiPvTracker`, `PositionHistory`, busca sem acentos e sync).
-- **0 vulnerabilidades** em `npm audit` e `cargo audit` (e **0 crates yanked**).
+**Situação verificada em `2026-12-04` (`1.0.0-rc.1` / `SQLite v18`):**
+- **38 testes Vitest** aprovados em 10 arquivos (domínio enxadrístico, métricas, academias, conversor de notação, livros interativos e mobile).
+- **29 fluxos E2E Playwright** aprovados no Microsoft Edge sobre `vite preview` (cobrindo todos os 14 módulos em desktop `1440×900` e mobile Android `390×844` / `844×390`, modo offline, acessibilidade e zero overflow).
+- **131 testes Rust (`58` unitários + `73` de integração SQLite `v1→v18`) + 2 testes reais com Stockfish 19** aprovados + benchmarks `--release` até 10.000 partidas (170.000 posições).
+- **0 vulnerabilidades** em `npm audit` e `cargo audit`, **0 avisos** no `cargo clippy -D warnings` e build NSIS Windows x64 (`ChessForge_1.0.0-rc.1_x64-setup.exe`) verificado.
 
-Detalhes completos e limites conhecidos de teste em ambiente real constam em [AUDIT_REPORT.md](AUDIT_REPORT.md), [TESTING.md](TESTING.md) e [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
+Detalhes completos e limites conhecidos de teste em ambiente real constam em [PROJECT_STATE.md](PROJECT_STATE.md), [RELEASE_AUDIT_1.0.0-rc.1.md](RELEASE_AUDIT_1.0.0-rc.1.md), [TESTING.md](TESTING.md) e [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
 ---
 
-## Roadmap e visão de evolução (incluindo Mobile)
+## Roadmap e visão de evolução (Windows + Android)
 
 O projeto evolui em **8 fases incrementais** — detalhadas com checklist completo em [ROADMAP.md](ROADMAP.md):
 
 | Fase | Escopo | Situação |
 | --- | --- | --- |
-| **1. Fundação** | App desktop Windows, SQLite, tabuleiro, PGN/FEN, Stockfish UCI e NSIS | **Concluída** (`v0.1.0`–`v0.4.0`) |
-| **2. Importação e análise** | Catálogo local, sync Chess.com/Lichess, mesa avançada + **análise lance a lance, engine persistente, gráficos, classificação de falhas e precisão** | **Em andamento** (~65%; falta `v0.5.0`) |
-| **3. Academia** | Puzzles CC0 Lichess, tática, cálculo, biblioteca curricular, cursos, meio-jogo, finais e exercícios das próprias partidas | Planejada (`v0.6.0`) |
-| **4. Aberturas e revisão** | Explorador ECO (`chess-openings`), árvore de variantes persistente, repertório, transposições e revisão espaçada **FSRS** | Inicial (~10%; `v0.7.0`) |
-| **5. Treinador adaptativo** | Diagnóstico com amostras reais, recomendações explicáveis, plano de estudo, calendário e relatórios | Planejada (`v0.8.0`) |
-| **6. Ferramentas profissionais** | Busca posicional/FTS5, múltiplas engines, tablebases Syzygy, preparação de torneios, backup e IA opcional | Inicial (~5%; `v0.9.0`) |
-| **7. Versão Mobile (Android e iOS)** | App local-first em **Tauri 2 Mobile**, tabuleiro tátil (*Pointer Events*), layout retrato/paisagem, Stockfish adaptado para mobile, treino offline e backup portátil Desktop ↔ Mobile | Planejada ([MOBILE.md](MOBILE.md) · `v0.10.0`) |
-| **8. Lançamento** | Auditoria final, testes em Windows 10/11 e dispositivos reais, inventário completo de licenças transitivas e assinatura de código | Parcial (`v1.0.0`) |
+| **1. Fundação** | App desktop Windows, SQLite, tabuleiro SVG, PGN/FEN, Stockfish UCI e NSIS | **Concluída** (`v0.1.0`–`v0.4.1`) |
+| **2. Importação e análise** | Perfis/contas, sync Chess.com/Lichess, engine persistente com streaming, fila/cache SHA-256, `cf-eval-v1` e Revisão | **Concluída** (`v0.5.0`) |
+| **3. Academia, Biblioteca e Livros** | Plataforma `cf-edu-pack-v1`, Táticas (`v13`), Aberturas (`v14`), Finais (`v15`), Meio-jogo (`v16`), Biblioteca (`v17`) e Livros Interativos (`v18`) | **Concluída até 16-A** (expansão `16-B+` em curso) |
+| **4. Aberturas e revisão** | Base ECO CC0 (`3.865` linhas), explorador com transposições, repertório DAG e revisão espaçada **FSRS-5** | **Concluída** (`v0.7.0`) |
+| **5. Treinador adaptativo** | `Player Intelligence` (19 padrões, Wilson CI) + `Adaptive Coach` (`cf-coach-v1`) | **Concluída** (`v0.8.0`) |
+| **6. Ferramentas profissionais** | Busca posicional/peões/FTS5, torneios, adversários isolados, multi-engine, Syzygy, relatórios e `.cfbackup` | **Concluída** (~95%; `v0.9.0`) |
+| **7. Versão Mobile (Android e iOS)** | App Android `arm64-v8a` Tauri 2 Mobile, Pointer Events, UI mobile, `libstockfish.so` W^X, APK/AAB e CI | **Em andamento** (~80%: Android pronto; teste em aparelho físico e iOS pendentes) |
+| **8. Lançamento** | Auditoria `1.0.0-rc.1`, SBOM CycloneDX, benchmarks 10k, guias e artefatos Windows/Android | **Release Candidata pronta** (~85%; faltam `LICENSE`, assinatura e hardware real) |
 
 ---
 
@@ -169,13 +173,20 @@ O projeto evolui em **8 fases incrementais** — detalhadas com checklist comple
 
 | Documento | Conteúdo |
 | --- | --- |
-| [ROADMAP.md](ROADMAP.md) | Fases 1–8, checklist detalhado do que já foi feito e do que ainda falta |
+| [PROJECT_STATE.md](PROJECT_STATE.md) | Estado consolidado do projeto, decisões arquiteturais, auditoria Git, testes e pendências |
+| [HANDOFF.md](HANDOFF.md) | Guia compacto de continuidade para novas conversas sem estouro de contexto |
+| [ROADMAP.md](ROADMAP.md) | Fases 1–8, checklist detalhado do que já foi entregue e do que falta para a `1.0.0` |
+| [PLATFORM_PARITY.md](PLATFORM_PARITY.md) | Matriz funcional e técnica de paridade Windows x64 ↔ Android `arm64-v8a` |
 | [MOBILE.md](MOBILE.md) | Arquitetura, desafios de engine/UX e marcos da versão Android e iOS |
-| [AUDIT_REPORT.md](AUDIT_REPORT.md) | Relatório formal de auditoria técnica P0–P3 da baseline `0.4.1` |
-| [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) | Estado verificado da versão `0.4.1`, auditorias executadas e limites conhecidos |
-| [CHANGELOG.md](CHANGELOG.md) | Histórico de versões (`0.1.0` → `0.4.1`) |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Separação de camadas, fluxo IPC, Web Workers e decisões técnicas |
-| [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) | Esquema SQLite v5, migrações, busca normalizada, deduplicação, tombstones e snapshots |
+| [RELEASE_AUDIT_1.0.0-rc.1.md](RELEASE_AUDIT_1.0.0-rc.1.md) | Auditoria técnica completa, SBOM e benchmarks de escala da `1.0.0-rc.1` |
+| [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) | Estado verificado sobre `SQLite v18`, suítes executadas e limites reais |
+| [CHANGELOG.md](CHANGELOG.md) | Histórico completo de entregas (`0.1.0` → `1.0.0-rc.1` + `v12`–`v18`) |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Separação de camadas, fluxo IPC/Channel, Web Workers e módulos nativos |
+| [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) | Esquema SQLite `v1`–`v18`, FTS5, cache SHA-256, FSRS-5, biblioteca e livros interativos |
+| [INTERACTIVE_BOOKS.md](INTERACTIVE_BOOKS.md) | Aba independente `Livros`: 11 categorias, 4 modos, 20 unidades e pacotes `cf-book-pack-v1` |
+| [BOOKS_ARCHITECTURE.md](BOOKS_ARCHITECTURE.md) | Arquitetura em camadas e regras de integridade do ChessForge Interactive Books |
+| [STRATEGY_ACADEMY.md](STRATEGY_ACADEMY.md) | Academia de meio-jogo: 28 conceitos, Laboratório de Cálculo e Adivinhe o Lance |
+| [LIBRARY.md](LIBRARY.md) | Biblioteca histórica: 12 GMs, 14 livros de referência, PDFs privados e conversor de notação |
 | [ENGINE_PROTOCOL.md](ENGINE_PROTOCOL.md) | Integração UCI, `PositionHistory`, `MultiPvTracker`, limites e cancelamento |
 | [ACCURACY_METRIC.md](ACCURACY_METRIC.md) | Avaliação atual e requisitos da futura métrica de precisão lance a lance |
 | [TRAINING_ALGORITHM.md](TRAINING_ALGORITHM.md) | Diretrizes do futuro treinamento adaptativo e revisão espaçada FSRS |

@@ -18,12 +18,22 @@ Matriz arquitetural e funcional que assegura paridade entre **Windows x64** e **
 | **Engine Stockfish UCI** | `DesktopProcessBackend` (`stockfish.exe` externo com Windows Job Object) | `AndroidNativeLibraryBackend` (`libstockfish.so` em `nativeLibraryDir`, compatível com W^X/SELinux + controle térmico/bateria) | Mesma trait `EngineBackend`, mesma fila persistente e mesmo cache SHA-256. |
 | **Academias (Táticas, Aberturas, Meio-jogo, Finais) & Biblioteca** | Completo offline | Completo offline (com pacotes compactos opcionais) | Mesmo núcleo Rust e agendamento unificado **FSRS-5** (`fsrs-5-v1`). |
 | **Sincronização Chess.com / Lichess** | `reqwest` + `native-tls` | `reqwest` + `rustls` | Mesmos provedores incrementais, retomada HTTP 429 e tombstones. |
-| **Transporte de Progresso (`cf-backup-v1`)** | Exportar / Inspecionar / Importar / Mesclar / Restaurar | Exportar (SAF / Share) / Inspecionar / Importar / Mesclar / Restaurar | Snapshot SQLite Online Backup API + Argon2id + XChaCha20-Poly1305, preservando `engine_path` local de cada plataforma e sincronizando `book_progress`, notas e revisões. |
+| **Transporte de Progresso (`cf-backup-v1`)** | Exportar / Inspecionar / Importar / Mesclar / Restaurar | Exportar (SAF / Share) / Inspecionar / Importar / Mesclar / Restaurar | Snapshot SQLite Online Backup API + Argon2id + XChaCha20-Poly1305 (`v6`–`v18`), preservando `engine_path` local de cada plataforma e sincronizando partidas, perfis, repertórios, FSRS-5, `book_progress`, notas e revisões de livros. |
+| **Automação de CI/CD GitHub Actions** | [`.github/workflows/windows.yml`](.github/workflows/windows.yml) (`chessforge.exe` + NSIS 3.13 com SHA-256) | [`.github/workflows/android.yml`](.github/workflows/android.yml) (`gradlew` executável + APK `arm64-v8a` com SHA-256) | Verificação contínua automatizada de TypeScript, Vitest, Rust, auditorias e artefatos de ambas as plataformas. |
 
 ---
 
-## 2. Limites Reais Documentados entre Plataformas
+## 2. Evidências Automatizadas de Paridade (`2026-12-04`)
 
-1. **Cadastro de múltiplas engines externas simultâneas (`engines_hub.rs`):** disponível irrestritamente para executáveis `.exe` arbitrários no Windows; no Android, o políticas W^X/SELinux restringem binários executáveis ao diretório assinado `nativeLibraryDir` (`libstockfish*.so`).
-2. **Tablebases Syzygy:** no Android recomendam-se pacotes compactos de **3–4 peças (~70 MB)** ou **3–5 peças (~1 GiB)** conforme armazenamento disponível; conjuntos de 6–7 peças destinam-se a armazenamento desktop.
-3. **Verificação em hardware Android físico:** a compilação NDK `arm64-v8a`, os contratos Rust/SQLite e os testes E2E em viewport `390×844` / `844×390` estão verificados automaticamente; testes presenciais em aparelho físico permanecem como etapa obrigatória pré-release `1.0.0`.
+- **Suíte E2E Multi-Viewport (`29/29` Playwright):** valida todos os 14 módulos em desktop (`1440×900`) e mobile retrato/paisagem (`390×844` e `844×390`) com `0px` de overflow horizontal, gaveta `Mais`, botão `Voltar` (`popstate`), gestos *Pointer Events* (`tap-to-move`, arraste e `pointercancel`), painéis alternáveis em `Livros` e continuidade em modo `offline`.
+- **Testes Nativos Multiplataforma (`131/131` Rust):** validam `AndroidNativeLibraryBackend` (rejeitando `.exe` e exigindo `libstockfish*.so` em `nativeLibraryDir`), throttle térmico/bateria (`mobile-engine.test.ts`), migrações `v1→v18` e round-trip criptografado `.cfbackup` Windows ↔ Android (`portable_backup.rs` e `interactive_books.rs`).
+
+---
+
+## 3. Limites Reais Documentados entre Plataformas
+
+1. **Cadastro de múltiplas engines externas simultâneas (`engines_hub.rs`):** disponível irrestritamente para executáveis `.exe` arbitrários no Windows; no Android, as políticas W^X/SELinux restringem binários executáveis ao diretório assinado `nativeLibraryDir` (`libstockfish*.so`).
+2. **Visualização inline de PDF bruto no Modo 1 (`Leitura acompanhada`):** o WebView2 do Windows renderiza `application/pdf` inline no `<iframe>`, enquanto o WebView padrão do Android pode não exibir PDFs inline nativamente — porém todas as referências de página, diagramas FEN, notas e o tabuleiro alternável funcionam integralmente no Android, e pacotes `cf-book-pack-v1` dispensam o PDF no dispositivo móvel.
+3. **Cobertura incremental do payload `.cfbackup`:** o formato `cf-backup-v1` (`v18`) já transporta integralmente os 12 domínios base (`v6`–`v10`) e todo o estado do usuário em `Interactive Books` (`v18`: `book_progress`, `book_annotations`, `book_attempts`, `book_review_schedule`); tabelas auxiliares de progresso específico das migrações `v11`–`v17` permanecem como extensão opcional futura.
+4. **Tablebases Syzygy:** no Android recomendam-se pacotes compactos de **3–4 peças (~70 MB)** ou **3–5 peças (~1 GiB)** conforme armazenamento disponível; conjuntos de 6–7 peças destinam-se a armazenamento desktop.
+5. **Verificação em hardware Android físico:** a compilação NDK `arm64-v8a`, os contratos Rust/SQLite e os testes E2E em viewport `390×844` / `844×390` estão verificados automaticamente; testes presenciais em aparelho físico permanecem como etapa obrigatória pré-release `1.0.0`.
