@@ -33,3 +33,10 @@ private_library_pdfs/
 *.tmp
 .DS_Store
 Thumbs.db
+
+# Caches e ambientes virtuais Python (tools/book_pipeline)
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv*/

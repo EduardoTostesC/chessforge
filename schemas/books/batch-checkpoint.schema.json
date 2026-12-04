@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://chessforge.local/schemas/books/batch-checkpoint.schema.json",
+  "title": "ChessForge Book Pipeline Resumable Checkpoint",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "docId",
+    "fileName",
+    "documentSha256",
+    "totalPages",
+    "status",
+    "maxBatchSize",
+    "recommendedNextBatchSize",
+    "processedPages",
+    "selectedPageScope",
+    "updatedAtUtc",
+    "batches"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "cf-book-checkpoint-v1"
+    },
+    "docId": { "type": "string", "minLength": 1 },
+    "fileName": { "type": "string", "minLength": 1 },
+    "documentSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "totalPages": { "type": "integer", "minimum": 0 },
+    "status": {
+      "type": "string",
+      "enum": ["selected", "in_progress", "interrupted", "completed"]
+    },
+    "maxBatchSize": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+    },
+    "recommendedNextBatchSize": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+    },
+    "processedPages": {
+      "type": "array",
+      "items": { "type": "integer", "minimum": 1 }
+    },
+    "selectedPageScope": {
+      "type": "array",
+      "items": { "type": "integer", "minimum": 1 }
+    },
+    "updatedAtUtc": { "type": "string" },
+    "batches": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "batchId",
+          "pages",
+          "diagramsDetected",
+          "variantsDetected",
+          "gamesDetected",
+          "positionsValidated",
+          "positionsNeedsReview",
+          "adaptiveLimitNext",
+          "completedAtUtc"
+        ],
+        "properties": {
+          "batchId": { "type": "string" },
+          "pages": { "type": "array", "items": { "type": "integer", "minimum": 1 } },
+          "diagramsDetected": { "type": "integer", "minimum": 0 },
+          "variantsDetected": { "type": "integer", "minimum": 0 },
+          "gamesDetected": { "type": "integer", "minimum": 0 },
+          "positionsValidated": { "type": "integer", "minimum": 0 },
+          "positionsNeedsReview": { "type": "integer", "minimum": 0 },
+          "adaptiveLimitNext": { "type": "integer", "minimum": 1, "maximum": 10 },
+          "completedAtUtc": { "type": "string" }
+        }
+      }
+    }
+  }
+}

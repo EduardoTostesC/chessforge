@@ -1,0 +1,14 @@
+# ChessForge Book Content Processor — Dependências Python Auditadas (0 GPL / 0 AGPL)
+# Nota de governança:
+# - PyMuPDF (fitz) foi avaliado e DESCARTADO por usar licença AGPL-3.0-only.
+# - python-chess foi avaliado e DESCARTADO por usar licença GPL-3.0-or-later.
+# - Stockfish (GPLv3) é invocado exclusivamente como processo externo isolado via UCI stdin/stdout.
+
+pypdf==7.2.0                   # BSD-3-Clause (estrutura PDF, metadados, PageLabels, anti-DRM /Encrypt)
+pypdfium2==5.15.2              # Apache-2.0 OR BSD-3-Clause (renderização PDFium C++ e texto posicionado)
+opencv-python-headless==5.1.0.95  # Apache-2.0 (detecção de grades 8x8, deskew/rotação, segmentação)
+rapidocr-onnxruntime==1.4.4    # Apache-2.0 + onnxruntime MIT (OCR localizado offline)
+Pillow>=12.0.0                 # MIT-CMU (manipulação de imagens)
+numpy>=2.0.0                   # BSD-3-Clause (matrizes de pixels e projeções)
+jsonschema>=4.20.0             # MIT (validação estrita contra schemas/books/*.schema.json)
+pytest>=8.0.0                  # MIT (suíte de testes automatizados)

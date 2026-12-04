@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://chessforge.local/schemas/books/extracted-position.schema.json",
+  "title": "ChessForge Extracted Book Position Record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "positionId",
+    "documentRef",
+    "physicalPage",
+    "printedPage",
+    "sourceDiagram",
+    "fen",
+    "sideToMove",
+    "confidence",
+    "validationStatus",
+    "knownHistory",
+    "permissions",
+    "stockfishAnalysis",
+    "reviewReasons"
+  ],
+  "properties": {
+    "positionId": {
+      "type": "string",
+      "minLength": 3
+    },
+    "documentRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["docId", "fileName", "documentSha256", "sectionTitle"],
+      "properties": {
+        "docId": { "type": "string", "minLength": 1 },
+        "fileName": { "type": "string", "minLength": 1 },
+        "documentSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "sectionTitle": { "type": "string" }
+      }
+    },
+    "physicalPage": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "printedPage": {
+      "type": ["string", "null"]
+    },
+    "sourceDiagram": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "diagramId",
+        "extractionMethod",
+        "bboxNorm",
+        "rotationAppliedDeg",
+        "captionRaw"
+      ],
+      "properties": {
+        "diagramId": { "type": "string", "minLength": 1 },
+        "extractionMethod": {
+          "type": "string",
+          "enum": [
+            "fen_text",
+            "pgn_replay",
+            "notation_replay",
+            "vision_board_cv",
+            "ocr_assisted"
+          ]
+        },
+        "bboxNorm": {
+          "type": ["array", "null"],
+          "minItems": 4,
+          "maxItems": 4,
+          "items": { "type": "number", "minimum": 0.0, "maximum": 1.0 }
+        },
+        "rotationAppliedDeg": {
+          "type": "number"
+        },
+        "captionRaw": {
+          "type": "string"
+        }
+      }
+    },
+    "fen": {
+      "type": ["string", "null"]
+    },
+    "sideToMove": {
+      "type": "string",
+      "enum": ["w", "b", "unknown"]
+    },
+    "confidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["score", "level"],
+      "properties": {
+        "score": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+        "level": {
+          "type": "string",
+          "enum": [
+            "verified",
+            "high",
+            "medium",
+            "inferred_partial",
+            "low_ambiguous"
+          ]
+        }
+      }
+    },
+    "validationStatus": {
+      "type": "string",
+      "enum": [
+        "verified_legal",
+        "partial_metadata",
+        "needs_human_review",
+        "rejected_illegal"
+      ]
+    },
+    "knownHistory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "movesUci",
+        "movesSan",
+        "explicitCastling",
+        "explicitEnPassant",
+        "explicitClocks",
+        "missingFenFields"
+      ],
+      "properties": {
+        "movesUci": { "type": "array", "items": { "type": "string" } },
+        "movesSan": { "type": "array", "items": { "type": "string" } },
+        "explicitCastling": { "type": "boolean" },
+        "explicitEnPassant": { "type": "boolean" },
+        "explicitClocks": { "type": "boolean" },
+        "missingFenFields": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "permissions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "permissionLevel",
+        "licenseLabel",
+        "allowPublicExport",
+        "allowAuthorQuote",
+        "copyrightNote"
+      ],
+      "properties": {
+        "permissionLevel": {
+          "type": "string",
+          "enum": [
+            "private_local_only",
+            "reference_metadata_only",
+            "public_open",
+            "public_with_attribution",
+            "restricted_no_redistribution"
+          ]
+        },
+        "licenseLabel": { "type": "string" },
+        "allowPublicExport": { "type": "boolean" },
+        "allowAuthorQuote": { "type": "boolean" },
+        "copyrightNote": { "type": "string" }
+      }
+    },
+    "stockfishAnalysis": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["engineName", "depth", "bestMoveUci", "scoreCp", "mateIn", "pvUci"],
+      "properties": {
+        "engineName": { "type": "string" },
+        "depth": { "type": "integer", "minimum": 1 },
+        "bestMoveUci": { "type": "string" },
+        "scoreCp": { "type": ["integer", "null"] },
+        "mateIn": { "type": ["integer", "null"] },
+        "pvUci": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "reviewReasons": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}
