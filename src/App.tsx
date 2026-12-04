@@ -13,6 +13,7 @@ import { EnginePanel, resolveProfileOptions, type AnyEngineProfile } from './com
 import { EvalBar } from './components/EvalBar'
 import { GameCatalog } from './components/GameCatalog'
 import { GameReview } from './components/GameReview'
+import { InteractiveBooksView } from './components/InteractiveBooksView'
 import { LibraryView } from './components/LibraryView'
 import { MobileBottomNav } from './components/MobileBottomNav'
 import { MoveHistory, type ExplorationState } from './components/MoveHistory'
@@ -54,7 +55,8 @@ const content: Record<View, { title: string; description: string }> = {
   openings: { title: 'Aberturas', description: 'ChessForge Opening Academy (37 famílias do Básico ao Competitivo), prática adaptativa FSRS-5, repertórios por modalidade e explorador ECO.' },
   middlegame: { title: 'Meio-jogo', description: 'ChessForge Strategy Academy (28 conceitos posicionais, Laboratório de Cálculo em 9 categorias, 28 partidas modelo no modo Adivinhe o Lance e integração com suas aberturas e finais).' },
   endgames: { title: 'Finais', description: 'ChessForge Endgame Academy (40 módulos do Básico ao Especialista), 10 modos de estudo, Syzygy (WDL/DTZ/50 lances), Stockfish e finais das próprias partidas.' },
-  library: { title: 'Biblioteca', description: 'ChessForge Library (acervo histórico dos 12 GMs, 14 livros de referência, Biblioteca Privada de PDFs, conversor de notação e pipeline editorial) + pacotes curriculares cf-edu-pack-v1.' },
+  books: { title: 'Livros', description: 'ChessForge Interactive Books: leitura acompanhada lado a lado, cursos interativos em 20 modalidades pedagógicas, treinamento deliberado e revisão espaçada FSRS-5.' },
+  library: { title: 'Biblioteca', description: 'Partidas históricas verificadas dos 12 Grandes Mestres, coleções, estudos clássicos, conversor de notação, pipeline editorial e pacotes curriculares cf-edu-pack-v1.' },
   tournaments: { title: 'Campeonatos', description: 'Planos pré-torneio, preparação contra adversários, múltiplas engines UCI, relatórios e currículo competitivo.' },
   analysis: { title: 'Análise', description: 'Explore posições, revise seus lances e compare linhas com o Stockfish local.' },
   catalog: { title: 'Banco de partidas', description: 'Catálogo offline SQLite com busca posicional, estrutura de peões, sequência de lances e texto completo FTS5.' },
@@ -1042,6 +1044,22 @@ export function App() {
               />
             )}
           </div>
+        )}
+        {view === 'books' && (
+          <InteractiveBooksView
+            active={view === 'books'}
+            isMobile={platformCaps.isMobile || window.innerWidth <= 900}
+            engineConfigured={effectiveEngineConfigured}
+            onOpenModule={(target) => navigate(target)}
+            onOpenFenInAnalysis={(targetFen) => {
+              updateStudy(importStudy(targetFen, 'fen'), 0)
+              navigate('analysis')
+            }}
+            onOpenPgnInAnalysis={(targetPgn) => {
+              updateStudy(importStudy(targetPgn, 'pgn'), 0)
+              navigate('analysis')
+            }}
+          />
         )}
         {view === 'tournaments' && (
           <div className="edu-body-stack">

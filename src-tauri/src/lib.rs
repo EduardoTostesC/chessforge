@@ -1,6 +1,7 @@
 pub mod academy;
 pub mod analysis;
 pub mod backup;
+pub mod books;
 pub mod catalog;
 pub mod coach;
 pub mod education;
@@ -1922,6 +1923,99 @@ async fn publish_editorial_package(
     background(move || library::editorial::publish_editorial_package(&path, &package_id)).await
 }
 
+#[tauri::command]
+async fn list_books_shelf_overview(
+    app: AppHandle,
+    filter: books::schema::BooksShelfFilter,
+) -> AppResult<books::schema::BooksShelfOverview> {
+    let path = database(&app)?;
+    background(move || books::list_books_shelf_overview(&path, filter)).await
+}
+
+#[tauri::command]
+async fn get_book_detail(
+    app: AppHandle,
+    book_id: String,
+) -> AppResult<books::schema::BookDetailView> {
+    let path = database(&app)?;
+    background(move || books::get_book_detail(&path, &book_id)).await
+}
+
+#[tauri::command]
+async fn toggle_book_favorite(app: AppHandle, book_id: String) -> AppResult<bool> {
+    let path = database(&app)?;
+    background(move || books::toggle_book_favorite(&path, &book_id)).await
+}
+
+#[tauri::command]
+async fn set_book_installed(
+    app: AppHandle,
+    book_id: String,
+    installed: bool,
+) -> AppResult<books::schema::BookSummaryView> {
+    let path = database(&app)?;
+    background(move || books::set_book_installed(&path, &book_id, installed)).await
+}
+
+#[tauri::command]
+async fn export_demo_book_pack_json(book_id: Option<String>) -> AppResult<String> {
+    background(move || books::export_demo_book_pack_json(book_id.as_deref())).await
+}
+
+#[tauri::command]
+async fn import_book_pack_json(
+    app: AppHandle,
+    raw_json: String,
+) -> AppResult<books::schema::BookImportJobView> {
+    let path = database(&app)?;
+    background(move || books::import_book_pack_json(&path, &raw_json)).await
+}
+
+#[tauri::command]
+async fn save_book_checkpoint(
+    app: AppHandle,
+    req: books::schema::SaveBookCheckpointRequest,
+) -> AppResult<books::schema::BookProgressView> {
+    let path = database(&app)?;
+    background(move || books::save_book_checkpoint(&path, req)).await
+}
+
+#[tauri::command]
+async fn add_book_annotation(
+    app: AppHandle,
+    req: books::schema::AddBookAnnotationRequest,
+) -> AppResult<books::schema::BookAnnotationView> {
+    let path = database(&app)?;
+    background(move || books::add_book_annotation(&path, req)).await
+}
+
+#[tauri::command]
+async fn link_book_pdf_and_page(
+    app: AppHandle,
+    req: books::schema::LinkBookPdfAndPageRequest,
+) -> AppResult<books::schema::BookPageReferenceView> {
+    let path = database(&app)?;
+    background(move || books::link_book_pdf_and_page(&path, req)).await
+}
+
+#[tauri::command]
+async fn submit_book_attempt(
+    app: AppHandle,
+    req: books::schema::SubmitBookAttemptRequest,
+) -> AppResult<books::schema::SubmitBookAttemptResult> {
+    let path = database(&app)?;
+    background(move || books::submit_book_attempt(&path, req)).await
+}
+
+#[tauri::command]
+async fn list_book_review_queue(
+    app: AppHandle,
+    book_id: Option<String>,
+) -> AppResult<Vec<books::schema::BookReviewItemView>> {
+    let path = database(&app)?;
+    background(move || books::list_book_review_queue(&path, book_id.as_deref())).await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let shutdown_started = AtomicBool::new(false);
@@ -2116,7 +2210,18 @@ pub fn run() {
             approve_notation_conversion,
             import_editorial_pgn_batch,
             list_editorial_packages,
-            publish_editorial_package
+            publish_editorial_package,
+            list_books_shelf_overview,
+            get_book_detail,
+            toggle_book_favorite,
+            set_book_installed,
+            export_demo_book_pack_json,
+            import_book_pack_json,
+            save_book_checkpoint,
+            add_book_annotation,
+            link_book_pdf_and_page,
+            submit_book_attempt,
+            list_book_review_queue
         ])
         .build(tauri::generate_context!())
         .expect("Falha ao iniciar ChessForge")

@@ -42,7 +42,7 @@ fn library_seeds_12_gms_825_goal_14_reference_books_12_games_4_studies_and_cross
     let ver: i64 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(ver, 17);
+    assert!(ver >= 17);
 
     assert_eq!(ov.editorial_goal_games, 825);
     assert_eq!(ov.players_count, 12);

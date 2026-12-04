@@ -50,7 +50,7 @@ Consulte [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) para o estado veri
 - [x] Laboratórios completos com filtros combináveis (tema, dificuldade, fase, motivo de erro, abertura, tipo de final, prioridade e partidas próprias): **Tática**, **Cálculo sem mover peças**, **Finais**, **Defesa**, **Conversão de vantagens**, **Prática vs. Stockfish** e **Revisões espaçadas FSRS-5**.
 - [x] Gerador de exercícios das próprias partidas analisadas com os **7 critérios obrigatórios de verificação** (legalidade, qualidade Stockfish, solução relevante, alternativas equivalentes MultiPV, clareza do objetivo, valor pedagógico e aceitação automática de mates imediatos).
 - [x] Conteúdo didático original do ChessForge em português brasileiro (exercícios autorais validados por `cozy-chess` e guias de estudo em `curriculum.rs`, respeitando [CONTENT_POLICY.md](CONTENT_POLICY.md)).
-- [ ] Catálogo bibliográfico pessoal para livros comerciais de referência (metadados + notas próprias).
+- [x] Catálogo bibliográfico pessoal para livros comerciais de referência (`ChessForge Library`, migração v17) + ambiente completo **ChessForge Interactive Books** na aba independente **`Livros`** (migração v18, 11 categorias, 4 modos de estudo, 20 tipos de unidades pedagógicas, pacotes `cf-book-pack-v1` e transporte Windows ↔ Android; ver [INTERACTIVE_BOOKS.md](INTERACTIVE_BOOKS.md) e [BOOKS_ARCHITECTURE.md](BOOKS_ARCHITECTURE.md)).
 
 ### Fase 4 — Aberturas e revisão *(Concluída — marco `v0.7.0`)*
 - [x] Integração verificada da base aberta oficial [`lichess-org/chess-openings`](https://github.com/lichess-org/chess-openings) (CC0-1.0, commit `48a8c0e733facfdc9a3723fe882e51ec28014074`, manifesto SHA-256 com 3.865 entradas `a.tsv`–`e.tsv`), com identificação por sequência de lances e por posição com reconhecimento de transposições e normalização legal de *en passant*.
@@ -110,8 +110,8 @@ flowchart LR
 
 ---
 
-## Resumo objetivo: próximos passos imediatos (`v0.9.0` / `v0.10.0`)
+## Resumo objetivo: próximos passos imediatos rumo à `v1.0.0` definitiva
 
-1. **Fase 7 — Versão Mobile (Android APK):** inicializar alvo Tauri 2 Android reaproveitando todo o núcleo Rust/SQLite (`openings`, `academy`, `coach`, `intelligence`, `catalog`, `online`), implementar `EngineBackend` mobile (NDK/JNI) e adaptar `Board.tsx` para *Pointer Events* táteis.
-2. **Fase 6 — Ferramentas profissionais:** busca posicional (hash Zobrist) + FTS5 para grandes bancos, suporte a múltiplas engines UCI, tablebases Syzygy e backup/restauração verificados.
-3. **Fase 8 — Lançamento v1.0.0:** definição da licença própria do projeto, validação em máquina Windows limpa e dispositivos Android reais e assinatura de código.
+1. **Expansão contínua de acervos (`cf-book-pack-v1` e lotes editoriais PGN):** ingestão incremental de novos livros autorizados e expansão rumo às ~825 partidas históricas dos 12 GMs prioritários.
+2. **Fase 7 — Hardware Android real:** execução presencial do APK/AAB em dispositivos Android `arm64-v8a` físicos, medição real de bateria/memória e pacote opcional `libstockfish.so` com fonte GPLv3 correspondente.
+3. **Fase 8 — Lançamento `v1.0.0`:** definição do arquivo `LICENSE` próprio, validação em máquina Windows limpa e assinatura de código Authenticode / Google Play.

@@ -1443,6 +1443,172 @@ pub fn apply_backup_internal(
         report.coach_items_applied += 1;
     }
 
+    // 10b. Interactive Books (transporte de progresso, notas pessoais, tentativas e FSRS-5 entre Windows e Android)
+    for bp in &payload.book_progress {
+        tx.execute(
+            "INSERT INTO book_progress (
+                book_id, read_units_json, completed_unit_ids_json, read_pct,
+                activities_completed_pct, demonstrated_mastery_pct, retention_pct,
+                accuracy_pct, avg_solve_ms, total_study_time_sec, attempts_count,
+                hints_used_count, mastered_concepts_json, deficient_concepts_json,
+                mastery_status, last_mode, last_unit_id, last_position_id, last_ply,
+                last_physical_pdf_page, last_printed_page, last_activity_at_ms
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22)
+             ON CONFLICT(book_id) DO UPDATE SET
+                read_units_json = CASE WHEN excluded.last_activity_at_ms >= book_progress.last_activity_at_ms THEN excluded.read_units_json ELSE book_progress.read_units_json END,
+                completed_unit_ids_json = CASE WHEN excluded.demonstrated_mastery_pct >= book_progress.demonstrated_mastery_pct THEN excluded.completed_unit_ids_json ELSE book_progress.completed_unit_ids_json END,
+                read_pct = MAX(book_progress.read_pct, excluded.read_pct),
+                activities_completed_pct = MAX(book_progress.activities_completed_pct, excluded.activities_completed_pct),
+                demonstrated_mastery_pct = MAX(book_progress.demonstrated_mastery_pct, excluded.demonstrated_mastery_pct),
+                retention_pct = MAX(book_progress.retention_pct, excluded.retention_pct),
+                accuracy_pct = MAX(book_progress.accuracy_pct, excluded.accuracy_pct),
+                total_study_time_sec = MAX(book_progress.total_study_time_sec, excluded.total_study_time_sec),
+                attempts_count = MAX(book_progress.attempts_count, excluded.attempts_count),
+                hints_used_count = MAX(book_progress.hints_used_count, excluded.hints_used_count),
+                mastery_status = CASE WHEN excluded.demonstrated_mastery_pct >= book_progress.demonstrated_mastery_pct THEN excluded.mastery_status ELSE book_progress.mastery_status END,
+                last_mode = CASE WHEN excluded.last_activity_at_ms >= book_progress.last_activity_at_ms THEN excluded.last_mode ELSE book_progress.last_mode END,
+                last_unit_id = CASE WHEN excluded.last_activity_at_ms >= book_progress.last_activity_at_ms AND excluded.last_unit_id != '' THEN excluded.last_unit_id ELSE book_progress.last_unit_id END,
+                last_position_id = CASE WHEN excluded.last_activity_at_ms >= book_progress.last_activity_at_ms AND excluded.last_position_id != '' THEN excluded.last_position_id ELSE book_progress.last_position_id END,
+                last_ply = CASE WHEN excluded.last_activity_at_ms >= book_progress.last_activity_at_ms THEN excluded.last_ply ELSE book_progress.last_ply END,
+                last_physical_pdf_page = CASE WHEN excluded.last_activity_at_ms >= book_progress.last_activity_at_ms THEN excluded.last_physical_pdf_page ELSE book_progress.last_physical_pdf_page END,
+                last_printed_page = CASE WHEN excluded.last_activity_at_ms >= book_progress.last_activity_at_ms AND excluded.last_printed_page != '' THEN excluded.last_printed_page ELSE book_progress.last_printed_page END,
+                last_activity_at_ms = MAX(book_progress.last_activity_at_ms, excluded.last_activity_at_ms)",
+            params![
+                bp.book_id,
+                bp.read_units_json,
+                bp.completed_unit_ids_json,
+                bp.read_pct,
+                bp.activities_completed_pct,
+                bp.demonstrated_mastery_pct,
+                bp.retention_pct,
+                bp.accuracy_pct,
+                bp.avg_solve_ms,
+                bp.total_study_time_sec,
+                bp.attempts_count,
+                bp.hints_used_count,
+                bp.mastered_concepts_json,
+                bp.deficient_concepts_json,
+                bp.mastery_status,
+                bp.last_mode,
+                bp.last_unit_id,
+                bp.last_position_id,
+                bp.last_ply,
+                bp.last_physical_pdf_page,
+                bp.last_printed_page,
+                bp.last_activity_at_ms
+            ],
+        )
+        .map_err(db_error)?;
+    }
+
+    for ba in &payload.book_annotations {
+        tx.execute(
+            "INSERT INTO book_annotations (
+                id, book_id, unit_id, position_id, ply, annotation_layer,
+                author_label, body, personal_variation_uci, personal_variation_san,
+                physical_pdf_page, printed_page, created_at_ms, updated_at_ms
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
+             ON CONFLICT(id) DO UPDATE SET
+                body = excluded.body,
+                personal_variation_uci = excluded.personal_variation_uci,
+                personal_variation_san = excluded.personal_variation_san,
+                updated_at_ms = MAX(book_annotations.updated_at_ms, excluded.updated_at_ms)",
+            params![
+                ba.id,
+                ba.book_id,
+                ba.unit_id,
+                ba.position_id,
+                ba.ply,
+                ba.annotation_layer,
+                ba.author_label,
+                ba.body,
+                ba.personal_variation_uci,
+                ba.personal_variation_san,
+                ba.physical_pdf_page,
+                ba.printed_page,
+                ba.created_at_ms,
+                ba.updated_at_ms
+            ],
+        )
+        .map_err(db_error)?;
+    }
+
+    for batt in &payload.book_attempts {
+        let dup: Option<i64> = tx
+            .query_row(
+                "SELECT id FROM book_attempts WHERE book_id = ?1 AND exercise_id = ?2 AND attempted_at_ms = ?3 LIMIT 1",
+                params![batt.book_id, batt.exercise_id, batt.attempted_at_ms],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(db_error)?;
+        if dup.is_none() {
+            tx.execute(
+                "INSERT INTO book_attempts (
+                    book_id, unit_id, exercise_id, study_mode, activity_type,
+                    submitted_move_uci, submitted_line_san, submitted_choice,
+                    submitted_reasoning, passed, score_pct, hints_used, elapsed_ms,
+                    is_unseen_transfer, feedback_verdict, attempted_at_ms
+                 ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
+                params![
+                    batt.book_id,
+                    batt.unit_id,
+                    batt.exercise_id,
+                    batt.study_mode,
+                    batt.activity_type,
+                    batt.submitted_move_uci,
+                    batt.submitted_line_san,
+                    batt.submitted_choice,
+                    batt.submitted_reasoning,
+                    i64::from(batt.passed),
+                    batt.score_pct,
+                    batt.hints_used,
+                    batt.elapsed_ms,
+                    i64::from(batt.is_unseen_transfer),
+                    batt.feedback_verdict,
+                    batt.attempted_at_ms
+                ],
+            )
+            .map_err(db_error)?;
+            report.attempts_added += 1;
+        }
+    }
+
+    for brev in &payload.book_reviews {
+        tx.execute(
+            "INSERT INTO book_review_schedule (
+                id, book_id, unit_id, exercise_id, concept_tag, source_reason,
+                srs_state, srs_stability, srs_difficulty, srs_reps, srs_lapses,
+                srs_due_at_ms, srs_last_review_ms, srs_scheduled_days, srs_algo_version, updated_at_ms
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)
+             ON CONFLICT(book_id, exercise_id) DO UPDATE SET
+                srs_state = CASE WHEN excluded.srs_stability >= book_review_schedule.srs_stability THEN excluded.srs_state ELSE book_review_schedule.srs_state END,
+                srs_stability = MAX(book_review_schedule.srs_stability, excluded.srs_stability),
+                srs_reps = MAX(book_review_schedule.srs_reps, excluded.srs_reps),
+                srs_due_at_ms = MAX(book_review_schedule.srs_due_at_ms, excluded.srs_due_at_ms),
+                updated_at_ms = MAX(book_review_schedule.updated_at_ms, excluded.updated_at_ms)",
+            params![
+                brev.id,
+                brev.book_id,
+                brev.unit_id,
+                brev.exercise_id,
+                brev.concept_tag,
+                brev.source_reason,
+                brev.srs_state,
+                brev.srs_stability,
+                brev.srs_difficulty,
+                brev.srs_reps,
+                brev.srs_lapses,
+                brev.srs_due_at_ms,
+                brev.srs_last_review_ms,
+                brev.srs_scheduled_days,
+                brev.srs_algo_version,
+                brev.updated_at_ms
+            ],
+        )
+        .map_err(db_error)?;
+    }
+
     // 11. Estudo atual da mesa (`analysis_workspace`)
     if let Some(ref ws) = payload.workspace {
         let has_local: bool = tx
@@ -1522,6 +1688,10 @@ fn clear_portable_tables(tx: &rusqlite::Transaction<'_>) -> AppResult<()> {
     // Ordem respeitando FKs (`ON DELETE CASCADE` também limpa dependentes).
     // Note que `application_settings.engine_path` e `position_eval_cache` não são destruídos.
     for table in [
+        "book_review_schedule",
+        "book_attempts",
+        "book_annotations",
+        "book_progress",
         "coach_session_logs",
         "coach_plans",
         "coach_profiles",

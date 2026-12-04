@@ -39,3 +39,15 @@ O pipeline editorial ([`src-tauri/src/library/editorial.rs`](src-tauri/src/libra
 3. Bloqueia manifestos sem origem, autoria, licença ou versão.
 4. Bloqueia atribuição de comentários do sistema a nomes de jogadores históricos.
 5. Impede publicação direta de pacotes em rascunho ou bloqueados sem validação `cozy-chess` e manifesto SHA-256 verificado.
+
+## 6. ChessForge Interactive Books — 5 Camadas de Voz e Permissões Multinível (`v18`)
+
+Nos livros interativos ([`src-tauri/src/books/`](src-tauri/src/books/mod.rs), [`BOOKS_ARCHITECTURE.md`](BOOKS_ARCHITECTURE.md)):
+- **Separação obrigatória das 5 camadas de comentários e atribuição:**
+  1. `author_authorized` — Comentário original do autor (somente quando autorizado ou em domínio público global verificado, `allow_author_quote = 1`, acompanhado obrigatoriamente de `author_quote_source_page`);
+  2. `page_reference` — Referência à página física do PDF, página impressa e identificador do diagrama;
+  3. `chessforge_editorial` — Explicação conceitual 100% autoral produzida pela `Equipe Editorial ChessForge`;
+  4. `engine_analysis` — Avaliação computacional objetiva (`Stockfish` / MultiPV);
+  5. `personal_note` / `personal_variation` — Anotações e variantes próprias do usuário (gravadas separadamente sem alterar a linha principal).
+- **Permissões multinível (`content_permissions`):** controladas nos escopos `book`, `package`, `unit`, `position` e `annotation`.
+- **Proibição de inventar metadados FEN ausentes:** quando um diagrama impresso não explicita direitos de roque, *en passant*, contador de lances ou histórico de repetição, o validador registra `partial_metadata` e enumera os campos omitidos em `content_validation.missing_fen_fields_json` sem fabricar informações inexistentes.

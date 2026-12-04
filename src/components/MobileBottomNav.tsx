@@ -1,5 +1,6 @@
 import {
   Activity,
+  BookMarked,
   BookOpen,
   ChartNoAxesCombined,
   CloudDownload,
@@ -25,9 +26,10 @@ const PRIMARY_TABS: { key: View; label: string; Icon: typeof LayoutDashboard }[]
 ]
 
 const MORE_ITEMS: { key: View; label: string; description: string; Icon: typeof Activity }[] = [
+  { key: 'books', label: 'Livros', description: 'Livros interativos, leitura acompanhada, curso, treino e revisão', Icon: BookMarked },
   { key: 'tournaments', label: 'Campeonatos', description: 'Cursos competitivos, torneios, adversários e relatórios', Icon: Trophy },
   { key: 'middlegame', label: 'Meio-jogo', description: 'Estratégia, estruturas de peões, ataque e defesa', Icon: Shield },
-  { key: 'library', label: 'Biblioteca', description: 'Pacotes modulares cf-edu-pack-v1 e diagnóstico inicial', Icon: Library },
+  { key: 'library', label: 'Biblioteca', description: 'Partidas históricas de GMs, coleções, estudos e pacotes', Icon: Library },
   { key: 'analysis', label: 'Análise', description: 'Tabuleiro de estudo, Stockfish e avaliação', Icon: ChartNoAxesCombined },
   { key: 'catalog', label: 'Banco de partidas', description: 'Catálogo local e busca FTS5/posicional', Icon: Database },
   { key: 'coach', label: 'Treinador pessoal', description: 'Plano adaptativo e Player Intelligence', Icon: Compass },

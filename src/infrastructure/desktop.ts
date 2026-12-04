@@ -1201,6 +1201,27 @@ export const desktop = {
   listEditorialPackages: () => invoke<EditorialPackageView[]>('list_editorial_packages'),
   publishEditorialPackage: (packageId: string) =>
     invoke<EditorialPackageView>('publish_editorial_package', { packageId }),
+  listBooksShelfOverview: (filter: BooksShelfFilter = {}) =>
+    invoke<BooksShelfOverview>('list_books_shelf_overview', { filter }),
+  getBookDetail: (bookId: string) => invoke<BookDetailView>('get_book_detail', { bookId }),
+  toggleBookFavorite: (bookId: string) =>
+    invoke<boolean>('toggle_book_favorite', { bookId }),
+  setBookInstalled: (bookId: string, installed: boolean) =>
+    invoke<BookSummaryView>('set_book_installed', { bookId, installed }),
+  exportDemoBookPackJson: (bookId?: string | null) =>
+    invoke<string>('export_demo_book_pack_json', { bookId: bookId ?? null }),
+  importBookPackJson: (rawJson: string) =>
+    invoke<BookImportJobView>('import_book_pack_json', { rawJson }),
+  saveBookCheckpoint: (req: SaveBookCheckpointRequest) =>
+    invoke<BookProgressView>('save_book_checkpoint', { req }),
+  addBookAnnotation: (req: AddBookAnnotationRequest) =>
+    invoke<BookAnnotationView>('add_book_annotation', { req }),
+  linkBookPdfAndPage: (req: LinkBookPdfAndPageRequest) =>
+    invoke<BookPageReferenceView>('link_book_pdf_and_page', { req }),
+  submitBookAttempt: (req: SubmitBookAttemptRequest) =>
+    invoke<SubmitBookAttemptResult>('submit_book_attempt', { req }),
+  listBookReviewQueue: (bookId?: string | null) =>
+    invoke<BookReviewItemView[]>('list_book_review_queue', { bookId: bookId ?? null }),
   chooseStockfish: () => open({ title: 'Selecionar Stockfish', filters: [{ name: 'Executável Windows', extensions: ['exe'] }] }),
 }
 
@@ -1567,6 +1588,10 @@ export type BackupRecordCounts = {
   academyAttempts: number
   coachPlans: number
   coachSessions: number
+  bookProgressItems?: number
+  bookAnnotations?: number
+  bookAttempts?: number
+  bookReviews?: number
 }
 
 export type BackupManifest = {
@@ -3798,6 +3823,448 @@ export type EditorialBatchImportReport = {
   gamesImported: number
   gamesRejected: number
   validationMessages: string[]
+}
+
+// ============================================================================
+// ChessForge Interactive Books (cf-book-pack-v1, SQLite v18)
+// ============================================================================
+
+export type BookStudyMode = 'companion_reading' | 'interactive_course' | 'training' | 'review'
+
+export type BooksShelfFilter = {
+  query?: string
+  category?: string
+  level?: string
+  language?: string
+  onlyInstalled?: boolean
+  onlyFavorites?: boolean
+  sortBy?: string
+}
+
+export type BookArrowSpec = {
+  from: string
+  to: string
+  label?: string
+}
+
+export type BookPieceCallout = {
+  square: string
+  pieceLabel: string
+  roleNote: string
+}
+
+export type BookMoveComment = {
+  ply: number
+  authorAuthorized: string
+  pageReference: string
+  chessforgeOriginal?: string
+  chessforgeEditorial: string
+  engineAnalysis: string
+}
+
+export type BookVariationLine = {
+  id: string
+  label: string
+  anchorPly: number
+  movesUci: string[]
+  movesSan: string[]
+  explanationOriginal: string
+}
+
+export type BookCrossLink = {
+  targetModule: string
+  targetSlug: string
+  relationLabel: string
+}
+
+export type ContentPermissionView = {
+  scopeKind: string
+  scopeId: string
+  permissionLevel: string
+  licenseLabel: string
+  allowPublicExport: boolean
+  allowAuthorQuote: boolean
+  copyrightHolder: string
+  verificationNote: string
+}
+
+export type ContentValidationView = {
+  targetKind: string
+  targetId: string
+  validatorLayer: string
+  validationStatus: string
+  confidenceLevel: string
+  missingFenFields: string[]
+  checksumSha256: string
+  validationNotes: string
+  validatedAtMs: number
+}
+
+export type BookProgressView = {
+  bookId: string
+  readUnits: string[]
+  completedUnitIds: string[]
+  readPct: number
+  activitiesCompletedPct: number
+  demonstratedMasteryPct: number
+  retentionPct: number
+  accuracyPct: number
+  avgSolveMs: number
+  totalStudyTimeSec: number
+  exercisesCompleted: number
+  exercisesTotal: number
+  dueReviewsCount: number
+  attemptsCount: number
+  hintsUsedCount: number
+  masteredConcepts: string[]
+  deficientConcepts: string[]
+  masteryStatus: string
+  blockingMasteryReasons: string[]
+  lastMode: BookStudyMode | string
+  lastUnitId: string
+  lastPositionId: string
+  lastPly: number
+  lastPhysicalPdfPage: number
+  lastPrintedPage: string
+  lastActivityAtMs: number
+}
+
+export type BookSummaryView = {
+  id: string
+  slug: string
+  title: string
+  subtitle: string
+  authorName: string
+  editionLabel: string
+  language: string
+  description: string
+  category: string
+  recommendedLevel: string
+  bibliographicId: string
+  originLabel: string
+  permission: ContentPermissionView
+  validation: ContentValidationView
+  packageId: string
+  packageVersion: string
+  isBuiltin: boolean
+  isInstalled: boolean
+  isFavorite: boolean
+  linkedPrivatePdfId: string | null
+  sectionsCount: number
+  unitsCount: number
+  positionsCount: number
+  progress: BookProgressView
+}
+
+export type BookEditionView = {
+  id: string
+  bookId: string
+  editionLabel: string
+  publicationYear: string
+  publisherOrRepo: string
+  translatorOrEditor: string
+  notationSystem: string
+  totalPrintedPages: number
+  isPrimaryEdition: boolean
+  editionNotes: string
+}
+
+export type BookSourceView = {
+  id: string
+  bookId: string
+  sourceKind: string
+  originLabel: string
+  sourceUrlOrRef: string
+  privatePdfId: string | null
+  importedAtMs: number
+  jurisdictionNote: string
+}
+
+export type BookSectionView = {
+  id: string
+  bookId: string
+  parentSectionId: string | null
+  sectionNumber: string
+  title: string
+  summary: string
+  printedPageStart: string
+  printedPageEnd: string
+  sortOrder: number
+}
+
+export type BookPositionView = {
+  id: string
+  bookId: string
+  unitId: string
+  positionCode: string
+  title: string
+  originalFen: string
+  fenHasExplicitCastling: boolean
+  fenHasExplicitEp: boolean
+  fenHasExplicitClocks: boolean
+  knownMoveHistoryUci: string
+  missingFenFields: string[]
+  sideToMove: 'w' | 'b' | string
+  boardOrientation: 'white' | 'black' | string
+  mainlineUci: string[]
+  mainlineSan: string[]
+  variations: BookVariationLine[]
+  arrows: BookArrowSpec[]
+  highlights: string[]
+  pieceCallouts: BookPieceCallout[]
+  moveComments: BookMoveComment[]
+  originLabel: string
+  physicalPdfPage: number | null
+  printedPage: string
+  diagramIdentifier: string
+  solutionUci: string[]
+  alternativesUci: string[]
+  confidenceLevel: string
+  validationStatus: string
+  permissionLevel: string
+  reuseLibraryGameId: string | null
+  reuseCatalogGameId: number | null
+}
+
+export type BookPageReferenceView = {
+  id: string
+  bookId: string
+  editionId: string | null
+  privatePdfId: string | null
+  physicalPdfPage: number | null
+  printedPageLabel: string
+  sectionId: string | null
+  diagramIdentifier: string
+  excerptReferenceNote: string
+  linkedPositionId: string | null
+  createdAtMs: number
+}
+
+export type BookGameReferenceView = {
+  id: string
+  bookId: string
+  unitId: string
+  libraryGameId: string | null
+  catalogGameId: number | null
+  referenceRole: string
+  criticalPly: number
+  noteOriginal: string
+  resolvedTitle: string
+}
+
+export type BookAnnotationView = {
+  id: string
+  bookId: string
+  unitId: string
+  positionId: string
+  ply: number
+  annotationLayer: string
+  authorLabel: string
+  body: string
+  personalVariationUci: string
+  personalVariationSan: string
+  physicalPdfPage: number | null
+  printedPage: string
+  createdAtMs: number
+  updatedAtMs: number
+}
+
+export type ExerciseEvaluationCriteria = {
+  mode: string
+  targetSquare: string
+  expectedChoice: string
+  expectedVerdict: string
+  minLinePlies: number
+  disallowHints: boolean
+  hideEvalDuringAttempt: boolean
+}
+
+export type BookExerciseView = {
+  id: string
+  bookId: string
+  unitId: string
+  positionId: string
+  exerciseCode: string
+  activityType: string
+  promptText: string
+  evaluationCriteria: ExerciseEvaluationCriteria
+  options: string[]
+  expectedMovesUci: string[]
+  acceptedAlternativesUci: string[]
+  refutationLineSan: string
+  progressiveHints: string[]
+  solutionExplanationOriginal: string
+  isUnseenTransfer: boolean
+  difficulty: number
+  sortOrder: number
+}
+
+export type BookStudyUnitView = {
+  id: string
+  bookId: string
+  sectionId: string
+  unitCode: string
+  title: string
+  unitType: string
+  conceptualExplanationOriginal: string
+  authorCommentaryAuthorized: string
+  authorQuoteSourcePage: string
+  engineAnalysisSummary: string
+  concepts: string[]
+  crossLinks: BookCrossLink[]
+  sortOrder: number
+  estimatedMinutes: number
+  isRead: boolean
+  isCompleted: boolean
+  positions: BookPositionView[]
+  exercises: BookExerciseView[]
+  gameReferences: BookGameReferenceView[]
+}
+
+export type BookTrainingMethodView = {
+  id: string
+  slug: string
+  name: string
+  descriptionPt: string
+  recommendedModes: string[]
+}
+
+export type BookReviewItemView = {
+  scheduleId: string
+  bookId: string
+  bookTitle: string
+  unitId: string
+  unitTitle: string
+  exercise: BookExerciseView
+  position: BookPositionView
+  conceptTag: string
+  sourceReason: string
+  srsState: string
+  srsStability: number
+  srsDifficulty: number
+  srsReps: number
+  srsLapses: number
+  srsDueAtMs: number
+  isDueNow: boolean
+}
+
+export type BookImportJobView = {
+  id: string
+  jobCode: string
+  sourceKind: string
+  sourceLabel: string
+  targetBookId: string
+  status: string
+  itemsProcessed: number
+  itemsValidated: number
+  itemsRejected: number
+  warnings: string[]
+  blockerReason: string
+  manifestSha256: string
+  createdAtMs: number
+  finishedAtMs: number
+}
+
+export type PlayerBookRecommendationView = {
+  bookId: string
+  bookTitle: string
+  category: string
+  unitId: string
+  unitTitle: string
+  triggerSource: string
+  diagnosticSummary: string
+  targetAcademy: string
+  priorityScore: number
+}
+
+export type BooksShelfOverview = {
+  categories: string[]
+  books: BookSummaryView[]
+  trainingMethods: BookTrainingMethodView[]
+  playerRecommendations: PlayerBookRecommendationView[]
+  dueReviewsTotal: number
+  importJobs: BookImportJobView[]
+}
+
+export type BookDetailView = {
+  summary: BookSummaryView
+  editions: BookEditionView[]
+  sources: BookSourceView[]
+  sections: BookSectionView[]
+  units: BookStudyUnitView[]
+  pageReferences: BookPageReferenceView[]
+  annotations: BookAnnotationView[]
+  reviewQueue: BookReviewItemView[]
+}
+
+export type SaveBookCheckpointRequest = {
+  bookId: string
+  studyMode: string
+  unitId: string
+  positionId: string
+  ply: number
+  physicalPdfPage: number
+  printedPage: string
+  markUnitRead?: boolean
+  addedStudySeconds?: number
+}
+
+export type AddBookAnnotationRequest = {
+  bookId: string
+  unitId?: string
+  positionId?: string
+  ply?: number
+  annotationLayer: 'personal_note' | 'personal_variation' | 'page_reference'
+  body: string
+  baseFen?: string
+  personalVariationInput?: string
+  physicalPdfPage?: number | null
+  printedPage?: string
+}
+
+export type LinkBookPdfAndPageRequest = {
+  bookId: string
+  privatePdfId?: string | null
+  physicalPdfPage?: number | null
+  printedPageLabel?: string
+  sectionId?: string | null
+  diagramIdentifier?: string
+  excerptReferenceNote?: string
+  diagramFen?: string
+  diagramUnitId?: string
+  diagramTitle?: string
+  knownMoveHistoryUci?: string
+  castlingExplicitInSource?: boolean
+  enPassantExplicitInSource?: boolean
+  moveCountersExplicitInSource?: boolean
+}
+
+export type SubmitBookAttemptRequest = {
+  bookId: string
+  unitId: string
+  exerciseId: string
+  studyMode: string
+  submittedMove?: string
+  submittedLine?: string
+  submittedChoice?: string
+  submittedVerdict?: string
+  submittedTargetSquare?: string
+  submittedReasoning?: string
+  hintsUsed?: number
+  elapsedMs?: number
+}
+
+export type SubmitBookAttemptResult = {
+  passed: boolean
+  scorePct: number
+  verdictCode: string
+  verdictLabel: string
+  explanationOriginal: string
+  refutationOrMainlineSan: string
+  srsState: string
+  srsStability: number
+  srsScheduledDays: number
+  updatedProgress: BookProgressView
 }
 
 export function describeError(error: unknown) {

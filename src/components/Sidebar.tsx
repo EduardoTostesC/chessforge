@@ -1,5 +1,6 @@
 import {
   Activity,
+  BookMarked,
   BookOpen,
   ChartNoAxesCombined,
   ChevronDown,
@@ -26,6 +27,7 @@ export type View =
   | 'openings'
   | 'middlegame'
   | 'endgames'
+  | 'books'
   | 'library'
   | 'tournaments'
   | 'analysis'
@@ -54,6 +56,7 @@ export function Sidebar({
     { key: 'openings', label: 'Aberturas', Icon: BookOpen, priority: true },
     { key: 'middlegame', label: 'Meio-jogo', Icon: Shield, priority: false },
     { key: 'endgames', label: 'Finais', Icon: Crown, priority: true },
+    { key: 'books', label: 'Livros', Icon: BookMarked, priority: true },
     { key: 'library', label: 'Biblioteca', Icon: Library, priority: false },
     { key: 'tournaments', label: 'Campeonatos', Icon: Trophy, priority: true },
   ] as const

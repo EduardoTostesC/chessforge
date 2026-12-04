@@ -118,13 +118,13 @@ fn legacy_upgrade_v1_to_v11_preserves_settings_workspace_and_migrates_cleanly() 
     assert_eq!(ws.cursor, 3);
     assert!(ws.flipped);
 
-    // Confirma schema v16 e SQLite FTS5 ativo
+    // Confirma schema v18 e SQLite FTS5 ativo
     {
         let conn = Connection::open(&db).unwrap();
         let ver: i64 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(ver, 17);
+        assert_eq!(ver, 18);
     }
     let idx = get_pro_index_status(&db).unwrap();
     assert!(idx.fts5_enabled);
