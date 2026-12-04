@@ -7,6 +7,7 @@ type Props = {
   turn: Color
   flipped: boolean
   running: boolean
+  orientation?: 'vertical' | 'horizontal'
 }
 
 function compactEvalLabel(line: EngineLine, turn: Color): string {
@@ -20,7 +21,7 @@ function compactEvalLabel(line: EngineLine, turn: Color): string {
   return pawns.toFixed(1).replace('.', ',')
 }
 
-export function EvalBar({ line, turn, flipped, running }: Props) {
+export function EvalBar({ line, turn, flipped, running, orientation = 'vertical' }: Props) {
   const ratio = line ? whiteAdvantageRatio(line, turn) : 0.5
   const whitePercent = Math.round(ratio * 1000) / 10
   const fullLabel = line ? formatScore(line, turn) : ''
@@ -30,7 +31,7 @@ export function EvalBar({ line, turn, flipped, running }: Props) {
 
   return (
     <div
-      className={`eval-bar ${flipped ? 'flipped' : ''} ${running ? 'running' : ''}`}
+      className={`eval-bar ${orientation === 'horizontal' ? 'horizontal' : ''} ${flipped ? 'flipped' : ''} ${running ? 'running' : ''}`}
       role="meter"
       aria-label="Barra de avaliação da posição"
       aria-valuemin={0}

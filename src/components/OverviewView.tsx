@@ -90,10 +90,10 @@ export function OverviewView({
               </p>
             </div>
             <div className="row wrap">
-              <button className="control accent" onClick={() => onNavigate('analysis')}>
+              <button type="button" className="control accent" onClick={() => onNavigate('analysis')}>
                 Abrir análise <ArrowRight size={15} />
               </button>
-              <button className="control" onClick={onOpenNotation}>
+              <button type="button" className="control" onClick={onOpenNotation}>
                 <FileUp size={15} /> PGN / FEN
               </button>
             </div>
@@ -119,10 +119,10 @@ export function OverviewView({
               <p className="muted">Importação em lotes, deduplicação e sincronização ficam disponíveis no aplicativo Windows.</p>
             )}
             <div className="row wrap">
-              <button className="control" onClick={() => onNavigate('catalog')}>
+              <button type="button" className="control" onClick={() => onNavigate('catalog')}>
                 <Database size={15} /> Abrir banco
               </button>
-              <button className="control subtle" onClick={() => onNavigate('integrations')}>
+              <button type="button" className="control subtle" onClick={() => onNavigate('integrations')}>
                 <CloudDownload size={15} /> Sincronizar
               </button>
             </div>
@@ -148,7 +148,7 @@ export function OverviewView({
               </p>
             </div>
             <div className="row wrap">
-              <button className="control" onClick={() => onNavigate('settings')}>
+              <button type="button" className="control" onClick={() => onNavigate('settings')}>
                 <Settings2 size={15} /> {settings.enginePath ? 'Alterar engine' : 'Configurar Stockfish'}
               </button>
             </div>
@@ -163,7 +163,7 @@ export function OverviewView({
               <span className="panel-symbol"><History size={19} /></span>
               <div><h2>Partidas recentes no banco</h2><p>Retome qualquer partida importada ou sincronizada em um clique.</p></div>
             </div>
-            <button className="control subtle" onClick={() => onNavigate('catalog')}>
+            <button type="button" className="control subtle" onClick={() => onNavigate('catalog')}>
               Ver todas <ArrowRight size={15} />
             </button>
           </header>
@@ -173,8 +173,8 @@ export function OverviewView({
             <div className="panel-body overview-empty">
               <p className="muted">Seu catálogo local ainda está vazio. Importe um arquivo PGN ou sincronize suas partidas do Chess.com e Lichess.</p>
               <div className="row wrap">
-                <button className="control accent" onClick={() => onNavigate('catalog')}><FileUp size={15} /> Importar PGN</button>
-                <button className="control" onClick={() => onNavigate('integrations')}><CloudDownload size={15} /> Sincronizar conta</button>
+                <button type="button" className="control accent" onClick={() => onNavigate('catalog')}><FileUp size={15} /> Importar PGN</button>
+                <button type="button" className="control" onClick={() => onNavigate('integrations')}><CloudDownload size={15} /> Sincronizar conta</button>
               </div>
             </div>
           ) : (
@@ -226,8 +226,10 @@ export function OverviewView({
                         </td>
                         <td>
                           <button
+                            type="button"
                             className="control compact"
                             disabled={openingId !== null}
+                            aria-label={`Abrir ${game.white || 'Brancas'} × ${game.black || 'Pretas'}`}
                             onClick={() => openRecent(game.id)}
                           >
                             {openingId === game.id ? 'Abrindo…' : 'Abrir'} <ArrowRight size={14} />

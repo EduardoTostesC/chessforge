@@ -2,9 +2,11 @@
 
 **Estação local-first de análise e treinamento competitivo de xadrez em português brasileiro.**
 
-Construído com **Tauri 2**, **React 19**, **TypeScript**, **Rust**, **SQLite (WAL)** e integração nativa com **Stockfish via UCI**. Projetado inicialmente para **Windows x64**, com arquitetura preparada para expansão **Mobile (Android e iOS)**.
+Construído com **Tauri 2**, **React 19**, **TypeScript**, **Rust**, **SQLite (WAL + FTS5)** e integração nativa com **Stockfish via UCI**, em arquitetura compartilhada para **Windows x64** e **Android (`arm64-v8a`)**.
 
-> **Versão atual:** `0.4.0` · **Plataforma atual:** Windows x64 (WebView2) · **Idioma:** Português do Brasil (`pt-BR`) · **Dados:** 100% locais por padrão
+> **Versão atual:** `1.0.0-rc.1` *(release candidata)* · **Plataformas:** Windows x64 (NSIS) e Android `arm64-v8a` (APK / AAB) · **Idioma:** Português do Brasil (`pt-BR`) · **Dados:** 100% locais por padrão
+
+**Documentação essencial:** [Instalação e Atualização](INSTALL.md) · [Guia do Usuário](USER_GUIDE.md) · [Guia do Desenvolvedor](DEVELOPER_GUIDE.md) · [Changelog](CHANGELOG.md) · [Auditoria `1.0.0-rc.1`](RELEASE_AUDIT_1.0.0-rc.1.md) · [Backup Portátil (`cf-backup-v1`)](BACKUP_FORMAT.md) · [SBOM CycloneDX](sbom/chessforge-sbom.cdx.json)
 
 ---
 
@@ -17,7 +19,7 @@ Construído com **Tauri 2**, **React 19**, **TypeScript**, **Rust**, **SQLite (W
 
 ---
 
-## O que já funciona na `v0.4.0`
+## O que já funciona na `v0.4.1`
 
 ### 1. Mesa de análise enxadrística
 - **Peças Staunton vetoriais SVG autorais** ([`ChessPiece.tsx`](src/components/ChessPiece.tsx)): nitidez total em qualquer escala DPI do Windows (100%–200%), nos temas **Escuro** e **Claro**, sem dependência de fontes Unicode pesadas.
@@ -34,9 +36,9 @@ Construído com **Tauri 2**, **React 19**, **TypeScript**, **Rust**, **SQLite (W
 - **`MultiPvTracker`:** preserva o snapshot completo mais profundo de variantes (sem perder linhas 2..N quando o tempo encerra uma iteração pela metade) e protege avaliações exatas contra sobrescrita por `lowerbound`/`upperbound`.
 - **Suporte a posições terminais (`mate 0` / `cp 0`), barra visual WDL** (Vitória / Empate / Derrota na perspectiva das brancas), **linhas PV clicáveis** para testar o lance no tabuleiro, **análise automática opcional ao navegar**, cancelamento automático ao mudar de posição e encerramento gracioso.
 
-### 3. Banco de partidas local (SQLite v4)
-- **Importação PGN em lotes via Web Worker:** lê arquivos UTF-8 com uma ou várias partidas, mede o limite de 256 KiB em bytes UTF-8 reais, separa registros sem lances, recupera após aspas abertas em tags e conserva lotes já gravados em caso de cancelamento.
-- **Deduplicação determinística (SHA-256):** preserva o PGN original (incluindo comentários e variantes) evitando registros duplicados.
+### 3. Banco de partidas local (SQLite v5)
+- **Importação PGN em lotes via Web Worker:** lê arquivos UTF-8 estritos com uma ou várias partidas (também aplicado na importação individual em `PGN / FEN`), mede o limite de 256 KiB em bytes UTF-8 reais, trata quebras CR-only, separa registros sem lances, recupera após aspas abertas em tags e conserva lotes já gravados em caso de cancelamento.
+- **Deduplicação determinística (SHA-256) e tombstones:** preserva o PGN original (incluindo comentários, NAGs e variantes), distingue partidas legitimamente diferentes no mesmo dia via `UTCTime`/`StartTime`/`Link` e identidade de plataforma, e grava tombstones (`deleted_game_sources`, migração v5) para impedir que partidas sincronizadas excluídas voltem na próxima sincronização.
 - **Metadados completos na interface:** extração e backfill (migração v4) de **ECO**, **ratings Elo**, **modalidade** e **controle de tempo** (tanto de PGNs locais quanto de partidas sincronizadas).
 - **Busca e gestão:** busca multi-termo tolerante a acentos (por jogador, evento ou ECO), filtros por **Origem** (`PGN local`, `Chess.com`, `Lichess`) e **Resultado**, paginação por cursor (30 partidas por página) com contagem total em snapshot transacional e **exclusão segura em dois passos**.
 
@@ -71,11 +73,11 @@ Construído com **Tauri 2**, **React 19**, **TypeScript**, **Rust**, **SQLite (W
 
 | Camada | Tecnologia / Caminho | Responsabilidade |
 | --- | --- | --- |
-| **Apresentação** | React 19, TypeScript, Tailwind CSS 4 (`src/components/`, `src/App.tsx`) | Mesa de análise, peças Staunton SVG, `EvalBar`, `PlayerStrip`, `MoveHistory`, `EnginePanel`, `GameCatalog`, `OnlineSync`, `OverviewView`, `SettingsView` e `ErrorBoundary` |
+| **Apresentação** | React 19, TypeScript, CSS customizado com Preflight do Tailwind 4 (`src/components/`, `src/App.tsx`, `src/styles.css`) | Mesa de análise, peças Staunton SVG, `EvalBar`, `PlayerStrip`, `MoveHistory`, `EnginePanel`, `GameCatalog`, `OnlineSync`, `OverviewView`, `SettingsView` e `ErrorBoundary` |
 | **Domínio enxadrístico** | TypeScript + `chess.js` (`src/domain/`) | Validação FEN/PGN, saldo material e capturas, formatação/proporção de avaliação, extração de metadados e divisão streaming de PGN |
 | **Infraestrutura Web** | Tauri API + Web Workers (`src/infrastructure/`) | Transporte tipado IPC, importação PGN em lotes e validação assíncrona de lotes remotos |
-| **Backend nativo** | Rust + Tauri 2 (`src-tauri/src/`) | Comandos off-thread (`spawn_blocking`), ciclo de vida da engine UCI (`engine.rs`), catálogo (`catalog.rs`), persistência (`persistence.rs`) e cliente HTTPS (`online/*`) |
-| **Banco de dados** | SQLite embutido via `rusqlite` (`src-tauri/migrations/`) | WAL + `synchronous = NORMAL`, chaves estrangeiras, migrações v1–v4 com `PRAGMA user_version` |
+| **Backend nativo** | Rust + Tauri 2 (`src-tauri/src/lib.rs`, `src-tauri/src/`) | Comandos off-thread (`spawn_blocking`), ciclo de vida da engine UCI com Windows Job Object (`engine.rs`), catálogo (`catalog.rs`), persistência (`persistence.rs`) e cliente HTTPS (`online/*`) |
+| **Banco de dados** | SQLite embutido via `rusqlite` (`src-tauri/migrations/`) | WAL + `synchronous = NORMAL`, chaves estrangeiras, migrações v1–v5 (incluindo tombstones) com `PRAGMA user_version` |
 | **Engine** | Stockfish oficial (externo, GPLv3) | Análise UCI local executada em processo filho isolado |
 
 Mais detalhes em [ARCHITECTURE.md](ARCHITECTURE.md), [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) e [ENGINE_PROTOCOL.md](ENGINE_PROTOCOL.md).
@@ -129,20 +131,20 @@ cargo test --locked --manifest-path src-tauri/Cargo.toml
 cargo audit --file src-tauri/Cargo.lock
 ```
 
-Para executar também o teste de integração contra o **Stockfish oficial real**:
+Para executar também os testes nativos contra o **Stockfish oficial real**:
 
 ```powershell
 $env:CHESSFORGE_TEST_STOCKFISH = 'C:\caminho\stockfish.exe'
-cargo test --locked --manifest-path src-tauri/Cargo.toml stockfish_smoke -- --ignored
+cargo test --locked --manifest-path src-tauri/Cargo.toml -- --ignored
 ```
 
-**Situação verificada na `v0.4.0`:**
-- **17 testes Vitest** aprovados (regras, FEN/SetUp, `mate 0`, barra de avaliação, saldo material, metadados e parser PGN streaming).
-- **7 fluxos E2E Playwright** aprovados no Microsoft Edge sobre o bundle de produção (`vite preview`, testando Web Workers reais, exploração, *en passant*, cancelamento de engine, catálogo e visão geral).
-- **21 testes Rust + 1 `stockfish_smoke` real** aprovados (migrações v1→v4, revalidação de banco, `MultiPvTracker`, `PositionHistory` multi-lance, busca sem acentos, exclusão, `overview` e sync).
-- **0 vulnerabilidades** em `npm audit` e `cargo audit`.
+**Situação verificada na `v0.4.1`:**
+- **18 testes Vitest** aprovados (regras, FEN/SetUp, scanner PGN para variantes/NAGs, `mate 0`, barra de avaliação, saldo material, metadados e parser PGN streaming com whitespace final e CR-only).
+- **8 fluxos E2E Playwright** aprovados no Microsoft Edge sobre o bundle de produção (`vite preview`, testando Web Workers reais, bloqueio de atalhos no modal de promoção, salvamento de estudo, exploração, *en passant*, cancelamento de engine, catálogo e visão geral).
+- **21 testes unitários Rust + 5 testes de integração nativa real (`src-tauri/tests/native_integration.rs`) + 2 testes reais com Stockfish 19** aprovados (migrações v1→v5, tombstones, revanches no mesmo dia, WAL concorrente, contratos Serde IPC, `MultiPvTracker`, `PositionHistory`, busca sem acentos e sync).
+- **0 vulnerabilidades** em `npm audit` e `cargo audit` (e **0 crates yanked**).
 
-Detalhes completos e limites conhecidos de teste em ambiente real constam em [TESTING.md](TESTING.md) e [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
+Detalhes completos e limites conhecidos de teste em ambiente real constam em [AUDIT_REPORT.md](AUDIT_REPORT.md), [TESTING.md](TESTING.md) e [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
 ---
 
@@ -169,10 +171,11 @@ O projeto evolui em **8 fases incrementais** — detalhadas com checklist comple
 | --- | --- |
 | [ROADMAP.md](ROADMAP.md) | Fases 1–8, checklist detalhado do que já foi feito e do que ainda falta |
 | [MOBILE.md](MOBILE.md) | Arquitetura, desafios de engine/UX e marcos da versão Android e iOS |
-| [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) | Estado verificado da versão `0.4.0`, auditorias executadas e limites conhecidos |
-| [CHANGELOG.md](CHANGELOG.md) | Histórico de versões (`0.1.0` → `0.4.0`) |
+| [AUDIT_REPORT.md](AUDIT_REPORT.md) | Relatório formal de auditoria técnica P0–P3 da baseline `0.4.1` |
+| [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) | Estado verificado da versão `0.4.1`, auditorias executadas e limites conhecidos |
+| [CHANGELOG.md](CHANGELOG.md) | Histórico de versões (`0.1.0` → `0.4.1`) |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Separação de camadas, fluxo IPC, Web Workers e decisões técnicas |
-| [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) | Esquema SQLite v4, migrações, busca normalizada, deduplicação e snapshots |
+| [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) | Esquema SQLite v5, migrações, busca normalizada, deduplicação, tombstones e snapshots |
 | [ENGINE_PROTOCOL.md](ENGINE_PROTOCOL.md) | Integração UCI, `PositionHistory`, `MultiPvTracker`, limites e cancelamento |
 | [ACCURACY_METRIC.md](ACCURACY_METRIC.md) | Avaliação atual e requisitos da futura métrica de precisão lance a lance |
 | [TRAINING_ALGORITHM.md](TRAINING_ALGORITHM.md) | Diretrizes do futuro treinamento adaptativo e revisão espaçada FSRS |

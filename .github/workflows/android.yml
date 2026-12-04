@@ -1,0 +1,87 @@
+name: Android arm64-v8a
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-and-build-apk:
+    name: Verificar testes e compilar APK Android arm64-v8a
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Configurar Android SDK e NDK 27
+        uses: android-actions/setup-android@v3
+      - name: Instalar componentes SDK 36 e NDK 27.2.12479018
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018"
+          echo "NDK_HOME=${ANDROID_HOME}/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - name: Rust estável + target aarch64-linux-android
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+          rustup default stable
+          rustup target add aarch64-linux-android
+      - name: Cache Cargo e Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            src-tauri/target
+          key: android-${{ hashFiles('src-tauri/Cargo.lock', 'src-tauri/gen/android/build.gradle.kts') }}
+          restore-keys: |
+            android-
+      - name: Dependências de sistema WebKit/Linux apenas para build/testes Rust host
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev pkg-config libssl-dev
+      - run: npm ci
+      - run: npm audit --audit-level=low
+      - run: npm run build
+      - run: npm test
+      - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
+      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - name: Inicializar projeto Android (se ausente) e compilar APK debug arm64-v8a
+        run: |
+          if [ ! -d "src-tauri/gen/android" ]; then
+            npm run tauri -- android init --ci --config src-tauri/tauri.android.conf.json
+          fi
+          npm run tauri -- android build --apk --target aarch64 --debug --config src-tauri/tauri.android.conf.json
+      - name: Preparar artefatos e checksums SHA-256 (identificando arquitetura, versão e assinatura)
+        run: |
+          mkdir -p dist-android
+          APK_FILE=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -n 1)
+          if [ -z "$APK_FILE" ]; then
+            echo "Nenhum APK encontrado após o build."
+            exit 1
+          fi
+          TARGET_NAME="ChessForge-v0.4.1-android-arm64-v8a-debug.apk"
+          cp "$APK_FILE" "dist-android/${TARGET_NAME}"
+          (cd dist-android && sha256sum "${TARGET_NAME}" > SHA256SUMS-android-arm64-v8a-debug.txt)
+          cat dist-android/SHA256SUMS-android-arm64-v8a-debug.txt
+      - name: Publicar APK Android arm64-v8a (assinatura de desenvolvimento)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChessForge-v0.4.1-android-arm64-v8a-debug-apk
+          if-no-files-found: error
+          path: |
+            dist-android/*.apk
+            dist-android/SHA256SUMS-android-arm64-v8a-debug.txt
+            THIRD_PARTY_LICENSES.md
+            licenses/

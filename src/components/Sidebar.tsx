@@ -1,10 +1,9 @@
-import { ChartNoAxesCombined, ChevronDown, CloudDownload, Crosshair, Database, Flame, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Settings2 } from 'lucide-react'
+import { Activity, BookOpen, Brain, ChartNoAxesCombined, ChevronDown, CloudDownload, Compass, Crosshair, Database, Flame, GraduationCap, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Settings2, Trophy } from 'lucide-react'
+import pkg from '../../package.json'
 
-export type View = 'overview' | 'analysis' | 'catalog' | 'integrations' | 'settings'
+export type View = 'overview' | 'analysis' | 'review' | 'intelligence' | 'openings' | 'academy' | 'coach' | 'proprep' | 'catalog' | 'integrations' | 'settings'
 
-const modules = ['Treinador pessoal', 'Plano de treinamento', 'Calendário', 'Academia', 'Biblioteca de livros', 'Laboratório de tática',
-  'Laboratório de cálculo', 'Explorador de aberturas', 'Repertório pessoal', 'Treinamento de meio-jogo', 'Treinamento de finais',
-  'Jogar contra engines', 'Preparação para torneios', 'Estatísticas', 'Perfil enxadrístico']
+const modules = ['Biblioteca de livros', 'Sincronização LAN P2P', 'Versão iOS']
 
 export function Sidebar({ view, setView, collapsed, toggle }: {
   view: View; setView: (view: View) => void; collapsed: boolean; toggle: () => void
@@ -12,6 +11,12 @@ export function Sidebar({ view, setView, collapsed, toggle }: {
   const buttons = [
     { key: 'overview', label: 'Visão geral', Icon: LayoutDashboard },
     { key: 'analysis', label: 'Análise de partidas', Icon: ChartNoAxesCombined },
+    { key: 'review', label: 'Revisão e fila', Icon: Activity },
+    { key: 'intelligence', label: 'Player Intelligence', Icon: Brain },
+    { key: 'openings', label: 'Aberturas e repertório', Icon: BookOpen },
+    { key: 'academy', label: 'Academia', Icon: GraduationCap },
+    { key: 'coach', label: 'Treinador adaptativo', Icon: Compass },
+    { key: 'proprep', label: 'Preparação Pro', Icon: Trophy },
     { key: 'catalog', label: 'Banco de partidas', Icon: Database },
     { key: 'integrations', label: 'Integrações', Icon: CloudDownload },
     { key: 'settings', label: 'Configurações', Icon: Settings2 },
@@ -32,7 +37,7 @@ export function Sidebar({ view, setView, collapsed, toggle }: {
       </details>
     </nav>
     <div className="sidebar-bottom">
-      <span className="version">ChessForge <span>v0.4.0</span></span>
+      <span className="version">ChessForge <span>v{pkg.version}</span></span>
       <button type="button" className="icon-button sidebar-toggle" onClick={toggle} aria-label={collapsed ? 'Expandir menu' : 'Recolher menu'}>
         {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
       </button>

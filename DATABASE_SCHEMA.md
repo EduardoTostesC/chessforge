@@ -2,20 +2,76 @@
 
 Arquivo `chessforge.sqlite3` no diretório de dados locais do aplicativo, normalmente `%LOCALAPPDATA%\app.chessforge.desktop` no Windows. O SQLite distribuído com `rusqlite` opera com WAL, `PRAGMA synchronous = NORMAL`, chaves estrangeiras habilitadas e tempo de espera de 5 segundos para bloqueios. A preparação do banco é cacheada em memória por caminho com verificação rápida de `PRAGMA user_version` para evitar contenção de `journal_mode = WAL` em conexões subsequentes e ainda detectar substituições externas do arquivo.
 
-A versão é registrada em `PRAGMA user_version`. A preparação executa as migrações pendentes em uma transação imediata (`TransactionBehavior::Immediate`). A migração 2 adiciona o catálogo; a migração 3 adiciona sincronização online; a migração 4 adiciona metadados de catálogo (`eco`, `white_elo`, `black_elo`, `time_control`, `search_folded`) com backfill automático a partir de `game_sources` e cabeçalhos PGN locais, preservando partidas, estudos e preferências. Aplicativos anteriores à versão 0.4 não abrem um banco já migrado para a versão 4.
+A versão é registrada em `PRAGMA user_version`. A preparação executa as migrações pendentes de forma não destrutiva em uma transação imediata (`TransactionBehavior::Immediate`):
+- **v2:** adiciona o catálogo local (`games`).
+- **v3:** adiciona sincronização online (`game_sources`, `chesscom_archives`, `lichess_checkpoints`, `sync_cooldowns`).
+- **v4:** adiciona metadados de catálogo (`eco`, `white_elo`, `black_elo`, `time_control`, `search_folded`) com backfill automático.
+- **v5:** adiciona tombstones de exclusão (`deleted_game_sources`).
+- **v6:** adiciona perfis locais (`player_profiles`), múltiplas contas vinculadas (`player_accounts`), preferência `sync_on_startup`, histórico de sincronizações (`sync_runs`), partidas rejeitadas (`sync_rejected_games`), snapshots restauráveis em `deleted_game_sources` e metadados ricos normalizados em `games` e `game_sources` com backfill automático.
+- **v7:** adiciona limites configuráveis de recursos em `application_settings` (`analysis_threads`, `analysis_hash_mb`, `background_analysis_threads`), cache persistente de avaliações (`position_eval_cache`), resultados de análise lance a lance (`game_analyses`, `game_move_analyses`) e fila persistente de processamento (`analysis_queue_jobs`).
+- **v8:** adiciona as tabelas do **ChessForge Player Intelligence** (`game_intelligence_index` e `move_diagnostic_tags`), persistindo fase da partida, marcos de vantagem/inferioridade, contagem de oportunidades relevantes e múltiplos rótulos verificáveis de erro com confiança e evidência (`intel_version = 'cf-intel-v1'`).
+- **v9:** adiciona as tabelas do **ChessForge Opening Intelligence e FSRS-5** (`game_opening_index`, `game_opening_positions`, `repertoires`, `repertoire_nodes`, `repertoire_edges`, `repertoire_reference_games`, `srs_cards` e `srs_review_logs`), com índice parcial único `srs_cards_opening_error_unique` para deduplicar cartões de erro de abertura (`source_kind = 'opening_error'`) onde `repertoire_id IS NULL`.
+- **v10:** adiciona as tabelas da **ChessForge Academy e do ChessForge Adaptive Coach** (`academy_exercises`, `academy_attempts`, `academy_import_runs`, `coach_profiles`, `coach_plans` e `coach_session_logs`), unificando exercícios Lichess CC0, exercícios gerados das próprias partidas e currículo original sob o mesmo agendador FSRS-5 e persistindo planos adaptativos e aderência. Aplicativos anteriores não abrem bancos já migrados para a versão 10.
 
 | Tabela | Conteúdo |
 | --- | --- |
-| `application_settings` | Linha única com caminho opcional da engine e tema claro ou escuro |
+| `application_settings` | Linha única com caminho da engine, tema (`dark`/`light`), `sync_on_startup`, `analysis_threads` (1–16), `analysis_hash_mb` (16–1024) e `background_analysis_threads` (1–8) |
 | `analysis_workspace` | Linha única com PGN, cursor, orientação e data UTC da última gravação |
-| `games` | PGN original, FEN inicial, jogadores, evento, local, data, rodada, resultado, ECO, ratings (Elo), controle de tempo, texto de busca normalizado sem acentos (`search_folded`), número de meios-lances e data da importação |
-| `game_sources` | ID da plataforma e chave estrangeira (`ON DELETE CASCADE`) para o PGN local, data informada, ratings, modalidade, tempo, indicador de partida ranqueada e ECO quando disponíveis |
-| `chesscom_archives` | Meses concluídos por usuário e validadores HTTP para reconsulta |
-| `lichess_checkpoints` | Limite temporal da última leitura concluída por usuário |
-| `sync_cooldowns` | Prazo para retomar requisições após HTTP 429, por plataforma |
+| `player_profiles` | Perfis locais de jogadores (`display_name`, `is_primary`) |
+| `player_accounts` | Múltiplas contas públicas Chess.com e Lichess vinculadas a um perfil (`auto_sync`, `last_synced_at_ms`, `last_reconciled_at_ms`, `UNIQUE (platform, username)`) |
+| `games` | PGN original (nunca mutado pela análise), FEN inicial, metadados de cabeçalho, `ownership`, `profile_id`, `player_color`, timestamps reais, modalidade bruta/normalizada/método, controle de tempo bruto/normalizado/inicial/incremento, ECO, abertura, término, `rated`, `source_url`, `has_clocks`, `clocks_json`, `analysis_status` (`pending`/`analyzed`), ratings e `search_folded` |
+| `game_sources` | Proveniência por plataforma `(platform, external_id)` ligada a `games` (`ON DELETE CASCADE`) e opcionalmente a `player_accounts` |
+| `deleted_game_sources` | Tombstones `(platform, external_id, deleted_at, white, black, played_on, source_url, pgn)` gravados na exclusão com snapshot restaurável |
+| `sync_runs` | Histórico de execuções de sincronização (`mode`, `status`, contadores, `resume_cursor`, `error_message`) |
+| `sync_rejected_games` | Partidas/registros NDJSON rejeitados com motivo, contagem de tentativas e `raw_pgn` para reprocessamento |
+| `chesscom_archives` / `lichess_checkpoints` / `sync_cooldowns` | Cache mensal com validadores HTTP (`ETag`, `Last-Modified`), checkpoint temporal e prazo de cooldown após HTTP 429 |
+| `position_eval_cache` | Cache persistente de avaliações UCI indexado por `cache_key` SHA-256, armazenando `position_fen`, `halfmove_clock`, `history_fingerprint`, `engine_name`, `nnue_network`, `options_json`, `budget_json`, `algo_version`, `best_move`, `depth`, `nodes`, `nps`, `time_ms`, `lines_json`, timestamps e `hit_count` |
+| `game_analyses` | Resumo persistido por partida (`UNIQUE (game_id)`): engine, NNUE, `algo_version`, perfil, orçamento, status (`running`/`completed`/`partial`/`cancelled`/`failed`), cobertura %, lances de baixa confiança, precisão e ACPL individuais (com contagem de amostras), contagens por categoria, lances críticos, tempo decorrido, nós totais e acertos de cache |
+| `game_move_analyses` | Avaliação detalhada por meio-lance (`PRIMARY KEY (analysis_id, ply)`): lance UCI/SAN, FEN antes/depois, snapshots de avaliação, profundidades, probabilidades esperadas e perda $\Delta W$, WDL esperado, CPL, precisão, classificação, `best_move_uci`, alternativas MultiPV, motivo objetivo, flags `is_critical`/`low_confidence`/`budget_comparable`, `clock_sec` e `time_spent_sec` |
+| `analysis_queue_jobs` | Fila persistente de análise em lote/individual ordenada por `(status, priority_score DESC, id ASC)` priorizando partidas recentes (`played_at_ms`) e suportando pausa, retomada, cancelamento, `force_reprocess` e recuperação automática de jobs `running` após reinício do aplicativo |
+| `game_intelligence_index` | Índice por análise (`analysis_id`, `game_id`, `intel_version`) registrando marcos de vantagem/inferioridade (`white/black_reached_winning`, `white/black_reached_inferior`) e contagem de oportunidades relevantes por padrão (`opportunities_json`) |
+| `move_diagnostic_tags` | Rótulos verificáveis de erro por meio-lance (`UNIQUE (analysis_id, ply, pattern)`), armazenando `side`, `phase`, `pattern` (19 categorias), `confidence`, `win_pct_loss`, `cpl`, `evidence` textual objetiva, `under_time_pressure` e `intel_version` |
+| `game_opening_index` | Índice por partida (`game_id`, `index_version`, `eco`, `full_name`, `opening_name`, `variation`, `subvariation`, `book_ply`, `matched_by_transposition`, `book_pos_key`) construído a partir da base oficial CC0 `lichess-org/chess-openings` sem depender apenas do cabeçalho `[ECO]` |
+| `game_opening_positions` | Posições até 32 meios-lances por partida (`game_id`, `ply`, `pos_key`, `side_to_move`, `next_move_uci`, `next_move_san`, `next_pos_key`) indexadas em `(pos_key, next_move_uci)` para o Explorador de Aberturas com reconhecimento de transposições |
+| `repertoires` | Repertórios editáveis por cor (`white`/`black`), nome, descrição, `root_fen` e timestamps |
+| `repertoire_nodes` | Nós posicionais únicos por `(repertoire_id, pos_key)` (grafo dirigido acíclico que converge transposições sem duplicar subárvores), armazenando `fen`, `comment`, `markings_json`, `eco` e `opening_name` |
+| `repertoire_edges` | Arestas `(repertoire_id, parent_pos_key, move_uci)` → `child_pos_key` com `move_san`, `is_mainline`, `is_preferred`, `priority_order`, `comment` e `nag` |
+| `repertoire_reference_games` | Vínculo entre `(repertoire_id, pos_key, game_id)` e nota de referência para partidas modelo do catálogo |
+| `srs_cards` | Cartões de revisão espaçada **FSRS-5** (`algo_version = 'fsrs-5-v1'`, `source_kind` = `repertoire` ou `opening_error`, `pos_key`, `fen`, `color`, `expected_moves_json` com alternativas equivalentes, `state`, `stability`, `difficulty`, `reps`, `lapses`, `due_at_ms`, `last_review_ms`, `scheduled_days`), com índice parcial único `srs_cards_opening_error_unique` |
+| `srs_review_logs` | Histórico completo de revisões por cartão (`card_id`, `reviewed_at_ms`, `rating`, `played_move_uci`, `was_correct`, `stability_before/after`, `difficulty_before/after`, `elapsed_days`, `scheduled_days`, `algo_version`) |
+| `academy_exercises` | Exercícios unificados (`source_kind`: `lichess_cc0`, `own_game`, `original_curriculum`) com procedência/licença explícitas, `prompt_fen` (sempre após aplicação de `setup_move_uci`), `solution_uci_json`, `equivalent_first_moves_json`, categoria/fase/temas/padrão de erro/tipo de final/ECO, pontuação pedagógica, prioridade e estado **FSRS-5** (`srs_state`, `srs_stability`, `srs_difficulty`, `srs_due_at_ms`, `srs_algo_version = 'fsrs-5-v1'`) |
+| `academy_attempts` | Histórico completo de tentativas e avaliação (`exercise_id`, `mode`, `solved`, `attempts_count`, `hints_used`, `elapsed_ms`, `used_equivalent_alt`, `fsrs_rating`, `stability_before/after`, `difficulty_before/after`, `retrievability_before`, `scheduled_days`, `attempted_at_ms`) |
+| `academy_import_runs` | Auditoria de importações streaming incrementais da base Lichess CC0 (`source_mode`, `source_ref`, `dataset_version`, linhas varridas/importadas/filtradas/inválidas, `filter_json`, status e timestamps) |
+| `coach_profiles` | Configuração singleton do Treinador Adaptativo (`daily_minutes`, `training_days_json`, `primary_modality`, `chess_goal`, `next_tournament_name/date`, `study_preferences_json`, metas semanais configuráveis) |
+| `coach_plans` | Snapshots persistidos dos planos adaptativos (`cf-coach-v1`), armazenando `trigger_reason`, alocação por pilar, rotina diária, semanal, marcos mensais, justificativas e sinais observados |
+| `coach_session_logs` | Registro de sessões concluídas (`plan_id`, `date_ymd`, `block_pillar`, `title`, `planned_minutes`, `completed_minutes`, `completed`, `notes`) para cálculo de aderência |
 
-O botão **Salvar estudo** aplica um upsert atômico à sessão (desabilitado enquanto uma linha de exploração temporária estiver aberta). O importador PGN local grava até 40 partidas e 1 MiB de PGN por transação; a sincronização online valida lotes de até 20 partidas (1 MiB) e pré-filtra em `game_sources` os IDs já existentes antes de acionar o Web Worker. A chave única SHA-256 considera posição inicial, lances UCI, jogadores, evento, local, data, rodada e resultado. Os cabeçalhos de identidade são comparados sem distinção de caixa, com espaços normalizados. Anotações e variantes ficam no PGN original. O primeiro exemplar é preservado quando a chave coincide.
+### Chave canônica do cache de avaliações (`position_eval_cache`)
 
-As páginas de 30 registros usam o identificador da última partida como cursor e são lidas em transação `Deferred` junto com o total exato correspondente aos filtros (`totalCount`). A busca suporta até 6 termos simultâneos, sem distinção de caixa nem acentos (`search_folded`), cobrindo jogadores, evento e código ECO, combinada com filtros por resultado e origem (`pgn`, `chesscom`, `lichess`). A exclusão de uma partida remove a linha de `games` e suas origens em cascata (`ON DELETE CASCADE`); partidas sincronizadas pertencentes ao mês atual do Chess.com ou à janela incremental de 7 dias do Lichess podem ser reimportadas em sincronizações futuras por não haver tabela de tombstones.
+Para nunca reutilizar indevidamente uma avaliação quando a **regra dos 50 lances** ou a **repetição tripla** alteram o valor da posição, a `cache_key` (SHA-256) combina obrigatoriamente:
+1. Os 4 primeiros campos da FEN (`position_fen`);
+2. O contador exato `halfmove_clock` (5º campo da FEN);
+3. `history_fingerprint`: hash SHA-256 do multiconjunto de posições ocorridas desde o último lance irreversível (lance de peão ou captura);
+4. `engine_name` (ex.: `Stockfish 19`) e `nnue_network` (ex.: `nn-1a298aa575a0.nnue`);
+5. `options_json` (`multiPv`, threads efetivas, `hashMb`, `uciShowWdl`);
+6. `budget_json` (`depth`, `timeMs`, `nodes`, `multiPv`);
+7. `algo_version` (`cf-eval-v1`).
 
-O comando `load_studio_overview` agrega em uma única transação `Deferred` os totais por origem e as cinco partidas mais recentes para a **Visão geral**. Backup e restauração pertencem a etapas futuras.
+Qualquer entrada corrompida (JSON inválido em `lines_json`) é removida automaticamente na leitura e reavaliada sem abortar a análise da partida.
+
+### Deduplicação, filtros combináveis e paginação estável
+
+- A chave SHA-256 (`chessforge-local-game-v1`) e a desambiguação remota (`chessforge-remote-game-v2`) preservam o PGN original sem mutação (a exportação de PGN anotado gera um novo arquivo a partir de `game_analyses`/`game_move_analyses`).
+- `catalog::list` combina simultaneamente filtros por busca livre, perfil, conta, propriedade, plataforma, modalidade, período, resultado absoluto e relativo, cor, rating, abertura/ECO, adversário e status de análise (`pending`/`analyzed`), com paginação keyset determinística (`PageCursor { sortValue, id }`).
+
+
+### Migração v11 — Preparação Competitiva Pro (`011_competitive_prep_pro.sql`)
+
+| Tabela / Índice | Responsabilidade |
+| --- | --- |
+| `game_position_hashes` | Índices B-tree de 64 bits (`pos_hash`, `pawn_hash`) acompanhados das chaves canônicas completas (`pos_key`, `pawn_key`) por `(game_id, ply)` para busca por posição exata e estrutura de peões com zero falsos positivos por colisão |
+| `game_move_sequences` | Sequência canônica UCI validada (`moves_uci`), classificação de abertura CC0 (`opening_pos_key`, `opening_eco`, `opening_name`) e versão de indexação incremental (`indexed_version`) |
+| `games_fts` (**SQLite FTS5**) | Tabela virtual `fts5` com `tokenize='unicode61 remove_diacritics 2'` para busca textual tolerante a acentos em bases grandes, sincronizada incrementalmente e limpa na exclusão de partidas |
+| `tournaments`, `tournament_prep_items`, `tournament_rounds` | Cadastro de torneios, checklist pré-torneio gerado por evidências reais e acompanhamento/revisão pós-rodada |
+| `opponent_profiles`, `opponent_game_links` | Perfis de adversários vinculados exclusivamente a partidas `games.ownership = 'opponent'`, mantendo isolamento total das métricas pessoais |
+| `configured_engines`, `syzygy_settings` | Cadastro máquina-local de múltiplas engines UCI (com perfis de recursos, `UCI_Elo` e `Skill Level`) e pastas locais de tablebases Syzygy (`.rtbw`/`.rtbz`) |

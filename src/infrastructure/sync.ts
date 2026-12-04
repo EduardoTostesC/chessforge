@@ -1,10 +1,63 @@
 import { Channel, invoke } from '@tauri-apps/api/core'
-import type { GameInput } from '../domain/catalog'
+import type { GameInput, NormalizedModality } from '../domain/catalog'
 import { describeError } from './desktop'
 
 export type Platform = 'chesscom' | 'lichess'
-export type SyncRequest = { platform: Platform; username: string; fullHistory: boolean }
-export type SyncCounts = { inserted: number; duplicates: number; skipped: number; rejected: number; cachedArchives: number; cancelled: boolean }
+export type SyncMode = 'incremental' | 'full' | 'reconcile' | 'startup'
+
+export type SyncRequest = {
+  platform: Platform
+  username: string
+  fullHistory: boolean
+  accountId?: number | null
+  mode?: SyncMode
+  resumeRunId?: number | null
+  modalities?: NormalizedModality[] | null
+}
+
+export type SyncCounts = {
+  inserted: number
+  duplicates: number
+  skipped: number
+  rejected: number
+  cachedArchives: number
+  cancelled: boolean
+}
+
+export type SyncRunRecord = {
+  id: number
+  accountId: number | null
+  platform: Platform
+  username: string
+  mode: SyncMode
+  status: 'running' | 'completed' | 'cancelled' | 'failed'
+  startedAtMs: number
+  finishedAtMs: number | null
+  inserted: number
+  duplicates: number
+  skipped: number
+  rejected: number
+  cachedArchives: number
+  resumeCursor: string
+  lastMessage: string
+  errorMessage: string
+}
+
+export type RejectedSyncGame = {
+  id: number
+  runId: number | null
+  accountId: number | null
+  platform: Platform
+  username: string
+  externalId: string
+  sourceUrl: string
+  rawPgn: string
+  reason: string
+  attempts: number
+  createdAtMs: number
+  updatedAtMs: number
+}
+
 export type ValidationRequest = { run: number; batch: number; pgns: string[] }
 export type ValidationReply = { run: number; batch: number; rows: (GameInput | null)[] }
 

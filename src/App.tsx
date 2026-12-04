@@ -1,26 +1,52 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDownUp, Check, ChevronRight, CircleHelp, Clipboard, Crosshair, FileUp, RotateCcw, Save, X } from 'lucide-react'
 import type { Square } from 'chess.js'
+import { AcademyView } from './components/AcademyView'
+import { AdaptiveCoachView } from './components/AdaptiveCoachView'
 import { Board } from './components/Board'
-import { EnginePanel, profiles, type Profile } from './components/EnginePanel'
+import { CompetitivePrepView } from './components/CompetitivePrepView'
+import { EnginePanel, resolveProfileOptions, type AnyEngineProfile } from './components/EnginePanel'
 import { EvalBar } from './components/EvalBar'
 import { GameCatalog } from './components/GameCatalog'
+import { GameReview } from './components/GameReview'
+import { MobileBottomNav } from './components/MobileBottomNav'
 import { MoveHistory, type ExplorationState } from './components/MoveHistory'
 import { NotationDialog } from './components/NotationDialog'
 import { OnlineSync } from './components/OnlineSync'
+import { OpeningIntelligence } from './components/OpeningIntelligence'
 import { OverviewView } from './components/OverviewView'
+import { PlayerIntelligence } from './components/PlayerIntelligence'
 import { PlayerStrip } from './components/PlayerStrip'
 import { SettingsView } from './components/SettingsView'
 import { Sidebar, type View } from './components/Sidebar'
 import { appendMove, importStudy, newStudy, parseUciArrow, positionAt, positionLabel, type Format, type Promotion } from './domain/chess'
 import { computeMaterial } from './domain/material'
-import { defaultSettings, describeError, desktop, desktopAvailable, type Analysis, type Settings, type Workspace } from './infrastructure/desktop'
+import {
+  defaultSettings,
+  describeError,
+  desktop,
+  desktopAvailable,
+  detectPlatformCapabilities,
+  fetchNativePlatformInfo,
+  type Analysis,
+  type PlatformInfo,
+  type Settings,
+  type Workspace,
+} from './infrastructure/desktop'
+import { mobileThermalController, registerBackgroundPause } from './infrastructure/mobile-engine'
+import { syncPublicGames } from './infrastructure/sync'
 import '@fontsource-variable/instrument-sans'
 import '@fontsource-variable/geist-mono'
 
 const content = {
   overview: { title: 'Visão geral', description: 'Acompanhe sua sessão de análise e retome seu estudo.' },
   analysis: { title: 'Análise de partidas', description: 'Explore posições, revise seus lances e compare linhas com o Stockfish.' },
+  review: { title: 'Revisão e fila', description: 'Analise partidas lance a lance, acompanhe a precisão e gerencie a fila persistente.' },
+  intelligence: { title: 'Player Intelligence', description: 'Identifique fraquezas recorrentes, evidências reais, prioridades de estudo e evolução longitudinal.' },
+  openings: { title: 'Aberturas e repertório', description: 'Explore aberturas com transposições, construa repertórios persistentes e treine com FSRS-5.' },
+  academy: { title: 'ChessForge Academy', description: 'Laboratórios táticos, cálculo sem mover peças, finais, defesa, conversão, prática vs. engine e base Lichess CC0.' },
+  coach: { title: 'Treinador adaptativo', description: 'Planos diários, semanais e mensais adaptados às suas partidas, diagnósticos e revisões FSRS-5.' },
+  proprep: { title: 'Preparação Competitiva Pro', description: 'Banco posicional/FTS5, preparação para torneios, relatórios de adversários, múltiplas engines UCI, Syzygy local e relatórios exportáveis.' },
   catalog: { title: 'Banco de partidas', description: 'Importe, encontre e abra suas partidas para estudo.' },
   integrations: { title: 'Integrações', description: 'Sincronize partidas públicas do Chess.com e do Lichess com seu catálogo local.' },
   settings: { title: 'Configurações', description: 'Personalize seu espaço e configure o motor de análise local.' },
@@ -29,11 +55,19 @@ const content = {
 function headerRating(value?: string): string | undefined {
   if (!value) return undefined
   const trimmed = value.trim()
-  return /^\d{3,4}$/.test(trimmed) ? trimmed : undefined
+  if (!/^\d{2,4}$/.test(trimmed)) return undefined
+  return Number(trimmed) <= 4000 ? trimmed : undefined
 }
 
 export function App() {
   const [view, setView] = useState<View>('analysis')
+  const [platformInfo, setPlatformInfo] = useState<PlatformInfo | null>(null)
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false)
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine))
+  const [thermalNotice, setThermalNotice] = useState<string | null>(null)
+  const [academyCategory, setAcademyCategory] = useState<string | null>(null)
+  const [reviewGameId, setReviewGameId] = useState<number | null>(null)
+  const [reviewPly, setReviewPly] = useState<number | null>(null)
   const [onlineRevision, setOnlineRevision] = useState(0)
   const [catalogRevision, setCatalogRevision] = useState(0)
   const [collapsed, setCollapsed] = useState(false)
@@ -49,7 +83,7 @@ export function App() {
   const [flipped, setFlipped] = useState(false)
   const [showNotation, setShowNotation] = useState(false)
   const [showReset, setShowReset] = useState(false)
-  const [profile, setProfile] = useState<Profile>('Padrão')
+  const [profile, setProfile] = useState<AnyEngineProfile>('Padrão')
   const [autoAnalyze, setAutoAnalyze] = useState(false)
   const [status, setStatus] = useState<'idle' | 'running' | 'cancelling'>('idle')
   const [result, setResult] = useState<{ fen: string; data: Analysis } | null>(null)
@@ -58,6 +92,7 @@ export function App() {
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
   const runToken = useRef(0)
   const displayToken = useRef(0)
+  const activeRequestId = useRef<number | null>(null)
   const autoSkipKey = useRef<string | null>(null)
   const statusRef = useRef<'idle' | 'running' | 'cancelling'>('idle')
   statusRef.current = status
@@ -84,16 +119,78 @@ export function App() {
       autoSkipKey.current = `${fen}|${profile}`
     }
     if (statusRef.current === 'idle') return
+    const reqToCancel = activeRequestId.current ?? undefined
     displayToken.current += 1
     statusRef.current = 'cancelling'
     setStatus('cancelling')
     setEngineError('')
-    void desktop.cancel().catch((error) => {
+    void desktop.cancel(reqToCancel).catch((error) => {
       setEngineError(describeError(error))
       statusRef.current = 'idle'
       setStatus('idle')
     })
   }, [fen, profile])
+
+  const platformCaps = useMemo(() => detectPlatformCapabilities(platformInfo), [platformInfo])
+  const effectiveEngineConfigured = Boolean(
+    settings.enginePath || (platformCaps.isMobile && platformInfo?.embeddedEngineAvailable),
+  )
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = settings.theme
+  }, [settings.theme])
+
+  useEffect(() => {
+    if (!desktopAvailable) return
+    let active = true
+    void fetchNativePlatformInfo().then((info) => {
+      if (!active || !info) return
+      setPlatformInfo(info)
+      if (info.isMobile) {
+        setProfile('Equilibrado')
+      }
+    })
+    return () => { active = false }
+  }, [])
+
+  // Monitora conectividade (offline-first explícito) e pausa automática da engine em segundo plano.
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true)
+    const onOffline = () => setIsOnline(false)
+    window.addEventListener('online', onOnline)
+    window.addEventListener('offline', onOffline)
+    const unregPause = registerBackgroundPause(() => {
+      if (statusRef.current !== 'idle') stopAnalysis(false)
+    })
+    return () => {
+      window.removeEventListener('online', onOnline)
+      window.removeEventListener('offline', onOffline)
+      unregPause()
+    }
+  }, [stopAnalysis])
+
+  // Suporte ao botão Voltar do Android (fecha diálogos/gavetas antes de voltar à aba principal).
+  useEffect(() => {
+    const onPopState = () => {
+      if (showNotation) {
+        setShowNotation(false)
+        return
+      }
+      if (showReset) {
+        setShowReset(false)
+        return
+      }
+      if (mobileMoreOpen) {
+        setMobileMoreOpen(false)
+        return
+      }
+      if (view !== 'analysis') {
+        setView('analysis')
+      }
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [showNotation, showReset, mobileMoreOpen, view])
 
   useEffect(() => {
     if (!desktopAvailable) return
@@ -103,10 +200,11 @@ export function App() {
       setSettings(settings)
       if (workspace) {
         const parsed = importStudy(workspace.pgn, 'pgn')
+        const clampedCursor = Math.min(workspace.cursor, parsed.moves.length)
         setStudy(parsed)
-        setCursor(Math.min(workspace.cursor, parsed.moves.length))
+        setCursor(clampedCursor)
         setFlipped(workspace.flipped)
-        setSaved(workspace)
+        setSaved({ ...workspace, cursor: clampedCursor })
       }
     }).catch((error) => {
       if (active) setLoadError(describeError(error))
@@ -123,9 +221,63 @@ export function App() {
     setHoverArrow(null)
   }, [fen, profile, stopAnalysis])
 
+  const startupSyncRan = useRef(false)
+  const [startupSyncText, setStartupSyncText] = useState('')
+
+  useEffect(() => {
+    if (!desktopAvailable || loading || !settings.syncOnStartup || startupSyncRan.current) return
+    startupSyncRan.current = true
+    const controller = new AbortController()
+    let active = true
+    void (async () => {
+      try {
+        const profilesList = await desktop.listPlayerProfiles()
+        const autoAccounts = profilesList.flatMap((profile) => profile.accounts).filter((account) => account.autoSync)
+        if (!autoAccounts.length || !active) return
+        let totalInserted = 0
+        for (const account of autoAccounts) {
+          if (controller.signal.aborted || !active) break
+          setStartupSyncText(`Atualizando ${account.displayUsername || account.username} (${account.platform === 'chesscom' ? 'Chess.com' : 'Lichess'})…`)
+          try {
+            const report = await syncPublicGames(
+              {
+                platform: account.platform,
+                username: account.username,
+                fullHistory: false,
+                accountId: account.id,
+                mode: 'startup',
+              },
+              controller.signal,
+              (text) => { if (active) setStartupSyncText(text) },
+              () => {},
+            )
+            totalInserted += report.inserted
+          } catch {
+            // Falhas individuais na atualização automática ficam registradas em sync_runs.
+          }
+        }
+        if (active) {
+          setStartupSyncText('')
+          setOnlineRevision((revision) => revision + 1)
+          if (totalInserted > 0) {
+            setMessage({ text: `Atualização ao abrir concluída: ${totalInserted} ${totalInserted === 1 ? 'nova partida importada' : 'novas partidas importadas'}.` })
+          }
+        }
+      } catch {
+        if (active) setStartupSyncText('')
+      }
+    })()
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [loading, settings.syncOnStartup])
+
   const analyze = useCallback(async () => {
     const run = ++runToken.current
     const display = ++displayToken.current
+    const requestId = run
+    activeRequestId.current = requestId
     const targetFen = fen
     const targetKey = `${targetFen}|${profile}`
     const uciMoves = exploration
@@ -135,13 +287,49 @@ export function App() {
       ]
       : study.moves.slice(0, cursor).map((move) => move.lan)
     const history = uciMoves.length > 0 ? { rootFen: study.root, moves: uciMoves } : undefined
+    const baseOptions = resolveProfileOptions(profile, platformCaps.isMobile)
+    let boundedOptions = {
+      ...baseOptions,
+      threads: Math.min(baseOptions.threads, settings.analysisThreads ?? baseOptions.threads),
+      hashMb: Math.min(baseOptions.hashMb, settings.analysisHashMb ?? baseOptions.hashMb),
+    }
+    if (platformCaps.isMobile) {
+      const thermal = await mobileThermalController.evaluateState()
+      setThermalNotice(thermal.reason)
+      boundedOptions = mobileThermalController.applyThermalBudget(boundedOptions, thermal)
+      mobileThermalController.markSearchStarted()
+    } else {
+      setThermalNotice(null)
+    }
     autoSkipKey.current = null
     setResult(null)
     setEngineError('')
     statusRef.current = 'running'
     setStatus('running')
     try {
-      const data = await desktop.analyze(targetFen, profiles[profile], history)
+      const data = await desktop.analyze(targetFen, boundedOptions, history, {
+        requestId,
+        onEvent: (event) => {
+          if (displayToken.current !== display || event.requestId !== requestId) return
+          if (event.event === 'progress') {
+            setResult({
+              fen: targetFen,
+              data: {
+                requestId: event.requestId,
+                engine: event.engine,
+                nnueNetwork: event.nnueNetwork,
+                bestMove: event.bestMove,
+                depth: event.depth,
+                seldepth: event.seldepth,
+                nodes: event.nodes,
+                nps: event.nps,
+                elapsedMs: event.elapsedMs,
+                lines: event.lines,
+              },
+            })
+          }
+        },
+      })
       if (displayToken.current === display) setResult({ fen: targetFen, data })
     } catch (error) {
       const text = describeError(error)
@@ -150,12 +338,16 @@ export function App() {
         setEngineError(text)
       }
     } finally {
+      if (platformCaps.isMobile) {
+        mobileThermalController.markSearchFinished()
+      }
       if (runToken.current === run) {
+        activeRequestId.current = null
         statusRef.current = 'idle'
         setStatus('idle')
       }
     }
-  }, [fen, exploration, study.root, study.moves, cursor, profile])
+  }, [fen, exploration, study.root, study.moves, cursor, profile, settings.analysisThreads, settings.analysisHashMb])
 
   useEffect(() => {
     if (!autoAnalyze || !desktopAvailable || !settings.enginePath || view !== 'analysis') return
@@ -171,8 +363,15 @@ export function App() {
   useEffect(() => {
     if (view !== 'analysis' || showNotation || showReset) return
     function keyboard(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
-      if (event.target instanceof HTMLElement && event.target.closest('input,textarea,select,dialog,[contenteditable]')) return
+      if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
+      const target = event.target instanceof HTMLElement ? event.target : null
+      if (target?.closest('input,textarea,select,dialog,[role="dialog"],[contenteditable]')) return
+      const isFlipKey = event.key === 'f' || event.key === 'F'
+      if (event.shiftKey && !isFlipKey) return
+      if (target?.closest('.board, .sidebar') && (event.key === 'Home' || event.key === 'End' || event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+        return
+      }
       if (event.key === 'ArrowLeft') {
         event.preventDefault()
         if (exploration) {
@@ -202,7 +401,7 @@ export function App() {
         } else {
           setCursor(study.moves.length)
         }
-      } else if (event.key === 'f' || event.key === 'F') {
+      } else if (isFlipKey) {
         event.preventDefault()
         setFlipped((value) => !value)
       }
@@ -212,7 +411,18 @@ export function App() {
   }, [view, study.moves.length, showNotation, showReset, exploration])
 
   function navigate(next: View) {
+    if (next !== 'analysis' && statusRef.current !== 'idle') {
+      stopAnalysis(false)
+    }
+    if (next !== view && typeof window !== 'undefined' && window.history?.pushState) {
+      try {
+        window.history.pushState({ view: next }, '')
+      } catch {
+        // Ignora ambientes sem history.pushState mutável.
+      }
+    }
     setView(next)
+    setMobileMoreOpen(false)
     setMessage(null)
   }
 
@@ -229,8 +439,8 @@ export function App() {
     if (!editable) return
     try {
       const finishedGame = Boolean(study.headers.Result && study.headers.Result !== '*' && study.headers.Result !== '?')
-      // Na extremidade da linha principal em estudo aberto (sem variantes), acrescenta diretamente ao PGN.
-      if (!forceExploration && !exploration && cursor === study.moves.length && !study.hasVariations && !finishedGame) {
+      // Na extremidade da linha principal em estudo aberto sem variantes/anotações preservadas, acrescenta ao PGN.
+      if (!forceExploration && !exploration && cursor === study.moves.length && !study.preserveOriginal && !finishedGame) {
         const next = appendMove(study, from, to, promotion)
         updateStudy(next, next.moves.length)
         return
@@ -261,8 +471,8 @@ export function App() {
     const parsed = parseUciArrow(uci)
     if (!parsed) return
     const promo = uci.length === 5 ? (uci[4] as Promotion) : undefined
-    const finishedGame = Boolean(study.headers.Result && study.headers.Result !== '*' && study.headers.Result !== '?')
-    play(parsed.from, parsed.to, promo, finishedGame)
+    // Testar uma variante sugerida pela engine sempre usa linha de exploração sem mutar o PGN aberto.
+    play(parsed.from, parsed.to, promo, true)
   }
 
   function importNotation(value: string, format: Format) {
@@ -323,20 +533,26 @@ export function App() {
   const whiteRating = headerRating(study.headers.WhiteElo)
   const blackRating = headerRating(study.headers.BlackElo)
 
-  return <div className={`app ${collapsed ? 'sidebar-collapsed' : ''}`} data-theme={settings.theme}>
+  return <div className={`app ${collapsed ? 'sidebar-collapsed' : ''} ${platformCaps.isMobile ? 'is-mobile' : ''}`} data-theme={settings.theme}>
     <Sidebar view={view} setView={navigate} collapsed={collapsed} toggle={() => setCollapsed(!collapsed)} />
     <div className="main-column">
       <header className="topbar">
         <p className="breadcrumb"><span>Estúdio</span><ChevronRight size={13} /><strong>{content[view].title}</strong></p>
-        <span className="local-status"><span />{desktopAvailable ? 'Modo local' : 'Prévia no navegador'}</span>
+        <span className="local-status">
+          <span />
+          {!isOnline
+            ? 'Offline · Modo local'
+            : (startupSyncText || (desktopAvailable ? (platformCaps.isAndroid ? 'Android local' : 'Modo local') : 'Prévia no navegador'))}
+        </span>
       </header>
       <main>
         <header className="page-heading">
           <div><h1>{content[view].title}</h1><p>{content[view].description}</p></div>
           {view === 'analysis' && <div className="row wrap page-actions">
-            <button className="control" disabled={loading} onClick={() => setShowNotation(true)}><FileUp size={17} /> PGN / FEN</button>
+            <button type="button" className="control" disabled={loading} onClick={() => setShowNotation(true)}><FileUp size={17} /> PGN / FEN</button>
             {desktopAvailable && (
               <button
+                type="button"
                 className="control"
                 disabled={loading || saving || isSaved || Boolean(exploration)}
                 title={exploration ? 'A linha de exploração é temporária. Volte à linha principal para salvar o estudo.' : undefined}
@@ -410,14 +626,14 @@ export function App() {
             </div>
             <footer className="board-actions">
               <div className="row">
-                <button className="control subtle" onClick={() => setFlipped(!flipped)} disabled={loading} title="Inverter tabuleiro (F)">
+                <button type="button" className="control subtle" onClick={() => setFlipped(!flipped)} disabled={loading} title="Inverter tabuleiro (F)">
                   <ArrowDownUp size={16} /> Inverter
                 </button>
-                <button className="control subtle" onClick={copyFen} disabled={loading}>
+                <button type="button" className="control subtle" onClick={copyFen} disabled={loading}>
                   <Clipboard size={15} /> Copiar FEN
                 </button>
               </div>
-              <button className="icon-button" title="Novo tabuleiro" aria-label="Novo tabuleiro" disabled={loading}
+              <button type="button" className="icon-button" title="Novo tabuleiro" aria-label="Novo tabuleiro" disabled={loading}
                 onClick={() => setShowReset(true)}><RotateCcw size={17} /></button>
             </footer>
           </section>
@@ -426,7 +642,9 @@ export function App() {
               fen={fen}
               turn={position.turn()}
               status={status}
-              configured={Boolean(settings.enginePath)}
+              configured={effectiveEngineConfigured}
+              isMobile={platformCaps.isMobile}
+              thermalNotice={thermalNotice}
               result={activeResult}
               error={engineError}
               profile={profile}
@@ -456,9 +674,9 @@ export function App() {
               <CircleHelp size={16} />
               {exploration
                 ? 'Você está em uma linha de exploração temporária. O PGN principal permanece intacto.'
-                : study.hasVariations
-                  ? 'Este PGN contém variantes (preservadas na exportação). Mova peças para explorar linhas temporárias.'
-                  : 'Atalhos: ←/→ navegam, Home/End vão ao início/fim, F inverte, botão direito marca casas e setas.'}
+                : study.preserveOriginal
+                  ? 'Este PGN contém variantes ou anotações preservadas na exportação. Mova peças para explorar linhas temporárias.'
+                  : 'Atalhos: ←/→ navegam, Home/End ou ↑/↓ vão ao início/fim, F inverte, botão direito marca casas e setas.'}
             </p>
           </div>
         </div>}
@@ -479,26 +697,179 @@ export function App() {
             }}
           />
         )}
+        {view === 'review' && (
+          <GameReview
+            active={view === 'review'}
+            gameId={reviewGameId}
+            initialPly={reviewPly}
+            settings={settings}
+            onSelectGameId={(id) => { setReviewGameId(id); setReviewPly(null) }}
+            onOpenSettings={() => navigate('settings')}
+            onOpenCatalog={() => navigate('catalog')}
+            onAnalysisCompleted={() => setCatalogRevision((value) => value + 1)}
+          />
+        )}
+        {view === 'intelligence' && (
+          <PlayerIntelligence
+            active={view === 'intelligence'}
+            revision={onlineRevision + catalogRevision}
+            onOpenEvidence={(gameId, ply) => {
+              setReviewGameId(gameId)
+              setReviewPly(ply)
+              navigate('review')
+            }}
+            onOpenReviewQueue={() => navigate('review')}
+          />
+        )}
+        {view === 'openings' && (
+          <OpeningIntelligence
+            active={view === 'openings'}
+            revision={onlineRevision + catalogRevision}
+            onOpenGameReview={(gameId, ply) => {
+              setReviewGameId(gameId)
+              setReviewPly(ply ?? null)
+              navigate('review')
+            }}
+            onOpenGameBoard={async (gameId) => {
+              try {
+                const pgn = await desktop.loadCatalogGame(gameId)
+                const game = importStudy(pgn, 'pgn')
+                setReviewGameId(gameId)
+                updateStudy(game, 0)
+                navigate('analysis')
+              } catch (error) {
+                setMessage({ text: describeError(error), error: true })
+              }
+            }}
+          />
+        )}
+        {view === 'academy' && (
+          <AcademyView
+            initialCategory={academyCategory}
+            onOpenGameReview={(gameId, ply) => {
+              setReviewGameId(gameId)
+              setReviewPly(ply ?? null)
+              navigate('review')
+            }}
+            onOpenOpenings={() => navigate('openings')}
+            onOpenCoach={() => navigate('coach')}
+          />
+        )}
+        {view === 'coach' && (
+          <AdaptiveCoachView
+            onLaunchAcademy={(category) => {
+              setAcademyCategory(category ?? 'all')
+              navigate('academy')
+            }}
+            onLaunchOpenings={() => navigate('openings')}
+            onLaunchReview={() => navigate('review')}
+          />
+        )}
         <div hidden={view !== 'catalog'}>
           <GameCatalog
             active={view === 'catalog'}
-            onlineRevision={onlineRevision}
+            onlineRevision={onlineRevision + catalogRevision}
             onCatalogChange={() => setCatalogRevision((value) => value + 1)}
-            onOpen={(pgn) => {
+            onOpen={(pgn, gameId) => {
               const game = importStudy(pgn, 'pgn')
+              setReviewGameId(gameId)
               updateStudy(game, 0)
               navigate('analysis')
+            }}
+            onReview={(gameId) => {
+              setReviewGameId(gameId)
+              navigate('review')
+            }}
+            onAnalyzeBatch={async (target) => {
+              if (!settings.enginePath) {
+                setMessage({ text: 'Configure o executável do Stockfish em Configurações antes de iniciar a análise em lote.', error: true })
+                navigate('settings')
+                return
+              }
+              try {
+                const base = resolveProfileOptions(profile, platformCaps.isMobile)
+                const bounded = {
+                  ...base,
+                  threads: Math.min(base.threads, settings.analysisThreads ?? base.threads),
+                  hashMb: Math.min(base.hashMb, settings.analysisHashMb ?? base.hashMb),
+                }
+                const count = target === 'unanalyzed'
+                  ? await desktop.enqueueUnanalyzedGames(profile, bounded, 100)
+                  : await desktop.enqueueAnalysisGames({
+                    gameIds: target,
+                    profileName: profile,
+                    options: bounded,
+                    forceReprocess: false,
+                    prioritize: true,
+                  })
+                if (Array.isArray(target) && target.length > 0) {
+                  setReviewGameId(target[0]!)
+                }
+                navigate('review')
+                setMessage({
+                  text: count > 0
+                    ? `${count} ${count === 1 ? 'partida enviada' : 'partidas enviadas'} para a fila de análise.`
+                    : 'Nenhuma nova partida enfileirada (já analisadas ou já presentes na fila).',
+                })
+              } catch (error) {
+                setMessage({ text: describeError(error), error: true })
+              }
             }}
           />
         </div>
         <div hidden={view !== 'integrations'}>
           <OnlineSync onCatalog={() => navigate('catalog')} onRefresh={() => setOnlineRevision((revision) => revision + 1)} />
         </div>
-        {view === 'settings' && <SettingsView settings={settings} busy={loading || settingsBusy}
+        {view === 'proprep' && (
+          <CompetitivePrepView
+            currentFen={fen}
+            platformCaps={platformCaps}
+            onOpenGame={async (gameId, targetPly) => {
+              try {
+                const pgn = await desktop.loadCatalogGame(gameId)
+                const parsed = importStudy(pgn, 'pgn')
+                const nextCursor = targetPly != null ? Math.min(targetPly, parsed.moves.length) : 0
+                updateStudy(parsed, nextCursor)
+                navigate('analysis')
+              } catch (err) {
+                setMessage({ text: describeError(err), error: true })
+              }
+            }}
+          />
+        )}
+        {view === 'settings' && <SettingsView
+          settings={settings}
+          busy={loading || settingsBusy}
           engineBusy={status !== 'idle'}
-          onChoose={() => updateSettings(settings, true)} onChange={updateSettings} />}
+          platformCaps={platformCaps}
+          platformInfo={platformInfo}
+          onChoose={() => updateSettings(settings, true)}
+          onChange={updateSettings}
+          onBackupApplied={() => {
+            setOnlineRevision((revision) => revision + 1)
+            if (desktopAvailable) {
+              void desktop.load().then(({ settings: reloadedSettings, workspace }) => {
+                setSettings(reloadedSettings)
+                if (workspace) {
+                  const parsed = importStudy(workspace.pgn, 'pgn')
+                  const clampedCursor = Math.min(workspace.cursor, parsed.moves.length)
+                  setStudy(parsed)
+                  setCursor(clampedCursor)
+                  setFlipped(workspace.flipped)
+                  setSaved({ ...workspace, cursor: clampedCursor })
+                }
+              }).catch(() => undefined)
+            }
+          }}
+        />}
       </main>
     </div>
+    <MobileBottomNav
+      view={view}
+      moreOpen={mobileMoreOpen}
+      onSelect={navigate}
+      onToggleMore={setMobileMoreOpen}
+    />
     {showNotation && <NotationDialog onClose={() => setShowNotation(false)} onImport={importNotation} study={study} fen={fen} />}
     {showReset && <ResetDialog onClose={() => setShowReset(false)} onReset={() => {
       updateStudy(newStudy(), 0)
@@ -517,8 +888,8 @@ function ResetDialog({ onClose, onReset }: { onClose: () => void; onReset: () =>
   return <dialog ref={dialog} className="notation-dialog reset-dialog" onCancel={onClose}>
     <header className="panel-heading"><div><h2>Novo tabuleiro</h2><p>A partida aberta será substituída pela posição inicial.</p></div></header>
     <footer className="dialog-actions">
-      <button className="control" onClick={onClose}>Cancelar</button>
-      <button className="control accent" onClick={onReset}>Reiniciar tabuleiro</button>
+      <button type="button" className="control" onClick={onClose}>Cancelar</button>
+      <button type="button" className="control accent" onClick={onReset}>Reiniciar tabuleiro</button>
     </footer>
   </dialog>
 }

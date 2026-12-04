@@ -3,6 +3,7 @@ import type { Color, Square } from 'chess.js'
 import { formatVariation, parseUciArrow } from '../domain/chess'
 import { formatScore, whiteWdl } from '../domain/evaluation'
 import type { Analysis, EngineOptions } from '../infrastructure/desktop'
+import { mobileEngineProfiles, type MobileEngineProfileName } from '../infrastructure/mobile-engine'
 
 export const profiles = {
   'Rápido': { depth: 12, timeMs: 1500, multiPv: 2, threads: 1, hashMb: 32 },
@@ -10,12 +11,25 @@ export const profiles = {
   'Profundo': { depth: 24, timeMs: 15000, multiPv: 3, threads: 4, hashMb: 128 },
 } satisfies Record<string, EngineOptions>
 export type Profile = keyof typeof profiles
+export type AnyEngineProfile = Profile | MobileEngineProfileName
+
+export function resolveProfileOptions(profile: AnyEngineProfile, isMobile: boolean): EngineOptions {
+  if (isMobile && profile in mobileEngineProfiles) {
+    return mobileEngineProfiles[profile as MobileEngineProfileName]
+  }
+  if (profile in profiles) {
+    return profiles[profile as Profile]
+  }
+  return isMobile ? mobileEngineProfiles['Equilibrado'] : profiles['Padrão']
+}
 
 export function EnginePanel({
   fen,
   turn,
   status,
   configured,
+  isMobile = false,
+  thermalNotice = null,
   result,
   error,
   profile,
@@ -32,19 +46,27 @@ export function EnginePanel({
   turn: Color
   status: 'idle' | 'running' | 'cancelling'
   configured: boolean
+  isMobile?: boolean
+  thermalNotice?: string | null
   result: Analysis | null
   error: string
-  profile: Profile
+  profile: AnyEngineProfile
   autoAnalyze: boolean
   setAutoAnalyze: (value: boolean) => void
-  setProfile: (profile: Profile) => void
+  setProfile: (profile: AnyEngineProfile) => void
   onSettings: () => void
   onAnalyze: () => void
   onCancel: () => void
   onPlayUci?: (uci: string) => void
   onHoverArrow?: (arrow: { from: Square; to: Square } | null) => void
 }) {
-  const options = profiles[profile]
+  const activeCatalog = isMobile ? mobileEngineProfiles : profiles
+  const activeKey = (profile in activeCatalog
+    ? profile
+    : isMobile
+      ? 'Equilibrado'
+      : 'Padrão') as AnyEngineProfile
+  const options = resolveProfileOptions(activeKey, isMobile)
   const main = result?.lines[0]
   const wdl = main && whiteWdl(main, turn)
   const wdlTotal = wdl ? Math.max(1, wdl[0] + wdl[1] + wdl[2]) : 1000
@@ -56,7 +78,10 @@ export function EnginePanel({
           <span className="panel-symbol"><Cpu size={19} /></span>
           <div>
             <h2>Engine de análise</h2>
-            <p>{result?.engine ?? 'Stockfish via UCI'}</p>
+            <p>
+              {result?.engine ?? (isMobile ? 'Stockfish Mobile (UCI)' : 'Stockfish via UCI')}
+              {result?.nnueNetwork ? ` · ${result.nnueNetwork}` : ''}
+            </p>
           </div>
         </div>
         <button type="button" className="icon-button settings-control" aria-label="Configurações da engine" onClick={onSettings}>
@@ -68,13 +93,16 @@ export function EnginePanel({
           <>
             <div className="row between engine-profile">
               <label htmlFor="profile">Perfil</label>
-              <select id="profile" value={profile} disabled={status !== 'idle'} onChange={(event) => setProfile(event.target.value as Profile)}>
-                {Object.keys(profiles).map((option) => <option key={option}>{option}</option>)}
+              <select id="profile" value={activeKey} disabled={status !== 'idle'} onChange={(event) => setProfile(event.target.value as AnyEngineProfile)}>
+                {Object.keys(activeCatalog).map((option) => <option key={option}>{option}</option>)}
               </select>
             </div>
             <p className="muted engine-limits">
-              Até {options.depth} de profundidade · {(options.timeMs / 1000).toLocaleString('pt-BR')} s · {options.multiPv} linhas
+              Até {options.depth} de profundidade · {(options.timeMs / 1000).toLocaleString('pt-BR')} s · {options.multiPv} {options.multiPv === 1 ? 'linha' : 'linhas'} · {options.hashMb} MB
             </p>
+            {thermalNotice && (
+              <p className="muted engine-feedback" role="status">{thermalNotice}</p>
+            )}
             <div className="engine-controls">
               {status === 'idle'
                 ? <button type="button" className="control accent wide" onClick={onAnalyze}><Play size={16} /> Analisar posição</button>
@@ -91,20 +119,34 @@ export function EnginePanel({
           </>
         ) : (
           <div className="engine-empty">
-            <p>Selecione o executável do Stockfish para analisar a posição e comparar os melhores lances.</p>
+            <p>
+              {isMobile
+                ? 'A engine nativa mobile (libstockfish.so) não está empacotada neste APK de diagnóstico. Consulte Configurações para detalhes do backend mobile.'
+                : 'Selecione o executável do Stockfish para analisar a posição e comparar os melhores lances.'}
+            </p>
             <button type="button" className="control accent wide" onClick={onSettings}>
-              <Settings2 size={17} /> Configurar Stockfish
+              <Settings2 size={17} /> {isMobile ? 'Ver status da engine mobile' : 'Configurar Stockfish'}
             </button>
           </div>
         )}
         <div aria-live="polite">
-          {status === 'running' && <p className="muted engine-feedback">Analisando a posição no seu computador…</p>}
+          {status === 'running' && (
+            <p className="muted engine-feedback">
+              {main
+                ? `Analisando em tempo real · Prof. ${main.depth}${main.seldepth ? `/${main.seldepth}` : ''}${main.nps != null ? ` · ${main.nps.toLocaleString('pt-BR')} nós/s` : ''}…`
+                : 'Analisando a posição no seu computador…'}
+            </p>
+          )}
           {error && <p className="error engine-feedback">{error}</p>}
           {result && (
             <div className="engine-results" onMouseLeave={() => onHoverArrow?.(null)}>
               <div className="row between">
                 <h3>Linhas da engine</h3>
-                {main && <span className="muted mono-tag">Prof. {main.depth}</span>}
+                {main && (
+                  <span className="muted mono-tag">
+                    Prof. {main.depth}{main.seldepth ? `/${main.seldepth}` : ''}
+                  </span>
+                )}
               </div>
               {result.lines.map((line) => {
                 const firstMove = line.pv[0]

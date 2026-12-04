@@ -49,9 +49,25 @@ describe('estudo de xadrez', () => {
     const study = importStudy(pgn, 'pgn')
     expect(study.pgn).toBe(pgn)
     expect(study.hasVariations).toBe(true)
+    expect(study.preserveOriginal).toBe(true)
     expect(study.moves.map((move) => move.san)).toEqual(['e4', 'e5'])
     expect(() => appendMove(study, 'd2', 'd4')).toThrow()
     expect(importStudy('1. e4 {comentário (exemplo)} e5 *', 'pgn').hasVariations).toBe(false)
+
+    // Cabeçalho com chave `{` não pode mascarar variante real `(`.
+    const braceInHeader = importStudy('[Event "Torneio {A}"]\n\n1. e4 (1. d4 d5) e5 *', 'pgn')
+    expect(braceInHeader.hasVariations).toBe(true)
+    expect(braceInHeader.preserveOriginal).toBe(true)
+
+    // Cabeçalho com parêntese na mesma linha do movetext não gera falso positivo.
+    const sameLineHeader = importStudy('[Event "Copa (1)"] 1. e4 e5 *', 'pgn')
+    expect(sameLineHeader.hasVariations).toBe(false)
+
+    // PGN com NAGs ou comentários de linha `;` é protegido contra sobrescrita por appendMove.
+    const withNag = importStudy('1. e4! e5 $2 *', 'pgn')
+    expect(withNag.hasVariations).toBe(false)
+    expect(withNag.preserveOriginal).toBe(true)
+    expect(() => appendMove(withNag, 'g1', 'f3')).toThrow()
   })
 
   it('converte variantes UCI para notação algébrica e rejeita lances ou FEN inválidos', () => {

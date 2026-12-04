@@ -12,6 +12,107 @@ export type Study = {
   black: string
   headers: Record<string, string>
   hasVariations: boolean
+  preserveOriginal: boolean
+}
+
+function scanPgnFeatures(pgn: string): { hasVariations: boolean; hasRichAnnotations: boolean } {
+  let hasVariations = false
+  let hasRichAnnotations = false
+  let mode: 'text' | 'tag' | 'brace' | 'line' = 'text'
+  let quoted = false
+  let escaped = false
+  let lineStart = true
+  let token = ''
+
+  const flushToken = () => {
+    if (!token) return
+    if (/^\$\d+$/.test(token) || /[!?]+$/.test(token)) {
+      hasRichAnnotations = true
+    }
+    token = ''
+  }
+
+  for (let index = 0; index < pgn.length; index++) {
+    const ch = pgn[index]!
+    const isNewline = ch === '\n' || ch === '\r'
+    if (mode === 'tag') {
+      if (isNewline) {
+        mode = 'text'
+        quoted = false
+        escaped = false
+        lineStart = true
+      } else if (escaped) {
+        escaped = false
+      } else if (quoted && ch === '\\') {
+        escaped = true
+      } else if (ch === '"') {
+        quoted = !quoted
+      } else if (ch === ']' && !quoted) {
+        mode = 'text'
+      }
+      continue
+    }
+    if (mode === 'brace') {
+      if (ch === '}') mode = 'text'
+      lineStart = isNewline
+      continue
+    }
+    if (mode === 'line') {
+      if (isNewline) {
+        mode = 'text'
+        lineStart = true
+      }
+      continue
+    }
+    if (isNewline) {
+      flushToken()
+      lineStart = true
+      continue
+    }
+    if (lineStart && ch === '%') {
+      flushToken()
+      hasRichAnnotations = true
+      mode = 'line'
+      lineStart = false
+      continue
+    }
+    if (ch === '[') {
+      flushToken()
+      mode = 'tag'
+      quoted = false
+      escaped = false
+      lineStart = false
+      continue
+    }
+    if (ch === '{') {
+      flushToken()
+      mode = 'brace'
+      lineStart = false
+      continue
+    }
+    if (ch === ';') {
+      flushToken()
+      hasRichAnnotations = true
+      mode = 'line'
+      lineStart = false
+      continue
+    }
+    if (ch === '(') {
+      flushToken()
+      hasVariations = true
+      lineStart = false
+      continue
+    }
+    if (ch === ')' || /\s/.test(ch)) {
+      flushToken()
+      lineStart = false
+      continue
+    }
+    token += ch
+    lineStart = false
+  }
+  flushToken()
+  return { hasVariations, hasRichAnnotations }
 }
 
 export function loadFen(input: string): Chess {
@@ -61,12 +162,12 @@ export function loadFen(input: string): Chess {
   return game
 }
 
-function toStudy(game: Chess, pgn = game.pgn(), hasVariations = false): Study {
+function toStudy(game: Chess, pgn = game.pgn(), hasVariations = false, preserveOriginal = hasVariations): Study {
   const moves = game.history({ verbose: true })
   const header = game.getHeaders()
   const name = (value?: string) => value && value !== '?' ? value : ''
   return {
-    pgn, moves, hasVariations, headers: header,
+    pgn, moves, hasVariations, preserveOriginal, headers: header,
     root: moves[0]?.before ?? game.fen({ forceEnpassantSquare: true }),
     white: name(header.White),
     black: name(header.Black),
@@ -79,13 +180,11 @@ export function newStudy(): Study {
 
 export function importStudy(input: string, format: Format): Study {
   if (format === 'fen') return toStudy(loadFen(input))
-  // Ignora parênteses em comentários e cabeçalhos ao detectar variantes.
   const pgn = input.trim()
   if (!pgn || new TextEncoder().encode(pgn).length > MAX_PGN_BYTES) {
     throw new Error('Informe um PGN de até 256 KiB.')
   }
-  const movetext = pgn.replace(/\{[^}]*\}|;[^\r\n]*|^%[^\r\n]*|^\s*\[.*\]\s*$/gm, ' ')
-  const hasVariations = movetext.includes('(')
+  const { hasVariations, hasRichAnnotations } = scanPgnFeatures(pgn)
   const game = new Chess()
   try {
     game.loadPgn(pgn, { strict: true })
@@ -102,7 +201,7 @@ export function importStudy(input: string, format: Format): Study {
     }
     loadFen(header.FEN)
   }
-  const study = toStudy(game, pgn, hasVariations)
+  const study = toStudy(game, pgn, hasVariations, hasVariations || hasRichAnnotations)
   loadFen(study.root)
   return study
 }
@@ -114,8 +213,8 @@ export function positionAt(study: Study, cursor: number): Chess {
 }
 
 export function appendMove(study: Study, from: Square, to: Square, promotion?: Promotion): Study {
-  if (study.hasVariations) {
-    throw new Error('O PGN tem variantes. Abra a FEN atual em uma nova sessão para continuar a posição.')
+  if (study.preserveOriginal) {
+    throw new Error('O PGN possui variantes ou anotações preservadas. Explore o lance em modo temporário ou abra a FEN atual em uma nova sessão.')
   }
   const game = new Chess(DEFAULT_POSITION)
   game.loadPgn(study.pgn, { strict: true })

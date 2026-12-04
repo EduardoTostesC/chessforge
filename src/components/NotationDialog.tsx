@@ -25,6 +25,7 @@ export function NotationDialog({ onClose, onImport, study, fen }: {
   fen: string
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const copyTimer = useRef<number | null>(null)
   const [format, setFormat] = useState<Format>('pgn')
   const [value, setValue] = useState('')
   const [error, setError] = useState('')
@@ -34,7 +35,10 @@ export function NotationDialog({ onClose, onImport, study, fen }: {
   useEffect(() => {
     const element = dialog.current
     element?.showModal()
-    return () => element?.close()
+    return () => {
+      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current)
+      element?.close()
+    }
   }, [])
 
   async function readFile(event: ChangeEvent<HTMLInputElement>) {
@@ -48,7 +52,13 @@ export function NotationDialog({ onClose, onImport, study, fen }: {
     setReading(true)
     setError('')
     try {
-      const content = await file.text()
+      const buffer = await file.arrayBuffer()
+      let content: string
+      try {
+        content = new TextDecoder('utf-8', { fatal: true }).decode(buffer)
+      } catch {
+        throw new Error('O arquivo não está em UTF-8 válido. Salve o arquivo em UTF-8 antes de importar.')
+      }
       setValue(content)
       setFormat(file.name.toLowerCase().endsWith('.fen') ? 'fen' : 'pgn')
     } catch (error) {
@@ -73,7 +83,11 @@ export function NotationDialog({ onClose, onImport, study, fen }: {
     try {
       await navigator.clipboard.writeText(content)
       setCopied(true)
-      window.setTimeout(() => setCopied(false), 1800)
+      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current)
+      copyTimer.current = window.setTimeout(() => {
+        setCopied(false)
+        copyTimer.current = null
+      }, 1800)
     } catch {
       setError(`Não foi possível copiar o ${format.toUpperCase()}. Use a exportação em arquivo.`)
     }

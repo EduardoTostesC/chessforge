@@ -1,8 +1,48 @@
-import { invoke, isTauri } from '@tauri-apps/api/core'
-import { open } from '@tauri-apps/plugin-dialog'
-import type { GameInput, GamePage, GameQuery, ImportCounts, StudioOverview } from '../domain/catalog'
+import { Channel, invoke, isTauri } from '@tauri-apps/api/core'
+import { open, save } from '@tauri-apps/plugin-dialog'
+import {
+  detectPlatformCapabilities,
+  exportTextDocument,
+  fetchNativePlatformInfo,
+  initialPlatformCapabilities,
+  type PlatformCapabilities,
+  type PlatformInfo,
+  type PlatformOs,
+} from './platform'
 
-export type Settings = { enginePath: string | null; theme: 'dark' | 'light' }
+export {
+  detectPlatformCapabilities,
+  exportTextDocument,
+  fetchNativePlatformInfo,
+  initialPlatformCapabilities,
+  type PlatformCapabilities,
+  type PlatformInfo,
+  type PlatformOs,
+}
+import type {
+  AccountInput,
+  DeletedTombstone,
+  GameInput,
+  GameOwnership,
+  GamePage,
+  GameQuery,
+  ImportCounts,
+  PlayerAccount,
+  PlayerColor,
+  PlayerProfile,
+  ProfileInput,
+  StudioOverview,
+} from '../domain/catalog'
+import type { RejectedSyncGame, SyncRunRecord } from './sync'
+
+export type Settings = {
+  enginePath: string | null
+  theme: 'dark' | 'light'
+  syncOnStartup?: boolean
+  analysisThreads?: number
+  analysisHashMb?: number
+  backgroundAnalysisThreads?: number
+}
 export type Workspace = { pgn: string; cursor: number; flipped: boolean }
 type LocalData = { settings: Settings; workspace: Workspace | null }
 
@@ -11,25 +51,701 @@ export type PositionHistory = { rootFen: string; moves: string[] }
 export type EngineOptions = {
   depth: number
   timeMs: number
+  nodes?: number | null
   multiPv: number
   threads: number
   hashMb: number
 }
 
+export type EngineScore = { kind: 'cp' | 'mate'; value: number }
+
 export type EngineLine = {
   rank: number
   depth: number
-  score: { kind: 'cp' | 'mate'; value: number }
+  seldepth?: number | null
+  score: EngineScore
   bound: 'upper' | 'lower' | null
   pv: string[]
   nodes: number | null
   nps: number | null
+  timeMs?: number | null
   wdl: [number, number, number] | null
 }
 
-export type Analysis = { engine: string; bestMove: string | null; lines: EngineLine[] }
+export type Analysis = {
+  requestId?: number
+  engine: string
+  nnueNetwork?: string | null
+  bestMove: string | null
+  depth?: number
+  seldepth?: number | null
+  nodes?: number | null
+  nps?: number | null
+  elapsedMs?: number
+  lines: EngineLine[]
+}
 
-export const defaultSettings: Settings = { enginePath: null, theme: 'dark' }
+export type AnalysisStreamEvent =
+  | { event: 'started'; requestId: number; engine: string; nnueNetwork: string | null }
+  | {
+      event: 'progress'
+      requestId: number
+      engine: string
+      nnueNetwork: string | null
+      depth: number
+      seldepth: number | null
+      nodes: number | null
+      nps: number | null
+      elapsedMs: number
+      bestMove: string | null
+      lines: EngineLine[]
+    }
+  | { event: 'completed'; requestId: number; analysis: Analysis }
+  | { event: 'cancelled'; requestId: number }
+  | { event: 'error'; requestId: number; message: string }
+
+export type EngineStatusSnapshot = {
+  backend: string
+  sessionAlive: boolean
+  engineName: string | null
+  nnueNetwork: string | null
+  executable: string | null
+  pid: number | null
+  activeRequestId: number | null
+  activePriority: string | null
+  searchesCompleted: number
+  restarts: number
+}
+
+export type MoveClassification = 'best' | 'good' | 'inaccuracy' | 'mistake' | 'blunder' | 'incomplete'
+
+export type CategoryCounts = {
+  best: number
+  good: number
+  inaccuracy: number
+  mistake: number
+  blunder: number
+  incomplete: number
+}
+
+export type EvalSnapshot = {
+  whiteScore: EngineScore
+  bound: 'upper' | 'lower' | null
+  depth: number
+  nodes: number | null
+  wdlWhite: [number, number, number] | null
+}
+
+export type MoveAlternative = {
+  rank: number
+  moveUci: string
+  moveSan: string
+  pvUci: string[]
+  pvSan: string
+  whiteScore: EngineScore
+  depth: number
+  bound: 'upper' | 'lower' | null
+  wdlWhite: [number, number, number] | null
+}
+
+export type PlyEvaluation = {
+  ply: number
+  side: 'white' | 'black'
+  moveUci: string
+  moveSan: string
+  fenBefore: string
+  fenAfter: string
+  evalBefore: EvalSnapshot | null
+  evalAfter: EvalSnapshot | null
+  depthBefore: number | null
+  depthAfter: number | null
+  winPctBefore: number | null
+  winPctAfter: number | null
+  winPctLoss: number | null
+  wdlExpectedBefore: number | null
+  wdlExpectedAfter: number | null
+  cpl: number | null
+  accuracy: number | null
+  classification: MoveClassification
+  bestMoveUci: string | null
+  alternatives: MoveAlternative[]
+  reason: string
+  isCritical: boolean
+  lowConfidence: boolean
+  budgetComparable: boolean
+  clockSec: number | null
+  timeSpentSec: number | null
+}
+
+export type GameMetricsSummary = {
+  totalPlies: number
+  evaluatedPlies: number
+  coveragePct: number
+  lowConfidencePlies: number
+  whiteAccuracy: number | null
+  blackAccuracy: number | null
+  whiteAcpl: number | null
+  blackAcpl: number | null
+  whiteAcplSamples: number
+  blackAcplSamples: number
+  whiteCounts: CategoryCounts
+  blackCounts: CategoryCounts
+  criticalPlies: number[]
+}
+
+export type AnalysisBudget = {
+  profileName: string
+  depth: number
+  timeMs: number
+  nodes?: number | null
+  multiPv: number
+}
+
+export type GameAnalysisDetail = {
+  id: number
+  gameId: number
+  white: string
+  black: string
+  whiteElo: number | null
+  blackElo: number | null
+  result: string
+  playedOn: string
+  openingName: string
+  eco: string
+  timeControlRaw: string
+  pgn: string
+  engineName: string
+  nnueNetwork: string | null
+  algoVersion: string
+  profileName: string
+  budget: AnalysisBudget
+  status: string
+  summary: GameMetricsSummary
+  elapsedMs: number
+  totalNodes: number
+  cacheHits: number
+  errorMessage: string
+  createdAtMs: number
+  updatedAtMs: number
+  moves: PlyEvaluation[]
+}
+
+export type AnalysisQueueJob = {
+  id: number
+  gameId: number
+  white: string
+  black: string
+  playedOn: string
+  profileName: string
+  options: EngineOptions
+  priorityScore: number
+  status: 'queued' | 'running' | 'paused' | 'completed' | 'cancelled' | 'failed'
+  currentPly: number
+  totalPlies: number
+  forceReprocess: boolean
+  errorMessage: string
+  createdAtMs: number
+  updatedAtMs: number
+}
+
+export type CacheStats = {
+  entries: number
+  totalHits: number
+  analyzedGames: number
+}
+
+export type QueueSnapshot = {
+  paused: boolean
+  interactivePreempted: boolean
+  activeJobId: number | null
+  activeGameId: number | null
+  activePly: number
+  activeTotalPlies: number
+  jobs: AnalysisQueueJob[]
+  cacheStats: CacheStats
+  algoVersion: string
+}
+
+export type EnqueueAnalysisRequest = {
+  gameIds: number[]
+  profileName: string
+  options: EngineOptions
+  forceReprocess?: boolean
+  prioritize?: boolean
+}
+
+export type IntelligenceQuery = {
+  profileId?: number | null
+  ownership?: 'personal' | 'all'
+  modality?: string | null
+  platform?: string | null
+  playerColor?: 'white' | 'black' | null
+  minRating?: number | null
+  maxRating?: number | null
+  opponent?: string | null
+  opening?: string | null
+  dateFrom?: string | null
+  dateTo?: string | null
+  phase?: 'opening' | 'middlegame' | 'endgame' | null
+  clockAvailability?: 'all' | 'with_clocks' | 'without_clocks'
+  recentGamesLimit?: number | null
+}
+
+export type DataQualitySummary = {
+  totalMatchingGames: number
+  analyzedGames: number
+  compatibleGames: number
+  partialAnalyses: number
+  outdatedAnalyses: number
+  analysisCoveragePct: number
+  gamesWithClocks: number
+  clockCoveragePct: number
+  totalPlayerPlies: number
+  evaluatedComparablePlies: number
+  excludedLowConfidencePlies: number
+  uncertaintyLevel: 'low' | 'medium' | 'high'
+  uncertaintyNote: string
+  crossPlatformRatingWarning: string | null
+  algoVersion: string
+  evalVersion: string
+}
+
+export type EvidenceItem = {
+  gameId: number
+  ply: number
+  side: 'white' | 'black'
+  phase: 'opening' | 'middlegame' | 'endgame'
+  moveSan: string
+  white: string
+  black: string
+  playedOn: string
+  modality: string
+  platform: string
+  winPctLoss: number
+  cpl: number | null
+  confidence: number
+  evidence: string
+  fenBefore: string
+  underTimePressure: boolean
+}
+
+export type PatternStats = {
+  pattern: string
+  label: string
+  actionHint: string
+  occurrences: number
+  relevantOpportunities: number
+  errorsPer100Moves: number
+  errorsPerOpportunity: number | null
+  shareOfErrorsPct: number
+  avgWinLoss: number
+  avgCpl: number | null
+  totalWinLoss: number
+  blunderCount: number
+  avgConfidence: number
+  recentOccurrences: number
+  previousOccurrences: number
+  evidences: EvidenceItem[]
+}
+
+export type PhasePerformance = {
+  phase: 'opening' | 'middlegame' | 'endgame'
+  label: string
+  plies: number
+  errors: number
+  blunders: number
+  errorsPer100Moves: number
+  avgAccuracy: number | null
+  avgWinLoss: number
+  avgCpl: number | null
+}
+
+export type RateWithCi = {
+  successes: number
+  opportunities: number
+  ratePct: number | null
+  ci95Low: number | null
+  ci95High: number | null
+}
+
+export type LongitudinalWindow = {
+  label: string
+  dateRange: string
+  games: number
+  plies: number
+  avgAccuracy: number | null
+  errorsPer100Moves: number
+  avgCpl: number | null
+  avgWinLoss: number
+  conversionRatePct: number | null
+  recoveryRatePct: number | null
+}
+
+export type SelfComparison = {
+  available: boolean
+  recentGames: number
+  previousGames: number
+  accuracyDelta: number | null
+  errorsPer100Delta: number | null
+  acplDelta: number | null
+  conversionDelta: number | null
+  recoveryDelta: number | null
+  summary: string
+}
+
+export type ModalityBreakdown = {
+  modality: string
+  games: number
+  plies: number
+  avgAccuracy: number | null
+  errorsPer100Moves: number
+  avgWinLoss: number
+}
+
+export type PlatformBreakdown = {
+  platform: string
+  games: number
+  plies: number
+  avgAccuracy: number | null
+  errorsPer100Moves: number
+  avgPlayerRating: number | null
+}
+
+export type AggregatedIntelligence = {
+  quality: DataQualitySummary
+  totalErrors: number
+  totalBlunders: number
+  errorsPer100Moves: number
+  avgAccuracy: number | null
+  avgWinLossAllMoves: number
+  avgCplAllMoves: number | null
+  advantageConversion: RateWithCi
+  recoveryRate: RateWithCi
+  phasePerformance: PhasePerformance[]
+  patterns: PatternStats[]
+  longitudinalWindows: LongitudinalWindow[]
+  selfComparison: SelfComparison
+  modalityBreakdown: ModalityBreakdown[]
+  platformBreakdown: PlatformBreakdown[]
+}
+
+export type PriorityBreakdown = {
+  recurrence: number
+  severity: number
+  recency: number
+  confidence: number
+  improvementOpportunity: number
+  sampleShrinkage: number
+}
+
+export type PriorityDiagnostic = {
+  pattern: string
+  label: string
+  priorityScore: number
+  reliabilityLabel: string
+  occurrences: number
+  relevantOpportunities: number
+  errorsPer100Moves: number
+  errorsPerOpportunity: number | null
+  avgWinLoss: number
+  avgCpl: number | null
+  avgConfidence: number
+  breakdown: PriorityBreakdown
+  narrative: string
+  actionHint: string
+  evidences: EvidenceItem[]
+}
+
+export type StrengthItem = {
+  area: string
+  metricSummary: string
+  sampleSize: number
+  detail: string
+}
+
+export type PlayerIntelligenceReport = {
+  aggregated: AggregatedIntelligence
+  priorities: PriorityDiagnostic[]
+  strengths: StrengthItem[]
+}
+
+export type OpeningEntry = {
+  eco: string
+  fullName: string
+  openingName: string
+  variation: string
+  subvariation: string
+  posKey: string
+  pgn: string
+  uciMoves: string[]
+}
+
+export type OpeningDatasetMetadata = {
+  source: string
+  commit: string
+  license: string
+  version: string
+  entryCount: number
+  uniquePositions: number
+}
+
+export type OpeningExplorerQuery = {
+  fen: string
+  repertoireId?: number | null
+  profileId?: number | null
+  ownership?: 'personal' | 'reference' | 'all'
+  modality?: string | null
+  platform?: string | null
+  playerColor?: 'white' | 'black' | null
+  dateFrom?: string | null
+  dateTo?: string | null
+}
+
+export type OpeningContinuationStats = {
+  moveUci: string
+  moveSan: string
+  nextPosKey: string
+  games: number
+  sharePct: number
+  wins: number
+  draws: number
+  losses: number
+  scorePct: number
+  scoreCi: RateWithCi
+  smallSampleWarning: string | null
+  avgOpeningAccuracy: number | null
+  avgWinLoss: number | null
+  avgCpl: number | null
+  avgOpponentRating: number | null
+  opponentRatingNote: string | null
+  isInRepertoire: boolean
+  isRepertoirePreferred: boolean
+  isDeviation: boolean
+  recurrentErrors: number
+}
+
+export type ExplorerGameMatch = {
+  gameId: number
+  white: string
+  black: string
+  whiteElo: number | null
+  blackElo: number | null
+  result: string
+  playedOn: string
+  modality: string
+  platform: string
+  ownership: string
+  playerColor: string | null
+  eco: string
+  openingName: string
+  movePlayedSan: string
+  plyReached: number
+  analysisStatus: string
+}
+
+export type OpeningModalitySummary = {
+  modality: string
+  games: number
+  wins: number
+  draws: number
+  losses: number
+  scorePct: number
+  avgOpeningAccuracy: number | null
+}
+
+export type StudyAlternativeAlert = {
+  posKey: string
+  fen: string
+  eco: string
+  openingName: string
+  games: number
+  errorCount: number
+  avgWinLoss: number
+  reason: string
+  sampleGameId: number
+  samplePly: number
+}
+
+export type OpeningExplorerResult = {
+  posKey: string
+  fen: string
+  opening: OpeningEntry | null
+  totalGames: number
+  analyzedGames: number
+  smallSampleWarning: string | null
+  crossPlatformWarning: string | null
+  continuations: OpeningContinuationStats[]
+  modalityBreakdown: OpeningModalitySummary[]
+  matchingGames: ExplorerGameMatch[]
+  referenceGames: ExplorerGameMatch[]
+  studyAlerts: StudyAlternativeAlert[]
+  repertoirePreferredMoves: string[]
+}
+
+export type BoardMarking = {
+  kind: 'square' | 'arrow'
+  from: string
+  to: string | null
+  color: string
+}
+
+export type RepertoireSummary = {
+  id: number
+  profileId: number | null
+  name: string
+  color: 'white' | 'black'
+  description: string
+  rootFen: string
+  nodeCount: number
+  edgeCount: number
+  referenceCount: number
+  createdAtMs: number
+  updatedAtMs: number
+}
+
+export type RepertoireInput = {
+  id?: number | null
+  profileId?: number | null
+  name: string
+  color: 'white' | 'black'
+  description?: string
+  rootFen?: string | null
+}
+
+export type RepertoireNode = {
+  posKey: string
+  fen: string
+  comment: string
+  markings: BoardMarking[]
+  eco: string
+  openingName: string
+  inDegree: number
+  isTransposition: boolean
+}
+
+export type RepertoireEdge = {
+  id: number
+  parentPosKey: string
+  moveUci: string
+  moveSan: string
+  childPosKey: string
+  isMainline: boolean
+  isPreferred: boolean
+  priorityOrder: number
+  comment: string
+  nag: string
+}
+
+export type RepertoireReferenceGame = {
+  posKey: string
+  gameId: number
+  white: string
+  black: string
+  result: string
+  playedOn: string
+  eco: string
+  note: string
+}
+
+export type RepertoireTree = {
+  repertoire: RepertoireSummary
+  rootPosKey: string
+  nodes: RepertoireNode[]
+  edges: RepertoireEdge[]
+  referenceGames: RepertoireReferenceGame[]
+}
+
+export type RepertoireImportReport = {
+  movesAdded: number
+  transpositionsMerged: number
+  commentsImported: number
+}
+
+export type ExpectedMoveOption = {
+  moveUci: string
+  moveSan: string
+  note: string
+}
+
+export type FsrsIntervalPreview = {
+  againDays: number
+  hardDays: number
+  goodDays: number
+  easyDays: number
+}
+
+export type SrsCard = {
+  id: number
+  repertoireId: number | null
+  posKey: string
+  fen: string
+  color: 'white' | 'black'
+  expectedMoves: ExpectedMoveOption[]
+  explanation: string
+  sourceKind: 'repertoire' | 'opening_error'
+  sourceGameId: number | null
+  sourcePly: number | null
+  eco: string
+  openingName: string
+  algoVersion: string
+  state: 'new' | 'learning' | 'review' | 'relearning'
+  stability: number
+  difficulty: number
+  elapsedDays: number
+  scheduledDays: number
+  reps: number
+  lapses: number
+  lastReviewMs: number | null
+  dueMs: number
+  isDue: boolean
+  intervalPreview: FsrsIntervalPreview
+}
+
+export type SrsDeckSummary = {
+  totalCards: number
+  dueNow: number
+  newCards: number
+  learningCards: number
+  reviewCards: number
+  openingErrorCards: number
+  reviewedToday: number
+  retentionRatePct: number | null
+  algoVersion: string
+  cards: SrsCard[]
+}
+
+export type SubmitSrsReviewResult = {
+  cardId: number
+  correct: boolean
+  matchedMoveSan: string | null
+  expectedMoves: ExpectedMoveOption[]
+  explanation: string
+  schedule: {
+    state: string
+    stability: number
+    difficulty: number
+    retrievability: number
+    scheduledDays: number
+    reps: number
+    lapses: number
+  }
+  nextDueMs: number
+  algoVersion: string
+}
+
+export type SrsSyncCounts = {
+  repertoireCardsSynced: number
+  openingErrorCardsSynced: number
+}
+
+export const defaultSettings: Settings = {
+  enginePath: null,
+  theme: 'dark',
+  syncOnStartup: false,
+  analysisThreads: 2,
+  analysisHashMb: 64,
+  backgroundAnalysisThreads: 1,
+}
 export const desktopAvailable = isTauri()
 
 export const desktop = {
@@ -40,11 +756,1136 @@ export const desktop = {
   loadCatalogGame: (id: number) => invoke<string>('load_catalog_game', { id }),
   deleteCatalogGame: (id: number) => invoke<void>('delete_catalog_game', { id }),
   loadStudioOverview: () => invoke<StudioOverview>('load_studio_overview'),
+  listPlayerProfiles: () => invoke<PlayerProfile[]>('list_player_profiles'),
+  savePlayerProfile: (profile: ProfileInput) => invoke<PlayerProfile>('save_player_profile', { profile }),
+  deletePlayerProfile: (id: number) => invoke<void>('delete_player_profile', { id }),
+  upsertPlayerAccount: (account: AccountInput) => invoke<PlayerAccount>('upsert_player_account', { account }),
+  deletePlayerAccount: (id: number) => invoke<void>('delete_player_account', { id }),
+  setGameOwnership: (gameId: number, ownership: GameOwnership, profileId?: number | null, playerColor?: PlayerColor | null) =>
+    invoke<void>('set_game_ownership', { gameId, ownership, profileId: profileId ?? null, playerColor: playerColor ?? null }),
+  listSyncRuns: (limit = 20) => invoke<SyncRunRecord[]>('list_sync_runs', { limit }),
+  listRejectedSyncGames: (limit = 50) => invoke<RejectedSyncGame[]>('list_rejected_sync_games', { limit }),
+  retryRejectedSyncGame: (id: number, game: GameInput | null) => invoke<boolean>('retry_rejected_sync_game', { id, game }),
+  dismissRejectedSyncGame: (id: number) => invoke<void>('dismiss_rejected_sync_game', { id }),
+  listDeletedTombstones: (limit = 50) => invoke<DeletedTombstone[]>('list_deleted_tombstones', { limit }),
+  restoreDeletedTombstone: (platform: 'chesscom' | 'lichess', externalId: string, game: GameInput | null) =>
+    invoke<boolean>('restore_deleted_tombstone', { platform, externalId, game }),
   saveSettings: (settings: Settings) => invoke<void>('save_settings', { settings }),
-  analyze: (fen: string, options: EngineOptions, history?: PositionHistory) =>
-    invoke<Analysis>('analyze_position', history?.moves.length ? { fen, options, history } : { fen, options }),
-  cancel: () => invoke<void>('cancel_analysis'),
+  analyze: (
+    fen: string,
+    options: EngineOptions,
+    history?: PositionHistory,
+    extras?: {
+      requestId?: number
+      newGame?: boolean
+      onEvent?: (event: AnalysisStreamEvent) => void
+    },
+  ) => {
+    const channel = new Channel<AnalysisStreamEvent>()
+    if (extras?.onEvent) {
+      channel.onmessage = extras.onEvent
+    }
+    const payload: Record<string, unknown> = {
+      fen,
+      options,
+      updates: channel,
+    }
+    if (history?.moves.length) payload.history = history
+    if (extras?.requestId != null) payload.requestId = extras.requestId
+    if (extras?.newGame) payload.newGame = true
+    return invoke<Analysis>('analyze_position', payload)
+  },
+  cancel: (requestId?: number) =>
+    invoke<void>('cancel_analysis', requestId != null ? { requestId } : {}),
+  engineStatus: () => invoke<EngineStatusSnapshot>('engine_status'),
+  loadGameAnalysis: (gameId: number) => invoke<GameAnalysisDetail | null>('load_game_analysis', { gameId }),
+  exportAnnotatedPgn: (gameId: number) => invoke<string>('export_annotated_pgn', { gameId }),
+  enqueueAnalysisGames: (request: EnqueueAnalysisRequest) =>
+    invoke<number>('enqueue_analysis_games', { request }),
+  enqueueUnanalyzedGames: (profileName: string, options: EngineOptions, limit = 100) =>
+    invoke<number>('enqueue_unanalyzed_games', { profileName, options, limit }),
+  getAnalysisQueue: () => invoke<QueueSnapshot>('get_analysis_queue'),
+  pauseAnalysisQueue: () => invoke<void>('pause_analysis_queue'),
+  resumeAnalysisQueue: () => invoke<void>('resume_analysis_queue'),
+  cancelAnalysisJob: (jobId: number) => invoke<void>('cancel_analysis_job', { jobId }),
+  cancelAllAnalysisJobs: () => invoke<number>('cancel_all_analysis_jobs'),
+  clearFinishedAnalysisJobs: () => invoke<number>('clear_finished_analysis_jobs'),
+  clearPositionEvalCache: () => invoke<number>('clear_position_eval_cache'),
+  loadPlayerIntelligence: (query: IntelligenceQuery) =>
+    invoke<PlayerIntelligenceReport>('load_player_intelligence', { query }),
+  reindexPlayerIntelligence: () => invoke<number>('reindex_player_intelligence'),
+  getOpeningDatasetMetadata: () => invoke<OpeningDatasetMetadata>('get_opening_dataset_metadata'),
+  exploreOpening: (query: OpeningExplorerQuery) =>
+    invoke<OpeningExplorerResult>('explore_opening', { query }),
+  listRepertoires: () => invoke<RepertoireSummary[]>('list_repertoires'),
+  saveRepertoire: (input: RepertoireInput) => invoke<RepertoireSummary>('save_repertoire', { input }),
+  deleteRepertoire: (id: number) => invoke<void>('delete_repertoire', { id }),
+  loadRepertoireTree: (repertoireId: number) =>
+    invoke<RepertoireTree>('load_repertoire_tree', { repertoireId }),
+  addRepertoireMove: (request: {
+    repertoireId: number
+    parentFen: string
+    moveUci: string
+    comment?: string
+    nag?: string
+    isPreferred?: boolean
+  }) => invoke<RepertoireEdge>('add_repertoire_move', { request }),
+  removeRepertoireEdge: (repertoireId: number, edgeId: number) =>
+    invoke<void>('remove_repertoire_edge', { repertoireId, edgeId }),
+  promoteRepertoireEdge: (repertoireId: number, edgeId: number) =>
+    invoke<void>('promote_repertoire_edge', { repertoireId, edgeId }),
+  updateRepertoireEdge: (
+    repertoireId: number,
+    edgeId: number,
+    comment: string,
+    nag: string,
+    isPreferred: boolean,
+  ) => invoke<void>('update_repertoire_edge', { repertoireId, edgeId, comment, nag, isPreferred }),
+  updateRepertoireNode: (
+    repertoireId: number,
+    posKey: string,
+    comment: string,
+    markings: BoardMarking[],
+  ) => invoke<void>('update_repertoire_node', { repertoireId, posKey, comment, markings }),
+  linkRepertoireReferenceGame: (repertoireId: number, posKey: string, gameId: number, note: string) =>
+    invoke<void>('link_repertoire_reference_game', { repertoireId, posKey, gameId, note }),
+  unlinkRepertoireReferenceGame: (repertoireId: number, posKey: string, gameId: number) =>
+    invoke<void>('unlink_repertoire_reference_game', { repertoireId, posKey, gameId }),
+  importRepertoirePgn: (repertoireId: number, pgn: string) =>
+    invoke<RepertoireImportReport>('import_repertoire_pgn', { repertoireId, pgn }),
+  exportRepertoirePgn: (repertoireId: number) =>
+    invoke<string>('export_repertoire_pgn', { repertoireId }),
+  syncSrsTrainingCards: (repertoireId?: number | null, profileId?: number | null) =>
+    invoke<SrsSyncCounts>('sync_srs_training_cards', {
+      repertoireId: repertoireId ?? null,
+      profileId: profileId ?? null,
+    }),
+  listSrsDeck: (repertoireId?: number | null, sourceKind?: string | null, includeUpcoming = false) =>
+    invoke<SrsDeckSummary>('list_srs_deck', {
+      repertoireId: repertoireId ?? null,
+      sourceKind: sourceKind ?? null,
+      includeUpcoming,
+    }),
+  submitSrsReview: (request: {
+    cardId: number
+    playedMoveUci: string
+    rating: number
+    responseTimeMs: number
+  }) => invoke<SubmitSrsReviewResult>('submit_srs_review', { request }),
+  getAcademyOverview: () => invoke<AcademyOverview>('get_academy_overview'),
+  listAcademyExercises: (query?: AcademyQuery) =>
+    invoke<AcademyExercise[]>('list_academy_exercises', { query: query ?? {} }),
+  importLichessPuzzlesFile: (filePath: string, filter?: LichessImportFilter) =>
+    invoke<LichessImportReport>('import_lichess_puzzles_file', {
+      filePath,
+      filter: filter ?? {},
+    }),
+  importLichessPuzzlesText: (
+    csvText: string,
+    sourceName: string,
+    filter?: LichessImportFilter,
+  ) =>
+    invoke<LichessImportReport>('import_lichess_puzzles_text', {
+      csvText,
+      sourceName,
+      filter: filter ?? {},
+    }),
+  importLichessPuzzlesSubset: (filter?: LichessImportFilter) =>
+    invoke<LichessImportReport>('import_lichess_puzzles_subset', {
+      filter: filter ?? {},
+    }),
+  generateOwnGameExercises: (maxExercises = 100) =>
+    invoke<ExerciseGenerationAudit>('generate_own_game_exercises', { maxExercises }),
+  evaluateAcademyAttempt: (request: EvaluateAttemptRequest) =>
+    invoke<EvaluateAttemptResult>('evaluate_academy_attempt', { request }),
+  playEnginePracticeMove: (request: EnginePracticeMoveRequest) =>
+    invoke<EnginePracticeMoveResponse>('play_engine_practice_move', { request }),
+  choosePuzzleFile: () =>
+    open({
+      title: 'Selecionar base Lichess Puzzles (.csv ou .csv.zst)',
+      filters: [{ name: 'Puzzles Lichess CC0', extensions: ['csv', 'zst'] }],
+    }),
+  getCoachProfile: () => invoke<CoachProfile>('get_coach_profile'),
+  saveCoachProfile: (profile: CoachProfile) =>
+    invoke<AdaptiveCoachPlan>('save_coach_profile', { profile }),
+  generateAdaptiveCoachPlan: (triggerReason?: string) =>
+    invoke<AdaptiveCoachPlan>('generate_adaptive_coach_plan', {
+      triggerReason: triggerReason ?? 'manual_recalculate',
+    }),
+  getCoachReport: () => invoke<CoachEvolutionReport>('get_coach_report'),
+  logCoachSession: (request: LogCoachSessionRequest) =>
+    invoke<CoachSessionLogRow>('log_coach_session', { request }),
+  exportPortableBackupJson: (passphrase?: string | null) =>
+    invoke<BackupJsonExport>('export_portable_backup_json', {
+      passphrase: passphrase?.trim() ? passphrase : null,
+    }),
+  exportPortableBackupToFile: (outputPath: string, passphrase?: string | null) =>
+    invoke<BackupExportReport>('export_portable_backup_to_file', {
+      outputPath,
+      passphrase: passphrase?.trim() ? passphrase : null,
+    }),
+  inspectPortableBackupJson: (rawJson: string, passphrase?: string | null) =>
+    invoke<BackupPreviewReport>('inspect_portable_backup_json', {
+      rawJson,
+      passphrase: passphrase?.trim() ? passphrase : null,
+    }),
+  inspectPortableBackupFile: (filePath: string, passphrase?: string | null) =>
+    invoke<BackupPreviewReport>('inspect_portable_backup_file', {
+      filePath,
+      passphrase: passphrase?.trim() ? passphrase : null,
+    }),
+  applyPortableBackupJson: (rawJson: string, options: ApplyBackupOptions) =>
+    invoke<BackupApplyReport>('apply_portable_backup_json', { rawJson, options }),
+  applyPortableBackupFile: (filePath: string, options: ApplyBackupOptions) =>
+    invoke<BackupApplyReport>('apply_portable_backup_file', { filePath, options }),
+  chooseBackupSavePath: (defaultName?: string) =>
+    save({
+      title: 'Exportar backup portátil do ChessForge (.cfbackup)',
+      defaultPath: defaultName,
+      filters: [{ name: 'Backup Portátil ChessForge', extensions: ['cfbackup', 'json'] }],
+    }),
+  chooseBackupOpenPath: () =>
+    open({
+      title: 'Selecionar backup portátil do ChessForge (.cfbackup)',
+      filters: [{ name: 'Backup Portátil ChessForge', extensions: ['cfbackup', 'json'] }],
+    }),
+  chooseSyzygyDirectory: () =>
+    open({
+      title: 'Selecionar pasta local de tablebases Syzygy (.rtbw / .rtbz)',
+      directory: true,
+    }),
+  chooseReportSavePath: (defaultName: string, ext: string) =>
+    save({
+      title: 'Exportar relatório competitivo do ChessForge',
+      defaultPath: defaultName,
+      filters: [{ name: `Relatório (.${ext})`, extensions: [ext] }],
+    }),
+  getProIndexStatus: () => invoke<ProIndexStatus>('get_pro_index_status'),
+  indexProDatabase: (batchLimit = 500) =>
+    invoke<ProIndexReport>('index_pro_database', { batchLimit }),
+  searchProDatabase: (query: ProSearchQuery) =>
+    invoke<ProSearchResult>('search_pro_database', { query }),
+  listTournaments: () => invoke<TournamentSummary[]>('list_tournaments'),
+  saveTournament: (input: TournamentInput) =>
+    invoke<TournamentDetail>('save_tournament', { input }),
+  getTournamentDetail: (tournamentId: number) =>
+    invoke<TournamentDetail>('get_tournament_detail', { tournamentId }),
+  regenerateTournamentPrepPlan: (tournamentId: number) =>
+    invoke<TournamentDetail>('regenerate_tournament_prep_plan', { tournamentId }),
+  updateTournamentPrepItem: (request: {
+    id: number
+    completed: boolean
+    completedMinutes?: number | null
+  }) => invoke<TournamentDetail>('update_tournament_prep_item', { request }),
+  saveTournamentRound: (input: TournamentRoundInput) =>
+    invoke<TournamentDetail>('save_tournament_round', { input }),
+  deleteTournament: (id: number) => invoke<void>('delete_tournament', { id }),
+  listOpponents: () => invoke<OpponentProfile[]>('list_opponents'),
+  saveOpponent: (input: OpponentInput) =>
+    invoke<OpponentProfile>('save_opponent', { input }),
+  deleteOpponent: (id: number) => invoke<void>('delete_opponent', { id }),
+  importOpponentGames: (opponentId: number, games: GameInput[]) =>
+    invoke<OpponentImportReport>('import_opponent_games', { opponentId, games }),
+  generateOpponentPrepReport: (opponentId: number, modality?: string | null) =>
+    invoke<OpponentPrepReport>('generate_opponent_prep_report', {
+      opponentId,
+      modality: modality ?? null,
+    }),
+  listConfiguredEngines: () => invoke<ConfiguredEngine[]>('list_configured_engines'),
+  saveConfiguredEngine: (input: ConfiguredEngineInput) =>
+    invoke<ConfiguredEngine>('save_configured_engine', { input }),
+  deleteConfiguredEngine: (id: number) =>
+    invoke<void>('delete_configured_engine', { id }),
+  compareEnginesOnPosition: (request: CompareEnginesRequest) =>
+    invoke<EngineComparisonReport>('compare_engines_on_position', { request }),
+  playSparringMove: (request: SparringMoveRequest) =>
+    invoke<SparringMoveResponse>('play_sparring_move', { request }),
+  inspectSyzygyInventory: () => invoke<SyzygyInventory>('inspect_syzygy_inventory'),
+  saveSyzygySettings: (settings: SyzygySettings) =>
+    invoke<SyzygyInventory>('save_syzygy_settings', { settings }),
+  probeSyzygyPosition: (fen: string, fiftyMoveRule?: boolean | null) =>
+    invoke<SyzygyProbeResult>('probe_syzygy_position', {
+      fen,
+      fiftyMoveRule: fiftyMoveRule ?? null,
+    }),
+  generateCompetitiveReport: (request: ExportReportRequest) =>
+    invoke<GeneratedReport>('generate_competitive_report', { request }),
+  saveCompetitiveReportToFile: (request: ExportReportRequest, outputPath: string) =>
+    invoke<GeneratedReport>('save_competitive_report_to_file', { request, outputPath }),
   chooseStockfish: () => open({ title: 'Selecionar Stockfish', filters: [{ name: 'Executável Windows', extensions: ['exe'] }] }),
+}
+
+// ============================================================================
+// ChessForge Academy & Adaptive Coach Types
+// ============================================================================
+
+export type AcademyEquivalentMove = {
+  moveUci: string
+  moveSan: string
+  winPctDiff: number
+  note: string
+}
+
+export type AcademyExercise = {
+  id: number
+  externalKey: string
+  sourceKind: 'lichess_cc0' | 'own_game' | 'original_curriculum' | string
+  sourceAttribution: string
+  sourceLicense: string
+  sourceUrl: string
+  sourceGameId: number | null
+  sourcePly: number | null
+  title: string
+  promptFen: string
+  setupFen: string
+  setupMoveUci: string
+  setupMoveSan: string
+  posKey: string
+  playerColor: 'white' | 'black' | string
+  solutionUci: string[]
+  solutionSan: string[]
+  equivalentFirstMoves: AcademyEquivalentMove[]
+  category:
+    | 'tactics'
+    | 'calculation'
+    | 'endgame'
+    | 'defense'
+    | 'advantage_conversion'
+    | 'opening'
+    | 'own_game_review'
+    | string
+  phase: 'Opening' | 'Middlegame' | 'Endgame' | string
+  themes: string[]
+  errorPattern: string
+  endgameType: string
+  openingEco: string
+  openingTags: string
+  difficultyRating: number
+  popularity: number
+  pedagogicalScore: number
+  priorityScore: number
+  objective: string
+  explanation: string
+  hintText: string
+  srsState: string
+  srsStability: number
+  srsDifficulty: number
+  srsReps: number
+  srsLapses: number
+  srsDueAtMs: number
+  srsScheduledDays: number
+  isDue: boolean
+  srsAlgoVersion: string
+}
+
+export type DidacticGuide = {
+  slug: string
+  pillar: string
+  title: string
+  summary: string
+  checklist: string[]
+  attribution: string
+  license: string
+}
+
+export type AcademyOverview = {
+  dataset: {
+    sourceUrl: string
+    downloadUrl: string
+    license: string
+    format: string
+    notes: string
+    localLichessCount: number
+    localOwnGameCount: number
+    localCurriculumCount: number
+    dueReviewsCount: number
+  }
+  categories: {
+    category: string
+    total: number
+    due: number
+    solvedRatePct: number | null
+    avgRetentionPct: number | null
+  }[]
+  totalExercises: number
+  totalAttempts: number
+  solvedAttempts: number
+  solveRatePct: number | null
+  avgElapsedSec: number | null
+  avgRetentionPct: number | null
+  guides: DidacticGuide[]
+  recentImports: {
+    id: number
+    sourceMode: string
+    sourceRef: string
+    datasetVersion: string
+    scannedRows: number
+    importedRows: number
+    skippedRows: number
+    invalidRows: number
+    status: string
+    finishedAtMs: number
+  }[]
+}
+
+export type AcademyQuery = {
+  category?: string | null
+  theme?: string | null
+  minRating?: number | null
+  maxRating?: number | null
+  phase?: string | null
+  errorPattern?: string | null
+  openingQuery?: string | null
+  endgameType?: string | null
+  sourceKind?: string | null
+  onlyDue?: boolean | null
+  minPriority?: number | null
+  sortBy?: string | null
+  limit?: number | null
+}
+
+export type LichessImportFilter = {
+  minRating?: number | null
+  maxRating?: number | null
+  themes?: string[]
+  minPopularity?: number | null
+  phase?: string | null
+  openingFilter?: string | null
+  maxPuzzles?: number
+  maxScanRows?: number
+}
+
+export type LichessImportReport = {
+  runId: number
+  sourceMode: string
+  sourceRef: string
+  datasetVersion: string
+  scannedRows: number
+  importedRows: number
+  skippedRows: number
+  invalidRows: number
+  status: string
+  license: string
+  attribution: string
+}
+
+export type ExerciseGenerationAudit = {
+  candidatesScanned: number
+  generatedOrUpdated: number
+  rejectedIllegalOrTerminal: number
+  rejectedLowStockfishQuality: number
+  rejectedNoRelevantSolution: number
+  rejectedAmbiguousObjective: number
+  rejectedLowPedagogicalValue: number
+}
+
+export type EvaluateAttemptRequest = {
+  exerciseId: number
+  mode: string
+  playedMovesUci: string[]
+  hintsUsed?: number
+  attemptsCount?: number
+  elapsedMs?: number
+  explicitRating?: number | null
+}
+
+export type EvaluateAttemptResult = {
+  exerciseId: number
+  solved: boolean
+  usedEquivalentAlt: boolean
+  matchedMoveSan: string
+  feedback: string
+  expectedLineSan: string[]
+  equivalentAlternatives: AcademyEquivalentMove[]
+  fsrsRating: number
+  nextState: string
+  nextStability: number
+  nextDifficulty: number
+  retrievabilityBefore: number
+  scheduledDays: number
+  nextDueAtMs: number
+  preview: FsrsIntervalPreview
+  algoVersion: string
+}
+
+export type EnginePracticeMoveRequest = {
+  startFen: string
+  historyUci: string[]
+  userMoveUci?: string | null
+  level?: number
+}
+
+export type EnginePracticeMoveResponse = {
+  fenAfterUser: string
+  userMoveSan: string | null
+  engineMoveUci: string | null
+  engineMoveSan: string | null
+  fenAfterEngine: string
+  historyUci: string[]
+  gameStatus: 'ongoing' | 'checkmate_user_won' | 'checkmate_engine_won' | 'draw' | string
+  evalCp: number | null
+  evalMate: number | null
+  engineName: string
+  feedback: string
+}
+
+export type StudyPreferences = {
+  tactics: number
+  calculation: number
+  opening: number
+  middlegame: number
+  endgame: number
+  review: number
+}
+
+export type CoachProfile = {
+  dailyMinutes: number
+  trainingDays: string[]
+  primaryModality: 'Classical' | 'Rapid' | 'Blitz' | string
+  chessGoal: string
+  nextTournamentName: string
+  nextTournamentDate: string
+  studyPreferences: StudyPreferences
+  weeklyExerciseGoal: number
+  weeklyReviewGamesGoal: number
+  weeklySrsGoal: number
+  updatedAtMs: number
+}
+
+export type PillarAllocation = {
+  pillar: string
+  label: string
+  sharePct: number
+  dailyMinutes: number
+  weeklyMinutes: number
+  diagnosticSignal: number
+  backlogSignal: number
+  tournamentAdjustment: number
+  preferenceWeight: number
+  reason: string
+}
+
+export type DailyRoutineBlock = {
+  order: number
+  pillar: string
+  title: string
+  minutes: number
+  actionDescription: string
+  targetView: string
+  targetCategory: string | null
+}
+
+export type WeeklyDayPlan = {
+  dayCode: string
+  dayLabel: string
+  totalMinutes: number
+  focus: string
+  blocks: DailyRoutineBlock[]
+}
+
+export type MonthlyMilestone = {
+  weekNumber: number
+  focusTitle: string
+  objective: string
+  measurableTarget: string
+}
+
+export type AdaptiveCoachPlan = {
+  id: number
+  planVersion: string
+  generatedAtMs: number
+  triggerReason: string
+  dailyMinutes: number
+  trainingDaysCount: number
+  primaryModality: string
+  daysToTournament: number | null
+  disclaimer: string
+  allocations: PillarAllocation[]
+  dailyRoutine: DailyRoutineBlock[]
+  weeklyRoutine: WeeklyDayPlan[]
+  monthlyMilestones: MonthlyMilestone[]
+  rationale: string[]
+  signals: {
+    analyzedGames: number
+    unanalyzedPersonalGames: number
+    dueOpeningSrs: number
+    dueAcademyReviews: number
+    recentAttempts7d: number
+    recentSolveRate7d: number | null
+    topWeaknesses: string[]
+    daysToTournament: number | null
+  }
+}
+
+export type LogCoachSessionRequest = {
+  planId?: number | null
+  dateYmd?: string | null
+  blockPillar: string
+  title: string
+  plannedMinutes: number
+  completedMinutes: number
+  completed?: boolean
+  notes?: string
+}
+
+export type CoachSessionLogRow = {
+  id: number
+  planId: number | null
+  dateYmd: string
+  blockPillar: string
+  title: string
+  plannedMinutes: number
+  completedMinutes: number
+  completed: boolean
+  notes: string
+  loggedAtMs: number
+}
+
+export type CoachEvolutionReport = {
+  profile: CoachProfile
+  activePlan: AdaptiveCoachPlan
+  planHistoryCount: number
+  adherence7dPct: number | null
+  plannedMinutes7d: number
+  completedMinutes7d: number
+  exercisesSolved7d: number
+  srsReviews7d: number
+  gamesAnalyzed7d: number
+  weeklyExerciseProgressPct: number
+  weeklySrsProgressPct: number
+  weeklyGamesProgressPct: number
+  recentSessions: CoachSessionLogRow[]
+  adaptationNotices: string[]
+}
+
+export type BackupMode = 'import' | 'merge' | 'restore'
+
+export type BackupRecordCounts = {
+  profiles: number
+  accounts: number
+  games: number
+  gameSources: number
+  tombstones: number
+  analyses: number
+  moveAnalyses: number
+  intelligenceTags: number
+  repertoires: number
+  repertoireNodes: number
+  repertoireEdges: number
+  srsCards: number
+  srsReviewLogs: number
+  academyExercises: number
+  academyAttempts: number
+  coachPlans: number
+  coachSessions: number
+}
+
+export type BackupManifest = {
+  formatVersion: string
+  appVersion: string
+  schemaVersion: number
+  minCompatibleSchema: number
+  sourcePlatform: string
+  createdAtMs: number
+  encrypted: boolean
+  kdf: string | null
+  cipher: string | null
+  saltB64: string | null
+  nonceB64: string | null
+  payloadSha256: string
+  payloadBytes: number
+  recordCounts: BackupRecordCounts
+  excludedFields: string[]
+}
+
+export type BackupExportReport = {
+  formatVersion: string
+  schemaVersion: number
+  encrypted: boolean
+  payloadSha256: string
+  fileBytes: number
+  outputPath: string | null
+  recordCounts: BackupRecordCounts
+  excludedFields: string[]
+}
+
+export type BackupJsonExport = {
+  json: string
+  report: BackupExportReport
+}
+
+export type BackupPreviewReport = {
+  manifest: BackupManifest
+  checksumVerified: boolean
+  schemaCompatible: boolean
+  requiresPassphrase: boolean
+  requiresConfirmation: boolean
+  newGames: number
+  duplicateGames: number
+  newRepertoires: number
+  overlappingRepertoires: number
+  newExercises: number
+  overlappingExercises: number
+  existingLocalGames: number
+  warnings: string[]
+}
+
+export type ApplyBackupOptions = {
+  mode: BackupMode
+  passphrase?: string | null
+  applyPreferences?: boolean
+  confirmed: boolean
+}
+
+export type BackupApplyReport = {
+  mode: BackupMode
+  profilesAdded: number
+  accountsAdded: number
+  gamesAdded: number
+  gamesSkippedDuplicate: number
+  gamesMerged: number
+  analysesApplied: number
+  repertoiresApplied: number
+  srsCardsApplied: number
+  srsLogsAdded: number
+  exercisesApplied: number
+  attemptsAdded: number
+  coachItemsApplied: number
+  conflictsResolved: number
+  preferencesApplied: boolean
+  enginePathPreserved: boolean
+  safetySnapshotCreated: boolean
+}
+
+// ============================================================================
+// Preparação Competitiva Pro (Banco FTS5/Posicional, Torneios, Adversários,
+// Multi-Engine UCI, Tablebases Syzygy e Relatórios Exportáveis)
+// ============================================================================
+
+export type ProIndexStatus = {
+  totalGames: number
+  indexedGames: number
+  pendingGames: number
+  totalPositionsIndexed: number
+  fts5Enabled: boolean
+  fts5Rows: number
+  indexVersion: number
+}
+
+export type ProIndexReport = {
+  newlyIndexedGames: number
+  newlyIndexedPositions: number
+  skippedInvalidGames: number
+  remainingGames: number
+  elapsedMs: number
+  fts5Enabled: boolean
+}
+
+export type ProSearchQuery = {
+  exactFen?: string | null
+  pawnStructureFen?: string | null
+  moveSequence?: string | null
+  moveSequenceMode?: 'prefix' | 'subsequence'
+  openingQuery?: string | null
+  textQuery?: string | null
+  player?: string | null
+  playerColor?: 'any' | 'white' | 'black'
+  modality?: string | null
+  dateFrom?: string | null
+  dateTo?: string | null
+  minRating?: number | null
+  maxRating?: number | null
+  ownership?: 'all' | 'personal' | 'opponent' | 'reference'
+  limit?: number
+  cursorGameId?: number | null
+}
+
+export type ProSearchHit = {
+  gameId: number
+  white: string
+  black: string
+  whiteElo: number | null
+  blackElo: number | null
+  result: string
+  playedOn: string
+  event: string
+  modality: string
+  timeControl: string
+  eco: string
+  openingName: string
+  ownership: string
+  plyCount: number
+  matchedPly: number | null
+}
+
+export type ProSearchResult = {
+  items: ProSearchHit[]
+  totalMatches: number
+  hasMore: boolean
+  nextCursor: number | null
+  elapsedMs: number
+  usedFts5: boolean
+  usedPositionHash: boolean
+  usedPawnHash: boolean
+  usedMoveSequence: boolean
+  collisionVerified: boolean
+}
+
+export type TournamentInput = {
+  id?: number | null
+  name: string
+  startDate: string
+  endDate?: string
+  modality?: string
+  objectives?: string
+  roundsCount?: number
+  dailyTrainingMinutes?: number
+  status?: 'upcoming' | 'active' | 'completed'
+  notes?: string
+}
+
+export type TournamentSummary = {
+  id: number
+  name: string
+  startDate: string
+  endDate: string
+  modality: string
+  objectives: string
+  roundsCount: number
+  dailyTrainingMinutes: number
+  status: string
+  notes: string
+  prepTotalItems: number
+  prepCompletedItems: number
+  prepCompletionPct: number
+  reviewedRounds: number
+  updatedAtMs: number
+}
+
+export type TournamentPrepItem = {
+  id: number
+  tournamentId: number
+  category: string
+  title: string
+  description: string
+  targetMinutes: number
+  completedMinutes: number
+  completed: boolean
+  priority: number
+  evidenceNote: string
+  updatedAtMs: number
+}
+
+export type TournamentRound = {
+  id: number
+  tournamentId: number
+  roundNumber: number
+  opponentName: string
+  opponentRating: number | null
+  playerColor: string
+  result: string
+  gameId: number | null
+  timeManagementNote: string
+  postRoundReview: string
+  keyTakeaways: string
+  reviewed: boolean
+  updatedAtMs: number
+}
+
+export type TournamentRoundInput = {
+  tournamentId: number
+  roundNumber: number
+  opponentName?: string
+  opponentRating?: number | null
+  playerColor?: 'white' | 'black'
+  result?: string
+  gameId?: number | null
+  timeManagementNote?: string
+  postRoundReview?: string
+  keyTakeaways?: string
+  reviewed?: boolean
+}
+
+export type TournamentDetail = {
+  tournament: TournamentSummary
+  prepItems: TournamentPrepItem[]
+  rounds: TournamentRound[]
+  targetMinutesTotal: number
+  completedMinutesTotal: number
+  studyOnlyDisclaimer: string
+}
+
+export type OpponentInput = {
+  id?: number | null
+  displayName: string
+  platform?: 'manual' | 'chesscom' | 'lichess'
+  username?: string
+  notes?: string
+}
+
+export type OpponentProfile = {
+  id: number
+  displayName: string
+  platform: string
+  username: string
+  notes: string
+  linkedGamesCount: number
+  updatedAtMs: number
+}
+
+export type OpponentImportReport = {
+  opponentId: number
+  gamesImportedAsOpponent: number
+  gamesLinked: number
+  duplicatesLinked: number
+  isolatedFromPersonalStats: boolean
+}
+
+export type OpponentOpeningStat = {
+  eco: string
+  openingName: string
+  variation: string
+  games: number
+  sharePct: number
+  wins: number
+  draws: number
+  losses: number
+  scorePct: number
+  scoreCiLow: number
+  scoreCiHigh: number
+  smallSampleWarning: string | null
+  evidenceGameIds: number[]
+}
+
+export type OpponentDeviationObservation = {
+  color: string
+  eco: string
+  openingName: string
+  earlySequenceSan: string
+  frequency: number
+  sharePct: number
+  note: string
+  evidenceGameIds: number[]
+}
+
+export type OpponentPatternObservation = {
+  label: string
+  category: string
+  sampleSize: number
+  ratePct: number | null
+  summary: string
+  evidenceGameIds: number[]
+}
+
+export type OpponentModalityBreakdown = {
+  modality: string
+  games: number
+  whiteGames: number
+  blackGames: number
+  scorePct: number
+  avgPlyCount: number
+}
+
+export type OpponentPrepReport = {
+  opponent: OpponentProfile
+  modalityFilter: string
+  totalGames: number
+  analyzedGames: number
+  whiteGames: number
+  blackGames: number
+  whiteScorePct: number
+  blackScorePct: number
+  avgPlyCount: number
+  endgameReachPct: number
+  modalities: OpponentModalityBreakdown[]
+  whiteRepertoire: OpponentOpeningStat[]
+  blackRepertoire: OpponentOpeningStat[]
+  recurrentDeviations: OpponentDeviationObservation[]
+  observablePatterns: OpponentPatternObservation[]
+  sampleWarning: string | null
+  uncertaintyDisclaimer: string
+  isolatedFromPersonalStats: boolean
+}
+
+export type ConfiguredEngineInput = {
+  id?: number | null
+  name: string
+  executablePath: string
+  resourceProfile?: 'leve' | 'equilibrado' | 'profundo'
+  threads?: number
+  hashMb?: number
+  limitStrength?: boolean
+  uciElo?: number | null
+  skillLevel?: number | null
+  isPrimary?: boolean
+  notes?: string
+}
+
+export type ConfiguredEngine = {
+  id: number
+  name: string
+  executablePath: string
+  resourceProfile: string
+  threads: number
+  hashMb: number
+  limitStrength: boolean
+  uciElo: number | null
+  skillLevel: number | null
+  isPrimary: boolean
+  notes: string
+  executableExists: boolean
+  updatedAtMs: number
+}
+
+export type CompareEnginesRequest = {
+  fen: string
+  history?: PositionHistory | null
+  engineIds: number[]
+  depth?: number
+  timeMs?: number
+  multiPv?: number
+}
+
+export type EngineComparisonEntry = {
+  engineId: number
+  engineLabel: string
+  engineUciName: string
+  resourceProfile: string
+  bestMove: string | null
+  depth: number
+  nodes: number | null
+  nps: number | null
+  tbHits: number | null
+  elapsedMs: number
+  score: EngineScore | null
+  wdl: [number, number, number] | null
+  lines: EngineLine[]
+  error: string | null
+}
+
+export type EngineComparisonReport = {
+  fen: string
+  entries: EngineComparisonEntry[]
+  consensusBestMove: string | null
+  maxCpSpread: number | null
+  summary: string
+  studyOnlyNotice: string
+}
+
+export type SparringMoveRequest = {
+  engineId?: number | null
+  fen: string
+  history?: PositionHistory | null
+  limitStrength?: boolean
+  uciElo?: number | null
+  skillLevel?: number | null
+  timeMs?: number
+}
+
+export type SparringMoveResponse = {
+  engineName: string
+  moveUci: string
+  nextFen: string
+  appliedElo: number | null
+  appliedSkillLevel: number | null
+  elapsedMs: number
+  evalScore: EngineScore | null
+  studyOnlyNotice: string
+}
+
+export type SyzygySettings = {
+  paths: string[]
+  probeLimit: number
+  fiftyMoveRule: boolean
+}
+
+export type SyzygyPackPreset = {
+  id: string
+  label: string
+  maxPieces: number
+  approxSize: string
+  recommendedFor: string
+}
+
+export type SyzygyInventory = {
+  settings: SyzygySettings
+  validWdlFiles: number
+  validDtzFiles: number
+  invalidFiles: number
+  missingDtzCompanions: number
+  maxPiecesInstalled: number
+  piecesBreakdown: Record<string, number>
+  totalBytes: number
+  installedSignatures: string[]
+  recommendedPacks: SyzygyPackPreset[]
+  licensingNote: string
+}
+
+export type SyzygyWdl = 'win' | 'cursed_win' | 'draw' | 'blessed_loss' | 'loss' | 'unknown'
+
+export type SyzygyMoveCandidate = {
+  moveUci: string
+  wdlAfter: SyzygyWdl
+  zeroesFiftyMoveClock: boolean
+  isCheckmate: boolean
+  note: string
+}
+
+export type SyzygyProbeResult = {
+  fen: string
+  materialSignature: string
+  pieceCount: number
+  castlingRightsPresent: boolean
+  halfmoveClock: number
+  fiftyMoveRuleEnabled: boolean
+  fiftyMoveRuleApplies: boolean
+  wdl: SyzygyWdl
+  dtz: number | null
+  mateInMoves: number | null
+  localTableAvailable: boolean
+  probeSource: string
+  tbHits: number | null
+  bestMoves: SyzygyMoveCandidate[]
+  explanation: string
+}
+
+export type ExportReportRequest = {
+  reportKind:
+    | 'competitive_performance'
+    | 'openings'
+    | 'evolution'
+    | 'weaknesses'
+    | 'study_plan'
+    | 'tournament_prep'
+    | 'opponent_prep'
+  format?: 'markdown' | 'html' | 'json'
+  modality?: string | null
+  dateFrom?: string | null
+  dateTo?: string | null
+  profileId?: number | null
+  tournamentId?: number | null
+  opponentId?: number | null
+}
+
+export type ReportMetadata = {
+  reportKind: string
+  title: string
+  generatedAtIso: string
+  filtersSummary: string
+  totalGamesInScope: number
+  analyzedGamesInScope: number
+  analysisCoveragePct: number
+  methodology: string
+  dataSource: string
+  fairPlayNotice: string
+}
+
+export type GeneratedReport = {
+  metadata: ReportMetadata
+  format: string
+  suggestedFilename: string
+  mimeType: string
+  content: string
 }
 
 export function describeError(error: unknown) {

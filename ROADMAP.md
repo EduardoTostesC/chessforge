@@ -1,8 +1,8 @@
 # Roadmap — ChessForge
 
-Planejamento evolutivo do ChessForge: o que já foi entregue até a versão **0.4.0**, o que ainda falta em cada fase e a estratégia de expansão para **Mobile (Android e iOS)**.
+Planejamento evolutivo do ChessForge: o que já foi entregue até a baseline estabilizada **0.4.1**, o que ainda falta em cada fase e a estratégia de expansão para **Mobile (Android e iOS)**.
 
-Consulte [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) para o estado verificado da entrega atual e [MOBILE.md](MOBILE.md) para a arquitetura planejada da versão mobile.
+Consulte [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) para o estado verificado da entrega atual, [AUDIT_REPORT.md](AUDIT_REPORT.md) para a auditoria técnica da `0.4.1` e [MOBILE.md](MOBILE.md) para a arquitetura planejada da versão mobile.
 
 ---
 
@@ -11,13 +11,13 @@ Consulte [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) para o estado veri
 | Fase | Entrega principal | Situação atual | Versão / Marco |
 | --- | --- | --- | --- |
 | **1. Fundação** | Aplicativo local Windows, SQLite WAL, navegação, tabuleiro, PGN/FEN, análise UCI de posição e build NSIS | **Concluída** (~98%; pendente apenas validação NSIS em máquina limpa) | `v0.1.0` → `v0.4.0` |
-| **2. Importação e análise** | Sincronização Chess.com e Lichess, banco de partidas, análise lance a lance, gráficos, classificação de falhas, fila e cache | **Em andamento** (~65% entregue) | `v0.2.0` → `v0.5.0` |
-| **3. Academia** | Banco incremental de puzzles CC0, tática, cálculo, biblioteca curricular, cursos, meio-jogo, finais e exercícios das próprias partidas | **Não iniciada** (0%) | `v0.6.0` |
-| **4. Aberturas e revisão** | Explorador ECO, repertório, árvore de variantes persistente, transposições, revisão espaçada FSRS e partidas de referência | **Inicial** (~10%: exploração temporária e badges/busca ECO) | `v0.7.0` |
-| **5. Treinador adaptativo** | Diagnóstico baseado em amostras reais, recomendações explicáveis, plano de treinamento, calendário e relatórios | **Não iniciada** (0%) | `v0.8.0` |
-| **6. Ferramentas profissionais** | Banco avançado (busca posicional/FTS5/ordenação), múltiplas engines, tablebases Syzygy, preparação de torneios, backup e IA opcional | **Inicial** (~5%: busca multi-termo sem acentos e filtros básicos) | `v0.9.0` |
-| **7. Versão Mobile (Android e iOS)** | Aplicativo mobile local-first em Tauri 2 Mobile, tabuleiro e UX táteis, engine adaptada para mobile, sincronização offline e intercâmbio portátil de dados | **Planejada** (0%; núcleo domínio/Rust já desacoplado para reuso) | `v0.10.0` |
-| **8. Lançamento** | Auditoria final, qualidade, desempenho, testes em Windows 10/11 e dispositivos reais, inventário completo de licenças, assinatura de código e empacotamento | **Parcial** (~30%: CI Windows, auditorias de segurança e testes automatizados em vigor) | `v1.0.0` |
+| **2. Importação e análise** | Perfis locais, múltiplas contas, histórico pessoal completo Chess.com/Lichess, normalização de ritmos, banco com filtros/ordenação, **engine Stockfish persistente com streaming, fila persistente, cache ciente de repetição/50 lances, análise lance a lance, revisão interativa, precisão e PGN anotado** | **Concluída** (100% do escopo técnico entregue; validação manual WebView2/APIs ao vivo pendente) | `v0.2.0` → `v0.5.0` |
+| **3. Academia** | **ChessForge Academy**: importador streaming `.csv`/`.csv.zst` da base Lichess CC0, gerador de exercícios das próprias partidas (7 critérios), laboratórios (tática, cálculo sem mover peças, finais, defesa, conversão), prática vs. engine, FSRS-5 e conteúdo didático original | **Concluída** (~95%: núcleo técnico completo; biblioteca bibliográfica opcional fica na Fase 6) | `v0.6.0` |
+| **4. Aberturas e revisão** | **Opening Intelligence**: base oficial CC0 `lichess-org/chess-openings` (3.865 linhas), identificação por lances e transposições, explorador local, árvore de repertório persistente e editável com PGN aninhado `(...)`, partidas de referência e treino ativo **FSRS-5** integrado a erros reais de abertura | **Concluída** (100% do escopo técnico entregue; validação manual WebView2/Android pendente) | `v0.7.0` |
+| **5. Treinador adaptativo** | **Player Intelligence** (`cf-intel-v1`) + **ChessForge Adaptive Coach** (`cf-coach-v1`): configuração completa, alocação matemática baseada em evidências/SRS/torneio, rotinas diárias/semanais/mensais, metas configuráveis, aderência e adaptação automática | **Concluída** (100% do escopo técnico entregue; exportação PDF/CSV opcional futura) | `v0.8.0` |
+| **6. Ferramentas profissionais** | Banco profissional (posição exata, estrutura de peões, sequência de lances, SQLite FTS5, indexação incremental e paginação keyset), preparação para torneios, preparação isolada contra adversários, múltiplas engines UCI + sparring com força ajustável, tablebases Syzygy locais (WDL/DTZ/mate/50 lances), relatórios exportáveis e backup portátil criptografado (`cf-backup-v1`) | **Concluída** (~95%: núcleo competitivo completo; IA opt-in opcional permanece futura) | `v0.9.0` |
+| **7. Versão Mobile (Android e iOS)** | Aplicativo Android local-first em Tauri 2 Mobile (mesmo repositório), tabuleiro Pointer Events, navegação inferior, retratos/paisagem, `AndroidNativeLibraryBackend`, `rustls` Android, build APK `arm64-v8a` e CI `android.yml` | **Em andamento (~80% Android entregue; validação em aparelho/emulador real e iOS pendentes)** | `v0.10.0` |
+| **8. Lançamento** | Auditoria final, qualidade, acessibilidade, benchmarks 100/1k/10k, SBOM CycloneDX, guias de instalação/usuário/desenvolvedor, artefatos Windows (EXE/NSIS) + Android (APK/AAB) com SHA-256, assinatura de código e validação em hardware real | **Release Candidata `1.0.0-rc.1` pronta** (~85%; pendentes licença própria `LICENSE`, assinatura Authenticode/Android e validação presencial em Windows limpo e Android físico — ver [RELEASE_AUDIT_1.0.0-rc.1.md](RELEASE_AUDIT_1.0.0-rc.1.md)) | `1.0.0-rc.1` → `1.0.0` |
 
 ---
 
@@ -29,62 +29,63 @@ Consulte [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) para o estado veri
 - [x] Tabuleiro clássico com peças Staunton vetoriais SVG, clique, arraste na casa inteira, promoção acessível, roque, *en passant* (com anel de captura), xeque-mate, empate, inversão (`F`) e destaque de último lance.
 - [x] Importação e exportação de PGN (exigindo `SetUp "1"` com `FEN`) e FEN, com cópia rápida e proteção por `ErrorBoundary`.
 - [x] Integração local com Stockfish via UCI, validação independente em Rust (`cozy-chess`), histórico completo de lances (`position fen ... moves ...`), perfis de busca, `MultiPvTracker`, posições terminais (`mate 0`/`cp 0`) e cancelamento.
-- [x] Workflow GitHub Actions Windows x64 (`.github/workflows/windows.yml`) e empacotamento NSIS.
-- [ ] Validação manual da instalação/desinstalação NSIS e WebView2 da `v0.4.0` em máquina Windows limpa.
+- [x] Workflow GitHub Actions Windows x64 (`.github/workflows/windows.yml`) separado em compilação e empacotamento NSIS com dupla validação criptográfica (`scripts/prepare-nsis-tools.ps1`).
+- [ ] Validação manual da instalação/desinstalação NSIS e WebView2 da `v0.4.1` em máquina Windows limpa.
 
-### Fase 2 — Importação e análise *(Em andamento — foco do próximo marco `v0.5.0`)*
-- [x] Banco local de partidas (migrações v2–v4) com importação PGN em lotes via Web Worker, contagem exata em bytes UTF-8, recuperação de erros no stream e deduplicação SHA-256 preservando o PGN original.
-- [x] Sincronização pública incremental do Chess.com (cache mensal + `ETag`/`Last-Modified`) e Lichess (janela sobreposta de 7 dias + NDJSON), com pré-filtro de IDs antes do Web Worker, cooldown persistente para HTTP 429 e `SyncState::shutdown()`.
-- [x] Metadados de catálogo (ECO, ratings Elo, modalidade, controle de tempo) com backfill de PGNs locais e remotos, busca multi-termo sem acentos, filtros por origem/resultado, contagem total em snapshot transacional e exclusão em dois passos.
+### Fase 2 — Importação e análise *(Concluída — marco `v0.5.0`)*
+- [x] Banco local de partidas (migrações v2–v7) com importação PGN em lotes via Web Worker, contagem exata em bytes UTF-8, recuperação de erros no stream, deduplicação SHA-256 segura para revanches no mesmo dia preservando o PGN original e tombstones restauráveis (`deleted_game_sources`).
+- [x] Perfis locais de jogadores com vínculo persistente de múltiplas contas Chess.com e Lichess, detecção automática da cor do usuário, separação explícita entre partidas pessoais, de referência e de adversários e reconciliação automática ao alterar contas.
+- [x] Sincronização pública completa, incremental, reconciliação de partidas antigas e atualização opcional ao abrir (`sync_on_startup`), com histórico persistido (`sync_runs`), retomada de execuções interrompidas, registro de partidas rejeitadas com nova tentativa (`sync_rejected_games`) e priorização de Clássicas, Rápidas e Blitz mantendo todos os ritmos.
+- [x] Normalização transparente de modalidades (`Classical`, `Rapid`, `Blitz`, `Bullet`, `UltraBullet`, `Correspondence`, `Unknown`) e controles de tempo simples/compostos OTB (preservando valores brutos, origem e metodologia), extração de aberturas, motivos de término, URLs e relógios `[%clk ...]`.
+- [x] Filtros combináveis no catálogo (perfil, conta, propriedade, plataforma, modalidade, período, resultado absoluto e relativo ao jogador, cor, rating, abertura/ECO, adversário e status de análise), seleção múltipla para análise em lote e ordenação estável por data real da partida, rating ou importação com paginação keyset consistente.
 - [x] Painel real de **Visão geral** com resumo do estudo, distribuição do banco por origem, status do Stockfish e 5 partidas recentes em um clique.
-- [x] Evoluções da mesa de análise: barra de avaliação vertical, faixas de jogadores com peças capturadas e saldo material, seta do melhor lance/preview, marcações e setas táticas com botão direito, barra visual WDL, PVs clicáveis, análise automática opcional e **Linha de exploração** temporária não destrutiva.
-- [ ] **Engine Stockfish persistente + streaming via Tauri `Channel`:** eliminar o custo de abrir/fechar processo e recarregar NNUE a cada posição; reaproveitar tabela hash com `ucinewgame` e enviar atualizações graduais de profundidade/score/PV em tempo real.
-- [ ] **Análise lance a lance de partida completa:** fila em background cancelável e cache persistente de avaliações no SQLite (migração v5) registrando versão e parâmetros da engine.
-- [ ] **Gráfico de avaliação interativo:** curva clicável ao longo dos meios-lances destacando viradas críticas.
-- [ ] **Classificação de lances e métrica de precisão:** formalizar a fórmula em [ACCURACY_METRIC.md](ACCURACY_METRIC.md) (*Ótimo / Bom / Imprecisão / Erro / Capivarada*, tratando mates separadamente e documentando agregação e resultados incompletos).
-- [ ] **Comentários PGN e relógios (`[%clk ...]`):** exibir anotações e consumo de tempo por lance (já baixados do Lichess) na mesa de análise.
-- [ ] **Ordenação configurável no catálogo:** ordenar por data da partida (`played_on`/`played_at_ms`), rating ou data de importação.
+- [x] Evoluções da mesa de análise: barra de avaliação vertical, faixas de jogadores com peças capturadas e saldo material, seta do melhor lance/preview, marcações e setas táticas com botão direito, barra visual WDL, PVs clicáveis em modo de exploração não destrutivo, análise automática opcional e **Linha de exploração** temporária não destrutiva.
+- [x] **Engine Stockfish persistente (`EngineBackend` / `EngineSession`) + streaming via Tauri `Channel`:** processo Stockfish reutilizado entre buscas com diff de `setoption`, `ucinewgame`, detecção automática de rede NNUE, preempção interativa sobre fila de fundo, recuperação de crash/timeout e descarte de respostas obsoletas por `requestId`.
+- [x] **Análise lance a lance de partida completa e em lote (migração v7):** fila persistente no SQLite (`analysis_queue_jobs`) priorizando partidas recentes, pausa/cancelamento/retomada após reinício, limites configuráveis de recursos e cache persistente (`position_eval_cache`) sensível a repetição, regra dos 50 lances, engine, NNUE, opções, orçamento e versão da metodologia.
+- [x] **Tela de revisão completa (`GameReview.tsx`):** gráfico interativo de avaliação, navegação para momentos críticos, precisão individual e ACPL com tamanho da amostra, contagem por categoria, alternativas MultiPV exploráveis sem mutar a partida, motivos objetivos, relógios/tempo gasto (`[%clk ...]`) e exportação de PGN anotado sem substituir o original.
+- [x] **Classificação de lances e métrica de precisão (`cf-eval-v1`):** especificação formal em [ACCURACY_METRIC.md](ACCURACY_METRIC.md) inspirada na fórmula pública do Lichess, com tratamento dedicado de mates, guarda de orçamentos incompatíveis e cobertura percentual.
 
-### Fase 3 — Academia *(Planejada)*
-- [ ] Importação incremental da base aberta de puzzles do Lichess sob CC0 ([DATA_SOURCES.md](DATA_SOURCES.md)), aplicando o primeiro lance ao FEN antes da exibição.
-- [ ] Laboratório de tática com temas, filtros por dificuldade e validação de alternativas equivalentes ([TRAINING_ALGORITHM.md](TRAINING_ALGORITHM.md)).
-- [ ] Exercícios gerados automaticamente a partir de erros/capivaradas das próprias partidas analisadas na Fase 2.
-- [ ] Laboratório de cálculo (visualização sem mover peças / linhas profundas).
-- [ ] Biblioteca curricular e de referências bibliográficas (respeitando [CONTENT_POLICY.md](CONTENT_POLICY.md)), cursos estruturados, módulos de meio-jogo e finais essenciais.
+### Fase 3 — Academia *(Concluída — marco `v0.6.0`)*
+- [x] Importação streaming incremental da base aberta de puzzles do Lichess sob **CC0-1.0** ([DATA_SOURCES.md](DATA_SOURCES.md)), suportando `.csv`/`.csv.zst` (`ruzstd` MIT) via arquivo local ou subconjunto remoto limitado e aplicando obrigatoriamente `Moves[0]` ao FEN antes da exibição.
+- [x] Laboratórios completos com filtros combináveis (tema, dificuldade, fase, motivo de erro, abertura, tipo de final, prioridade e partidas próprias): **Tática**, **Cálculo sem mover peças**, **Finais**, **Defesa**, **Conversão de vantagens**, **Prática vs. Stockfish** e **Revisões espaçadas FSRS-5**.
+- [x] Gerador de exercícios das próprias partidas analisadas com os **7 critérios obrigatórios de verificação** (legalidade, qualidade Stockfish, solução relevante, alternativas equivalentes MultiPV, clareza do objetivo, valor pedagógico e aceitação automática de mates imediatos).
+- [x] Conteúdo didático original do ChessForge em português brasileiro (exercícios autorais validados por `cozy-chess` e guias de estudo em `curriculum.rs`, respeitando [CONTENT_POLICY.md](CONTENT_POLICY.md)).
+- [ ] Catálogo bibliográfico pessoal para livros comerciais de referência (metadados + notas próprias).
 
-### Fase 4 — Aberturas e revisão *(Planejada)*
-- [ ] Integração da base aberta `lichess-org/chess-openings` (nomes completos de aberturas, subvariantes e ECO em português/padrão internacional).
-- [ ] Explorador de aberturas sobre o banco local do usuário (estatísticas por lance, taxa de vitória/empate/derrota e partidas filtradas pela posição).
-- [ ] **Árvore de variantes persistente e editável** (evolução da atual Linha de exploração temporária, com promoção de variante, anotações e exportação PGN completa).
-- [ ] Repertório pessoal separado para brancas e pretas, detecção de transposições e partidas de referência.
-- [ ] Revisão espaçada com algoritmo **FSRS** (`open-spaced-repetition`).
+### Fase 4 — Aberturas e revisão *(Concluída — marco `v0.7.0`)*
+- [x] Integração verificada da base aberta oficial [`lichess-org/chess-openings`](https://github.com/lichess-org/chess-openings) (CC0-1.0, commit `48a8c0e733facfdc9a3723fe882e51ec28014074`, manifesto SHA-256 com 3.865 entradas `a.tsv`–`e.tsv`), com identificação por sequência de lances e por posição com reconhecimento de transposições e normalização legal de *en passant*.
+- [x] Explorador de aberturas interativo sobre o banco local (`src-tauri/src/openings/explorer.rs`, `OpeningIntelligence.tsx`): frequência, vitória/empate/derrota, pontuação %, IC 95% de Wilson, aviso de amostra pequena (`< 10`), precisão de abertura, perda de avaliação ($\Delta W$/CPL), ratings dos adversários separados por plataforma, separação Clássicas/Rápidas/Blitz, desvios do repertório, erros recorrentes, partidas de referência e alertas de estudo.
+- [x] **Árvore de variantes persistente e editável** (migração SQLite v9, `repertoire.rs`): grafo dirigido acíclico que converge transposições sem duplicar subárvores, adicionar/remover variantes com poda segura preservando nós compartilhados, promover variante à linha principal, comentários e marcações no tabuleiro, lances preferidos, vínculo de partidas de referência e importação/exportação PGN com variantes aninhadas `(...)`.
+- [x] Repertório pessoal separado para brancas e pretas com regra explícita de equivalência posicional distinta do cache completo da engine (`DATABASE_SCHEMA.md`, `DATA_SOURCES.md`).
+- [x] Revisão espaçada ativa no tabuleiro com algoritmo **FSRS-5** (`src-tauri/src/openings/fsrs.rs`, `fsrs-5-v1`), validação de alternativas equivalentes, histórico completo (`srs_review_logs`) e integração automática com erros reais de abertura das partidas analisadas.
 
-### Fase 5 — Treinador adaptativo *(Planejada)*
-- [ ] Perfil enxadrístico e diagnóstico apoiados em amostras reais das partidas e exercícios do usuário, sempre informando tamanho de amostra, origem e incerteza.
-- [ ] Recomendações explicáveis (cada sugestão justifica seu critério com base nos dados reais).
-- [ ] Plano de treinamento adaptável ao tempo disponível, calendário de estudo e relatórios periódicos de evolução.
+### Fase 5 — Treinador adaptativo *(Concluída — marco `v0.8.0`)*
+- [x] **ChessForge Player Intelligence (`cf-intel-v1`, migração v8):** extração de características (`features.rs`), detecção verificável de motivos táticos (`tactics.rs`), classificação multi-rótulo em 19 padrões com confiança e evidência (`classifier.rs`), agregação com cobertura/incerteza/IC 95% de Wilson/evolução longitudinal e separação estrita de ratings entre plataformas (`aggregator.rs`), prioridades explicáveis com encolhimento de amostra pequena (`recommender.rs`) e dashboard interativo com drill-down direto para as posições associadas (`PlayerIntelligence.tsx`).
+- [x] **ChessForge Adaptive Coach (`cf-coach-v1`, migração v10):** configuração de tempo diário, dias de treino, modalidade competitiva, objetivo (sem prometer ganhos específicos de rating), próximo torneio, preferências por pilar e metas semanais; alocação adaptativa por recorrência, gravidade, confiança e backlog FSRS-5; rotinas diárias, semanais e marcos mensais; adaptação automática após novas partidas/erros/revisões; registro de sessões e relatório de aderência (`AdaptiveCoachView.tsx`).
 
-### Fase 6 — Ferramentas profissionais *(Planejada)*
-- [ ] Banco avançado com busca por posição exata (hash Zobrist), busca por estrutura de peões e índice FTS5 para bases com dezenas de milhares de partidas.
-- [ ] Suporte a múltiplas engines UCI configuráveis (comparação de avaliações e modo *jogar contra engines* com força ajustável).
-- [ ] Consulta local a tablebases Syzygy (finais com até 5–7 peças).
-- [ ] Preparação para torneios e análise de oponentes (relatório de repertório e tendências a partir do banco local).
-- [ ] Backup e restauração verificados do banco `chessforge.sqlite3` e política de tombstones opcional para exclusões sincronizadas.
-- [ ] Assistência por IA opcional (opt-in explícito, preservando 100% do uso offline das rotinas principais).
+### Fase 6 — Ferramentas profissionais *(Concluída — marco `v0.9.0`)*
+- [x] **Banco profissional (`pro_db.rs`, migração v11):** busca por posição exata (hash 64 bits + verificação completa de `pos_key` contra colisões), busca por estrutura de peões (`pawn_hash` + `pawn_key` exato), busca por sequência de lances (SAN/UCI, prefixo e subsequência), busca por abertura/ECO, busca textual indexada via **SQLite FTS5** (`unicode61 remove_diacritics 2`), filtros jogador/cor/modalidade/data/rating, indexação incremental, paginação por cursor e benchmark real com 1.500 partidas / 16.500 posições.
+- [x] **Preparação para torneios (`tournaments.rs`):** cadastro de torneio (data, modalidade, objetivos, rodadas, tempo diário), geração automática de plano pré-torneio em 6 frentes (repertório, erros recorrentes, cálculo, finais, gestão de tempo e revisão pós-rodada), checklist de acompanhamento e registro pós-rodada.
+- [x] **Preparação contra adversários (`opponents.rs`):** importação de partidas públicas forçadas como `ownership = 'opponent'` (100% isoladas das estatísticas pessoais), relatório por cor/modalidade, frequência de variantes (base CC0 + transposições), desvios recorrentes, padrões observáveis, evidências, IC 95% de Wilson, aviso de amostra pequena e política explícita de incerteza.
+- [x] **Múltiplas engines UCI e sparring (`engines_hub.rs`):** cadastro de múltiplos motores UCI no Windows com perfis de recursos (`leve`/`equilibrado`/`profundo`), comparação lado a lado de análises (consenso vs. dispersão em cp) e prática posicional com força ajustável (`UCI_LimitStrength`, `UCI_Elo`, `Skill Level`).
+- [x] **Tablebases Syzygy locais (`syzygy.rs`):** inspeção e validação por magic bytes (`.rtbw`/`.rtbz`), seleção de conjuntos compactos (3–4 ~70 MB, 3–5 ~1 GiB, 6 peças ou 7 peças seletivo — nunca exigindo download completo de 7 peças), consulta via UCI `SyzygyPath` + oráculo exato de finais elementares diferenciando WDL, DTZ, mate e regra FIDE dos 50 lances (`CursedWin`/`BlessedLoss`), preservando 0 dependências GPLv3 no binário.
+- [x] **Relatórios competitivos exportáveis (`reports.rs`):** 7 tipos (desempenho, aberturas, evolução, fraquezas, plano de estudo, torneio e adversário) em Markdown, HTML e JSON com data, filtros, cobertura de análise, metodologia, fonte dos dados e aviso explícito de uso exclusivo para estudo/preparação prévia.
+- [x] Backup e restauração verificados do banco local (`cf-backup-v1` com snapshot SQLite Online Backup API, SHA-256, criptografia opcional Argon2id + XChaCha20-Poly1305, modos `import`/`merge`/`restore`, confirmação explícita e recuperação `.pre-restore.bak`; [BACKUP_FORMAT.md](BACKUP_FORMAT.md)).
+- [ ] Assistência por IA opcional (opt-in explícito futuro, preservando 100% do uso offline das rotinas principais).
 
-### Fase 7 — Versão Mobile (Android e iOS) *(Nova fase planejada — detalhes em [MOBILE.md](MOBILE.md))*
-- [ ] **Base compartilhada Tauri 2 Mobile:** inicializar alvos `android` e `ios` reaproveitando `src/domain`, componentes React responsivos e o backend Rust/SQLite (`persistence.rs`, `catalog.rs`, `online/*`), desacoplando adaptadores específicos de plataforma (`desktop.ts` → `platform.ts`).
-- [ ] **Interface e tabuleiro mobile-first:** navegação inferior (*bottom bar*), modo retrato e paisagem, interação tátil nativa via *Pointer Events* (arraste fluido e toque-para-mover), promoção em menu tátil, barra de avaliação horizontal compacta e histórico em faixa deslizante ou gaveta inferior.
-- [ ] **Motor de análise para dispositivos móveis:** adaptar a análise local às restrições do Android (W^X/SELinux) e iOS (proibição de `fork`/`exec` de binários externos), avaliando integração de Stockfish como biblioteca nativa (Android NDK / XCFramework iOS) ou WebAssembly (`stockfish.wasm` em Web Worker) com perfis econômicos de CPU, RAM e bateria e total conformidade GPLv3.
-- [ ] **Fluxo offline de treino e estudo em trânsito:** priorizar revisão de partidas, banco local, sincronização Chess.com/Lichess, importação via *Share Sheet* do sistema operacional, laboratório de tática e revisão espaçada FSRS offline.
-- [ ] **Portabilidade Desktop ↔ Mobile sem nuvem obrigatória:** exportação e importação de pacotes locais (PGN/repertório/backup SQLite) e, opcionalmente no futuro, sincronização criptografada de ponta a ponta ou via rede local (LAN).
-- [ ] **Pipelines e testes mobile:** build Android (`APK`/`AAB`) e iOS (`IPA`), testes de usabilidade tátil em emuladores e aparelhos reais e gestão térmica/memória.
+### Fase 7 — Versão Mobile (Android e iOS) *(Android implementado — validação em dispositivo físico e iOS pendentes; detalhes em [MOBILE.md](MOBILE.md) e [BUILD_ANDROID.md](BUILD_ANDROID.md))*
+- [x] **Base compartilhada Tauri 2 Mobile:** projeto Android inicializado (`src-tauri/gen/android`), `[lib] crate-type = ["staticlib", "cdylib", "rlib"]`, `#[cfg_attr(mobile, tauri::mobile_entry_point)]`, configurações separadas (`tauri.windows.conf.json` / `tauri.android.conf.json` preservando `app.chessforge.desktop`), adaptador `platform.ts` e `reqwest` com `rustls` no alvo Android.
+- [x] **Interface e tabuleiro mobile-first:** navegação inferior (`MobileBottomNav`), modo retrato e paisagem, `Board.tsx` migrado para *Pointer Events* (arraste com dedo, toque-para-mover e `pointercancel`), promoção tátil, barra de avaliação horizontal no retrato, safe areas, suporte ao botão Voltar (`popstate`) e indicador offline.
+- [x] **Motor de análise mobile e gestão de ciclo de vida:** `AndroidNativeLibraryBackend` (`libstockfish.so` compatível com W^X/SELinux), perfis `Econômico`/`Equilibrado`/`Profundo`, pausa automática em segundo plano (`visibilitychange`) e redução térmica/bateria (`MobileThermalController`).
+- [x] **Build APK `arm64-v8a` e CI Android:** `BUILD_ANDROID.md`, assinatura de release por variáveis de ambiente (sem versionar segredos), geração real de APK `arm64-v8a` e workflow `.github/workflows/android.yml`.
+- [x] **Backup portátil criptografado Windows ↔ Android (`cf-backup-v1`):** transporte local-first de todos os 12 domínios sem servidor obrigatório ([BACKUP_FORMAT.md](BACKUP_FORMAT.md)).
+- [ ] **Validação em emulador/dispositivo físico Android real**, empacotamento opcional de `libstockfish.so` com pacote GPLv3 correspondente, suporte iOS (`tauri ios`) e sincronização LAN P2P / nuvem E2EE *opt-in* futura.
 
-### Fase 8 — Lançamento *(Planejada)*
-- [ ] Auditoria completa de segurança, privacidade, acessibilidade (WCAG AA) e desempenho (startup, uso de RAM e bancos grandes).
-- [ ] Testes ponta a ponta em ambiente real (Windows 10/11 limpo com WebView2 + dispositivos reais Android/iOS).
-- [ ] Inventário completo e automatizado de licenças transitivas (Rust + Node) incluído na distribuição.
-- [ ] Assinatura de código (Authenticode no Windows para reduzir alertas do SmartScreen; assinatura oficial Google Play / Apple Developer no Mobile) e empacotamento final de produção.
+### Fase 8 — Lançamento *(Release Candidata `1.0.0-rc.1` pronta — critérios de Go/No-Go em [RELEASE_AUDIT_1.0.0-rc.1.md](RELEASE_AUDIT_1.0.0-rc.1.md))*
+- [x] Auditoria completa de segurança, privacidade, acessibilidade básica (`tests/release-audit.spec.ts`), desempenho e benchmarks reais de 100 / 1.000 / 10.000 partidas (`--release`), Stockfish 19 oficial e startup/memória nativos Windows.
+- [x] Inventário completo e SBOM CycloneDX 1.5 automatizado (`scripts/generate-sbom.mjs` → `sbom/chessforge-sbom.cdx.json`, 659 componentes, 0 GPL/AGPL) + guias ([INSTALL.md](INSTALL.md), [USER_GUIDE.md](USER_GUIDE.md), [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md), [CHANGELOG.md](CHANGELOG.md)).
+- [x] Compilação e SHA-256 de todos os artefatos `1.0.0-rc.1`: `chessforge.exe`, instalador NSIS, APK Android `arm64-v8a` e AAB Android `arm64-v8a`.
+- [ ] Licença própria (`LICENSE`) na raiz do repositório, validação presencial em Windows 10/11 limpo e aparelho Android físico real, assinatura de código Authenticode/Google Play e autorização explícita para publicação da tag `v1.0.0`.
 
 ---
 
@@ -109,8 +110,8 @@ flowchart LR
 
 ---
 
-## Resumo objetivo: o que falta para o próximo salto imediato (`v0.5.0`)
+## Resumo objetivo: próximos passos imediatos (`v0.9.0` / `v0.10.0`)
 
-1. **Refatorar `src-tauri/src/engine.rs` para Stockfish persistente** com streaming incremental via Tauri `Channel` (resolve o custo de spawn por posição da análise automática e desbloqueia análise de partidas inteiras).
-2. **Implementar a análise lance a lance** com fila em background, cache SQLite v5, gráfico de avaliação, classificação de lances e especificação formal em [ACCURACY_METRIC.md](ACCURACY_METRIC.md).
-3. **Preparar a camada `src/infrastructure/` e o `Board.tsx` (`Pointer Events`) para serem agnósticos de plataforma**, facilitando a entrada limpa da Fase 7 (Mobile) sem retrabalho no núcleo.
+1. **Fase 7 — Versão Mobile (Android APK):** inicializar alvo Tauri 2 Android reaproveitando todo o núcleo Rust/SQLite (`openings`, `academy`, `coach`, `intelligence`, `catalog`, `online`), implementar `EngineBackend` mobile (NDK/JNI) e adaptar `Board.tsx` para *Pointer Events* táteis.
+2. **Fase 6 — Ferramentas profissionais:** busca posicional (hash Zobrist) + FTS5 para grandes bancos, suporte a múltiplas engines UCI, tablebases Syzygy e backup/restauração verificados.
+3. **Fase 8 — Lançamento v1.0.0:** definição da licença própria do projeto, validação em máquina Windows limpa e dispositivos Android reais e assinatura de código.

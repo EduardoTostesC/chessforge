@@ -1,0 +1,1259 @@
+pub mod academy;
+pub mod analysis;
+pub mod backup;
+pub mod catalog;
+pub mod coach;
+pub mod engine;
+pub mod engines_hub;
+pub mod intelligence;
+pub mod normalization;
+pub mod online;
+pub mod openings;
+pub mod opponents;
+pub mod persistence;
+pub mod pro_db;
+pub mod profiles;
+pub mod reports;
+pub mod syzygy;
+pub mod tournaments;
+
+use std::{
+    path::PathBuf,
+    sync::atomic::{AtomicBool, Ordering},
+};
+use tauri::{AppHandle, Manager, State};
+
+pub type AppResult<T> = Result<T, String>;
+
+pub(crate) async fn background<T, F>(work: F) -> AppResult<T>
+where
+    T: Send + 'static,
+    F: FnOnce() -> AppResult<T> + Send + 'static,
+{
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|_| "Não foi possível concluir a operação local.".to_string())?
+}
+
+fn database(app: &AppHandle) -> AppResult<PathBuf> {
+    let folder = app
+        .path()
+        .app_local_data_dir()
+        .map_err(|error| format!("Pasta de dados indisponível: {error}"))?;
+    Ok(folder.join("chessforge.sqlite3"))
+}
+
+#[tauri::command]
+async fn load_local(app: AppHandle) -> AppResult<persistence::LocalData> {
+    let path = database(&app)?;
+    background(move || persistence::load(&path)).await
+}
+
+#[tauri::command]
+async fn save_workspace(app: AppHandle, workspace: persistence::Workspace) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || persistence::save_workspace(&path, &workspace)).await
+}
+
+#[tauri::command]
+async fn import_catalog_games(
+    app: AppHandle,
+    games: Vec<catalog::GameInput>,
+) -> AppResult<catalog::ImportCounts> {
+    let path = database(&app)?;
+    background(move || catalog::import(&path, games)).await
+}
+
+#[tauri::command]
+async fn list_catalog_games(
+    app: AppHandle,
+    query: catalog::GameQuery,
+) -> AppResult<catalog::GamePage> {
+    let path = database(&app)?;
+    background(move || catalog::list(&path, query)).await
+}
+
+#[tauri::command]
+async fn load_catalog_game(app: AppHandle, id: i64) -> AppResult<String> {
+    let path = database(&app)?;
+    background(move || catalog::game_pgn(&path, id)).await
+}
+
+#[tauri::command]
+async fn delete_catalog_game(app: AppHandle, id: i64) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || catalog::delete_game(&path, id)).await
+}
+
+#[tauri::command]
+async fn load_studio_overview(app: AppHandle) -> AppResult<catalog::StudioOverview> {
+    let path = database(&app)?;
+    background(move || catalog::overview(&path)).await
+}
+
+#[tauri::command]
+async fn list_player_profiles(app: AppHandle) -> AppResult<Vec<profiles::PlayerProfile>> {
+    let path = database(&app)?;
+    background(move || profiles::list_profiles(&path)).await
+}
+
+#[tauri::command]
+async fn save_player_profile(
+    app: AppHandle,
+    profile: profiles::ProfileInput,
+) -> AppResult<profiles::PlayerProfile> {
+    let path = database(&app)?;
+    background(move || profiles::save_profile(&path, profile)).await
+}
+
+#[tauri::command]
+async fn delete_player_profile(app: AppHandle, id: i64) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || profiles::delete_profile(&path, id)).await
+}
+
+#[tauri::command]
+async fn upsert_player_account(
+    app: AppHandle,
+    account: profiles::AccountInput,
+) -> AppResult<profiles::PlayerAccount> {
+    let path = database(&app)?;
+    background(move || profiles::upsert_account(&path, account)).await
+}
+
+#[tauri::command]
+async fn delete_player_account(app: AppHandle, id: i64) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || profiles::delete_account(&path, id)).await
+}
+
+#[tauri::command]
+async fn set_game_ownership(
+    app: AppHandle,
+    game_id: i64,
+    ownership: profiles::GameOwnership,
+    profile_id: Option<i64>,
+    player_color: Option<profiles::PlayerColor>,
+) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || {
+        profiles::set_game_ownership(&path, game_id, ownership, profile_id, player_color)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn sync_public_games(
+    app: AppHandle,
+    state: State<'_, online::SyncState>,
+    request: online::SyncRequest,
+    updates: tauri::ipc::Channel<online::Update>,
+) -> AppResult<online::SyncReport> {
+    let path = database(&app)?;
+    state.sync(path, request, updates).await
+}
+
+#[tauri::command]
+fn validate_sync_batch(
+    state: State<'_, online::SyncState>,
+    run: u32,
+    batch: u32,
+    rows: Vec<Option<catalog::GameInput>>,
+) -> AppResult<()> {
+    state.validated(run, batch, rows)
+}
+
+#[tauri::command]
+fn cancel_public_sync(state: State<'_, online::SyncState>, run: u32) {
+    state.cancel(run);
+}
+
+#[tauri::command]
+async fn list_sync_runs(
+    app: AppHandle,
+    limit: Option<usize>,
+) -> AppResult<Vec<online::storage::SyncRunRecord>> {
+    let path = database(&app)?;
+    background(move || online::storage::list_sync_runs(&path, limit.unwrap_or(20))).await
+}
+
+#[tauri::command]
+async fn list_rejected_sync_games(
+    app: AppHandle,
+    limit: Option<usize>,
+) -> AppResult<Vec<online::storage::RejectedSyncGame>> {
+    let path = database(&app)?;
+    background(move || online::storage::list_rejected_games(&path, limit.unwrap_or(50))).await
+}
+
+#[tauri::command]
+async fn retry_rejected_sync_game(
+    app: AppHandle,
+    id: i64,
+    game: Option<catalog::GameInput>,
+) -> AppResult<bool> {
+    let path = database(&app)?;
+    background(move || online::retry_rejected_game(&path, id, game)).await
+}
+
+#[tauri::command]
+async fn dismiss_rejected_sync_game(app: AppHandle, id: i64) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || online::storage::resolve_rejected_game(&path, id)).await
+}
+
+#[tauri::command]
+async fn list_deleted_tombstones(
+    app: AppHandle,
+    limit: Option<usize>,
+) -> AppResult<Vec<catalog::DeletedTombstone>> {
+    let path = database(&app)?;
+    background(move || catalog::list_deleted_tombstones(&path, limit.unwrap_or(50))).await
+}
+
+#[tauri::command]
+async fn restore_deleted_tombstone(
+    app: AppHandle,
+    platform: String,
+    external_id: String,
+    game: Option<catalog::GameInput>,
+) -> AppResult<bool> {
+    let path = database(&app)?;
+    background(move || catalog::restore_deleted_tombstone(&path, &platform, &external_id, game))
+        .await
+}
+
+#[tauri::command]
+async fn save_settings(app: AppHandle, settings: persistence::Settings) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || {
+        if let Some(engine_path) = &settings.engine_path {
+            engine::check_executable(engine_path)?;
+        }
+        persistence::save_settings(&path, &settings)
+    })
+    .await
+}
+
+// Cada argumento corresponde a um campo explícito do contrato IPC enviado pela interface.
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+async fn analyze_position(
+    app: AppHandle,
+    state: State<'_, engine::EngineSlot>,
+    fen: String,
+    options: engine::Options,
+    history: Option<engine::PositionHistory>,
+    request_id: Option<u64>,
+    new_game: Option<bool>,
+    updates: tauri::ipc::Channel<engine::AnalysisStreamEvent>,
+) -> AppResult<engine::Analysis> {
+    let path = database(&app)?;
+    let engine_slot = state.inner().clone();
+    background(move || {
+        let cfg = persistence::settings(&path)?;
+        let executable = cfg
+            .engine_path
+            .ok_or("Selecione o executável do Stockfish em Configurações.")?;
+        let mut bounded = options;
+        bounded.threads = bounded.threads.min(cfg.analysis_threads.max(1));
+        bounded.hash_mb = bounded.hash_mb.min(cfg.analysis_hash_mb.max(16));
+        let callback = Box::new(move |event: engine::AnalysisStreamEvent| {
+            let _ = updates.send(event);
+        }) as Box<dyn FnMut(engine::AnalysisStreamEvent) + Send>;
+        engine_slot.search(engine::SearchRequest {
+            request_id,
+            executable,
+            fen,
+            history,
+            options: bounded,
+            priority: engine::SearchPriority::Interactive,
+            new_game: new_game.unwrap_or(false),
+            external_cancel: None,
+            on_event: Some(callback),
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+fn cancel_analysis(state: State<'_, engine::EngineSlot>, request_id: Option<u64>) {
+    state.cancel_request(request_id);
+}
+
+#[tauri::command]
+fn engine_status(state: State<'_, engine::EngineSlot>) -> engine::EngineStatusSnapshot {
+    state.status()
+}
+
+#[tauri::command]
+async fn load_game_analysis(
+    app: AppHandle,
+    game_id: i64,
+) -> AppResult<Option<analysis::cache::GameAnalysisDetail>> {
+    let path = database(&app)?;
+    background(move || analysis::cache::load_game_analysis(&path, game_id)).await
+}
+
+#[tauri::command]
+async fn export_annotated_pgn(app: AppHandle, game_id: i64) -> AppResult<String> {
+    let path = database(&app)?;
+    background(move || {
+        let detail = analysis::cache::load_game_analysis(&path, game_id)?
+            .ok_or("Esta partida ainda não possui análise salva para exportação anotada.")?;
+        Ok(analysis::pgn_export::export_annotated_pgn(&detail))
+    })
+    .await
+}
+
+#[tauri::command]
+async fn enqueue_analysis_games(
+    app: AppHandle,
+    queue: State<'_, analysis::AnalysisQueueState>,
+    request: analysis::EnqueueAnalysisRequest,
+) -> AppResult<usize> {
+    let path = database(&app)?;
+    let queue_state = queue.inner().clone();
+    background(move || queue_state.enqueue(&path, request)).await
+}
+
+#[tauri::command]
+async fn enqueue_unanalyzed_games(
+    app: AppHandle,
+    queue: State<'_, analysis::AnalysisQueueState>,
+    profile_name: String,
+    options: engine::Options,
+    limit: Option<usize>,
+) -> AppResult<usize> {
+    let path = database(&app)?;
+    let queue_state = queue.inner().clone();
+    background(move || {
+        queue_state.enqueue_unanalyzed(&path, &profile_name, options, limit.unwrap_or(100))
+    })
+    .await
+}
+
+#[tauri::command]
+async fn get_analysis_queue(
+    app: AppHandle,
+    queue: State<'_, analysis::AnalysisQueueState>,
+) -> AppResult<analysis::QueueSnapshot> {
+    let path = database(&app)?;
+    let queue_state = queue.inner().clone();
+    background(move || queue_state.snapshot(&path)).await
+}
+
+#[tauri::command]
+async fn pause_analysis_queue(
+    app: AppHandle,
+    queue: State<'_, analysis::AnalysisQueueState>,
+) -> AppResult<()> {
+    let path = database(&app)?;
+    let queue_state = queue.inner().clone();
+    background(move || queue_state.pause(&path)).await
+}
+
+#[tauri::command]
+async fn resume_analysis_queue(
+    app: AppHandle,
+    queue: State<'_, analysis::AnalysisQueueState>,
+) -> AppResult<()> {
+    let path = database(&app)?;
+    let queue_state = queue.inner().clone();
+    background(move || queue_state.resume(&path)).await
+}
+
+#[tauri::command]
+async fn cancel_analysis_job(
+    app: AppHandle,
+    queue: State<'_, analysis::AnalysisQueueState>,
+    job_id: i64,
+) -> AppResult<()> {
+    let path = database(&app)?;
+    let queue_state = queue.inner().clone();
+    background(move || queue_state.cancel_job(&path, job_id)).await
+}
+
+#[tauri::command]
+async fn cancel_all_analysis_jobs(
+    app: AppHandle,
+    queue: State<'_, analysis::AnalysisQueueState>,
+) -> AppResult<usize> {
+    let path = database(&app)?;
+    let queue_state = queue.inner().clone();
+    background(move || queue_state.cancel_all(&path)).await
+}
+
+#[tauri::command]
+async fn clear_finished_analysis_jobs(
+    app: AppHandle,
+    queue: State<'_, analysis::AnalysisQueueState>,
+) -> AppResult<usize> {
+    let path = database(&app)?;
+    let queue_state = queue.inner().clone();
+    background(move || queue_state.clear_finished(&path)).await
+}
+
+#[tauri::command]
+async fn clear_position_eval_cache(app: AppHandle) -> AppResult<u64> {
+    let path = database(&app)?;
+    background(move || analysis::cache::clear_eval_cache(&path)).await
+}
+
+#[tauri::command]
+async fn load_player_intelligence(
+    app: AppHandle,
+    query: intelligence::aggregator::IntelligenceQuery,
+) -> AppResult<intelligence::recommender::PlayerIntelligenceReport> {
+    let path = database(&app)?;
+    background(move || intelligence::generate_report(&path, &query)).await
+}
+
+#[tauri::command]
+async fn reindex_player_intelligence(app: AppHandle) -> AppResult<usize> {
+    let path = database(&app)?;
+    background(move || intelligence::indexer::ensure_all_analyzed_games_indexed(&path)).await
+}
+
+#[tauri::command]
+fn get_opening_dataset_metadata() -> openings::book::OpeningDatasetMetadata {
+    openings::book::opening_book().metadata()
+}
+
+#[tauri::command]
+async fn explore_opening(
+    app: AppHandle,
+    query: openings::explorer::OpeningExplorerQuery,
+) -> AppResult<openings::explorer::OpeningExplorerResult> {
+    let path = database(&app)?;
+    background(move || openings::explorer::explore_opening_position(&path, &query)).await
+}
+
+#[tauri::command]
+async fn list_repertoires(
+    app: AppHandle,
+) -> AppResult<Vec<openings::repertoire::RepertoireSummary>> {
+    let path = database(&app)?;
+    background(move || openings::repertoire::list_repertoires(&path)).await
+}
+
+#[tauri::command]
+async fn save_repertoire(
+    app: AppHandle,
+    input: openings::repertoire::RepertoireInput,
+) -> AppResult<openings::repertoire::RepertoireSummary> {
+    let path = database(&app)?;
+    background(move || openings::repertoire::save_repertoire(&path, input)).await
+}
+
+#[tauri::command]
+async fn delete_repertoire(app: AppHandle, id: i64) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || openings::repertoire::delete_repertoire(&path, id)).await
+}
+
+#[tauri::command]
+async fn load_repertoire_tree(
+    app: AppHandle,
+    repertoire_id: i64,
+) -> AppResult<openings::repertoire::RepertoireTree> {
+    let path = database(&app)?;
+    background(move || openings::repertoire::load_repertoire_tree(&path, repertoire_id)).await
+}
+
+#[tauri::command]
+async fn add_repertoire_move(
+    app: AppHandle,
+    request: openings::repertoire::AddMoveRequest,
+) -> AppResult<openings::repertoire::RepertoireEdge> {
+    let path = database(&app)?;
+    background(move || openings::repertoire::add_repertoire_move(&path, request)).await
+}
+
+#[tauri::command]
+async fn remove_repertoire_edge(app: AppHandle, repertoire_id: i64, edge_id: i64) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || openings::repertoire::remove_repertoire_edge(&path, repertoire_id, edge_id))
+        .await
+}
+
+#[tauri::command]
+async fn promote_repertoire_edge(
+    app: AppHandle,
+    repertoire_id: i64,
+    edge_id: i64,
+) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || openings::repertoire::promote_repertoire_edge(&path, repertoire_id, edge_id))
+        .await
+}
+
+#[tauri::command]
+async fn update_repertoire_edge(
+    app: AppHandle,
+    repertoire_id: i64,
+    edge_id: i64,
+    comment: String,
+    nag: String,
+    is_preferred: bool,
+) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || {
+        openings::repertoire::update_repertoire_edge(
+            &path,
+            repertoire_id,
+            edge_id,
+            &comment,
+            &nag,
+            is_preferred,
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+async fn update_repertoire_node(
+    app: AppHandle,
+    repertoire_id: i64,
+    pos_key: String,
+    comment: String,
+    markings: Vec<openings::repertoire::BoardMarking>,
+) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || {
+        openings::repertoire::update_repertoire_node(
+            &path,
+            repertoire_id,
+            &pos_key,
+            &comment,
+            &markings,
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+async fn link_repertoire_reference_game(
+    app: AppHandle,
+    repertoire_id: i64,
+    pos_key: String,
+    game_id: i64,
+    note: String,
+) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || {
+        openings::repertoire::link_reference_game(&path, repertoire_id, &pos_key, game_id, &note)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn unlink_repertoire_reference_game(
+    app: AppHandle,
+    repertoire_id: i64,
+    pos_key: String,
+    game_id: i64,
+) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || {
+        openings::repertoire::unlink_reference_game(&path, repertoire_id, &pos_key, game_id)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn import_repertoire_pgn(
+    app: AppHandle,
+    repertoire_id: i64,
+    pgn: String,
+) -> AppResult<openings::repertoire::RepertoireImportReport> {
+    let path = database(&app)?;
+    background(move || openings::repertoire::import_pgn_into_repertoire(&path, repertoire_id, &pgn))
+        .await
+}
+
+#[tauri::command]
+async fn export_repertoire_pgn(app: AppHandle, repertoire_id: i64) -> AppResult<String> {
+    let path = database(&app)?;
+    background(move || openings::repertoire::export_repertoire_pgn(&path, repertoire_id)).await
+}
+
+#[tauri::command]
+async fn sync_srs_training_cards(
+    app: AppHandle,
+    repertoire_id: Option<i64>,
+    profile_id: Option<i64>,
+) -> AppResult<openings::training::SrsSyncCounts> {
+    let path = database(&app)?;
+    background(move || {
+        let rep_synced = match repertoire_id {
+            Some(rid) => openings::training::sync_repertoire_srs_cards(&path, rid)?,
+            None => 0,
+        };
+        let _ = openings::explorer::ensure_games_opening_indexed(&path);
+        let err_synced = openings::training::sync_opening_error_srs_cards(&path, profile_id)?;
+        Ok(openings::training::SrsSyncCounts {
+            repertoire_cards_synced: rep_synced,
+            opening_error_cards_synced: err_synced,
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+async fn list_srs_deck(
+    app: AppHandle,
+    repertoire_id: Option<i64>,
+    source_kind: Option<String>,
+    include_upcoming: Option<bool>,
+) -> AppResult<openings::training::SrsDeckSummary> {
+    let path = database(&app)?;
+    background(move || {
+        openings::training::list_srs_deck(
+            &path,
+            repertoire_id,
+            source_kind.as_deref(),
+            include_upcoming.unwrap_or(false),
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+async fn submit_srs_review(
+    app: AppHandle,
+    request: openings::training::SubmitSrsReviewRequest,
+) -> AppResult<openings::training::SubmitSrsReviewResult> {
+    let path = database(&app)?;
+    background(move || openings::training::submit_srs_review(&path, request)).await
+}
+
+#[tauri::command]
+async fn get_academy_overview(app: AppHandle) -> AppResult<academy::evaluator::AcademyOverview> {
+    let path = database(&app)?;
+    background(move || academy::evaluator::get_academy_overview(&path)).await
+}
+
+#[tauri::command]
+async fn list_academy_exercises(
+    app: AppHandle,
+    query: Option<academy::evaluator::AcademyQuery>,
+) -> AppResult<Vec<academy::AcademyExercise>> {
+    let path = database(&app)?;
+    let q = query.unwrap_or_default();
+    background(move || academy::evaluator::list_academy_exercises(&path, &q)).await
+}
+
+#[tauri::command]
+async fn import_lichess_puzzles_file(
+    app: AppHandle,
+    file_path: String,
+    filter: Option<academy::lichess_import::LichessImportFilter>,
+) -> AppResult<academy::lichess_import::LichessImportReport> {
+    let path = database(&app)?;
+    let f = filter.unwrap_or_default();
+    background(move || {
+        academy::lichess_import::import_lichess_puzzles_file(&path, &PathBuf::from(file_path), &f)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn import_lichess_puzzles_subset(
+    app: AppHandle,
+    filter: Option<academy::lichess_import::LichessImportFilter>,
+) -> AppResult<academy::lichess_import::LichessImportReport> {
+    let path = database(&app)?;
+    let f = filter.unwrap_or_default();
+    academy::lichess_import::import_lichess_puzzles_subset(&path, f).await
+}
+
+#[tauri::command]
+async fn generate_own_game_exercises(
+    app: AppHandle,
+    max_exercises: Option<usize>,
+) -> AppResult<academy::generator::ExerciseGenerationAudit> {
+    let path = database(&app)?;
+    let max_ex = max_exercises.unwrap_or(100);
+    background(move || academy::generator::generate_own_game_exercises(&path, max_ex)).await
+}
+
+#[tauri::command]
+async fn evaluate_academy_attempt(
+    app: AppHandle,
+    request: academy::evaluator::EvaluateAttemptRequest,
+) -> AppResult<academy::evaluator::EvaluateAttemptResult> {
+    let path = database(&app)?;
+    background(move || academy::evaluator::evaluate_exercise_attempt(&path, request)).await
+}
+
+#[tauri::command]
+async fn play_engine_practice_move(
+    app: AppHandle,
+    slot: State<'_, engine::EngineSlot>,
+    request: academy::evaluator::EnginePracticeMoveRequest,
+) -> AppResult<academy::evaluator::EnginePracticeMoveResponse> {
+    let path = database(&app)?;
+    let slot_clone = slot.inner().clone();
+    background(move || academy::evaluator::play_engine_practice_move(&path, &slot_clone, request))
+        .await
+}
+
+#[tauri::command]
+async fn get_coach_profile(app: AppHandle) -> AppResult<coach::CoachProfile> {
+    let path = database(&app)?;
+    background(move || coach::get_coach_profile(&path)).await
+}
+
+#[tauri::command]
+async fn save_coach_profile(
+    app: AppHandle,
+    profile: coach::CoachProfile,
+) -> AppResult<coach::AdaptiveCoachPlan> {
+    let path = database(&app)?;
+    background(move || coach::save_coach_profile(&path, profile)).await
+}
+
+#[tauri::command]
+async fn generate_adaptive_coach_plan(
+    app: AppHandle,
+    trigger_reason: Option<String>,
+) -> AppResult<coach::AdaptiveCoachPlan> {
+    let path = database(&app)?;
+    let reason = trigger_reason.unwrap_or_else(|| "manual_recalculate".into());
+    background(move || coach::generate_adaptive_plan(&path, &reason)).await
+}
+
+#[tauri::command]
+async fn get_coach_report(app: AppHandle) -> AppResult<coach::CoachEvolutionReport> {
+    let path = database(&app)?;
+    background(move || coach::get_coach_report(&path)).await
+}
+
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlatformInfo {
+    pub os: &'static str,
+    pub is_mobile: bool,
+    pub is_android: bool,
+    pub is_windows: bool,
+    pub supports_external_engine_exe: bool,
+    pub supports_embedded_mobile_engine: bool,
+    pub embedded_engine_available: bool,
+    pub embedded_engine_path: Option<String>,
+    pub backend_name: String,
+}
+
+#[tauri::command]
+fn get_platform_info(slot: State<'_, engine::EngineSlot>) -> PlatformInfo {
+    let embedded = engine::AndroidNativeLibraryBackend::detect_embedded_library();
+    let is_android = cfg!(target_os = "android");
+    let is_ios = cfg!(target_os = "ios");
+    let is_windows = cfg!(target_os = "windows");
+    let is_mobile = is_android || is_ios;
+    PlatformInfo {
+        os: std::env::consts::OS,
+        is_mobile,
+        is_android,
+        is_windows,
+        supports_external_engine_exe: !is_mobile,
+        supports_embedded_mobile_engine: is_mobile,
+        embedded_engine_available: embedded.is_some(),
+        embedded_engine_path: embedded,
+        backend_name: slot.status().backend,
+    }
+}
+
+#[tauri::command]
+async fn import_lichess_puzzles_text(
+    app: AppHandle,
+    csv_text: String,
+    source_name: String,
+    filter: Option<academy::lichess_import::LichessImportFilter>,
+) -> AppResult<academy::lichess_import::LichessImportReport> {
+    let path = database(&app)?;
+    let f = filter.unwrap_or_default();
+    background(move || {
+        let reader = std::io::Cursor::new(csv_text.into_bytes());
+        academy::lichess_import::import_from_reader(
+            &path,
+            reader,
+            "local_file",
+            &source_name,
+            "lichess-db-saf-csv",
+            &f,
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+async fn log_coach_session(
+    app: AppHandle,
+    request: coach::LogCoachSessionRequest,
+) -> AppResult<coach::CoachSessionLogRow> {
+    let path = database(&app)?;
+    background(move || coach::log_coach_session(&path, request)).await
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BackupJsonExport {
+    json: String,
+    report: backup::schema::BackupExportReport,
+}
+
+#[tauri::command]
+async fn export_portable_backup_json(
+    app: AppHandle,
+    passphrase: Option<String>,
+) -> AppResult<BackupJsonExport> {
+    let path = database(&app)?;
+    background(move || {
+        let (json, report) = backup::export::export_backup_json(&path, passphrase.as_deref())?;
+        Ok(BackupJsonExport { json, report })
+    })
+    .await
+}
+
+#[tauri::command]
+async fn export_portable_backup_to_file(
+    app: AppHandle,
+    output_path: String,
+    passphrase: Option<String>,
+) -> AppResult<backup::schema::BackupExportReport> {
+    let path = database(&app)?;
+    background(move || {
+        backup::export::export_backup_to_file(
+            &path,
+            std::path::Path::new(&output_path),
+            passphrase.as_deref(),
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+async fn inspect_portable_backup_json(
+    app: AppHandle,
+    raw_json: String,
+    passphrase: Option<String>,
+) -> AppResult<backup::schema::BackupPreviewReport> {
+    let path = database(&app)?;
+    background(move || backup::inspect_backup_json(&path, &raw_json, passphrase.as_deref())).await
+}
+
+#[tauri::command]
+async fn inspect_portable_backup_file(
+    app: AppHandle,
+    file_path: String,
+    passphrase: Option<String>,
+) -> AppResult<backup::schema::BackupPreviewReport> {
+    let path = database(&app)?;
+    background(move || {
+        backup::inspect_backup_file(
+            &path,
+            std::path::Path::new(&file_path),
+            passphrase.as_deref(),
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+async fn apply_portable_backup_json(
+    app: AppHandle,
+    queue: State<'_, analysis::AnalysisQueueState>,
+    raw_json: String,
+    options: backup::ApplyBackupOptions,
+) -> AppResult<backup::schema::BackupApplyReport> {
+    let path = database(&app)?;
+    let queue_handle = queue.inner().clone();
+    background(move || {
+        if matches!(options.mode, backup::schema::BackupMode::Restore) {
+            let _ = queue_handle.pause(&path);
+        }
+        backup::apply_backup_json(&path, &raw_json, options)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn apply_portable_backup_file(
+    app: AppHandle,
+    queue: State<'_, analysis::AnalysisQueueState>,
+    file_path: String,
+    options: backup::ApplyBackupOptions,
+) -> AppResult<backup::schema::BackupApplyReport> {
+    let path = database(&app)?;
+    let queue_handle = queue.inner().clone();
+    background(move || {
+        if matches!(options.mode, backup::schema::BackupMode::Restore) {
+            let _ = queue_handle.pause(&path);
+        }
+        backup::apply_backup_file(&path, std::path::Path::new(&file_path), options)
+    })
+    .await
+}
+
+// ============================================================================
+// Banco Profissional (FTS5, Posição Exata, Estrutura de Peões, Sequências)
+// ============================================================================
+
+#[tauri::command]
+async fn get_pro_index_status(app: AppHandle) -> AppResult<pro_db::ProIndexStatus> {
+    let path = database(&app)?;
+    background(move || pro_db::get_pro_index_status(&path)).await
+}
+
+#[tauri::command]
+async fn index_pro_database(
+    app: AppHandle,
+    batch_limit: Option<usize>,
+) -> AppResult<pro_db::ProIndexReport> {
+    let path = database(&app)?;
+    let lim = batch_limit.unwrap_or(500);
+    background(move || pro_db::index_pro_database(&path, lim)).await
+}
+
+#[tauri::command]
+async fn search_pro_database(
+    app: AppHandle,
+    query: pro_db::ProSearchQuery,
+) -> AppResult<pro_db::ProSearchResult> {
+    let path = database(&app)?;
+    background(move || pro_db::search_pro_database(&path, query)).await
+}
+
+// ============================================================================
+// Preparação para Torneios
+// ============================================================================
+
+#[tauri::command]
+async fn list_tournaments(app: AppHandle) -> AppResult<Vec<tournaments::TournamentSummary>> {
+    let path = database(&app)?;
+    background(move || tournaments::list_tournaments(&path)).await
+}
+
+#[tauri::command]
+async fn save_tournament(
+    app: AppHandle,
+    input: tournaments::TournamentInput,
+) -> AppResult<tournaments::TournamentDetail> {
+    let path = database(&app)?;
+    background(move || tournaments::save_tournament(&path, input)).await
+}
+
+#[tauri::command]
+async fn get_tournament_detail(
+    app: AppHandle,
+    tournament_id: i64,
+) -> AppResult<tournaments::TournamentDetail> {
+    let path = database(&app)?;
+    background(move || tournaments::get_tournament_detail(&path, tournament_id)).await
+}
+
+#[tauri::command]
+async fn regenerate_tournament_prep_plan(
+    app: AppHandle,
+    tournament_id: i64,
+) -> AppResult<tournaments::TournamentDetail> {
+    let path = database(&app)?;
+    background(move || tournaments::regenerate_tournament_prep_plan(&path, tournament_id)).await
+}
+
+#[tauri::command]
+async fn update_tournament_prep_item(
+    app: AppHandle,
+    request: tournaments::UpdatePrepItemRequest,
+) -> AppResult<tournaments::TournamentDetail> {
+    let path = database(&app)?;
+    background(move || tournaments::update_tournament_prep_item(&path, request)).await
+}
+
+#[tauri::command]
+async fn save_tournament_round(
+    app: AppHandle,
+    input: tournaments::TournamentRoundInput,
+) -> AppResult<tournaments::TournamentDetail> {
+    let path = database(&app)?;
+    background(move || tournaments::save_tournament_round(&path, input)).await
+}
+
+#[tauri::command]
+async fn delete_tournament(app: AppHandle, id: i64) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || tournaments::delete_tournament(&path, id)).await
+}
+
+// ============================================================================
+// Preparação contra Adversários
+// ============================================================================
+
+#[tauri::command]
+async fn list_opponents(app: AppHandle) -> AppResult<Vec<opponents::OpponentProfile>> {
+    let path = database(&app)?;
+    background(move || opponents::list_opponents(&path)).await
+}
+
+#[tauri::command]
+async fn save_opponent(
+    app: AppHandle,
+    input: opponents::OpponentInput,
+) -> AppResult<opponents::OpponentProfile> {
+    let path = database(&app)?;
+    background(move || opponents::save_opponent(&path, input)).await
+}
+
+#[tauri::command]
+async fn delete_opponent(app: AppHandle, id: i64) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || opponents::delete_opponent(&path, id)).await
+}
+
+#[tauri::command]
+async fn import_opponent_games(
+    app: AppHandle,
+    opponent_id: i64,
+    games: Vec<catalog::GameInput>,
+) -> AppResult<opponents::OpponentImportReport> {
+    let path = database(&app)?;
+    background(move || opponents::import_opponent_games(&path, opponent_id, games)).await
+}
+
+#[tauri::command]
+async fn generate_opponent_prep_report(
+    app: AppHandle,
+    opponent_id: i64,
+    modality: Option<String>,
+) -> AppResult<opponents::OpponentPrepReport> {
+    let path = database(&app)?;
+    background(move || {
+        opponents::generate_opponent_prep_report(&path, opponent_id, modality.as_deref())
+    })
+    .await
+}
+
+// ============================================================================
+// Múltiplas Engines UCI e Tablebases Syzygy Locais
+// ============================================================================
+
+#[tauri::command]
+async fn list_configured_engines(app: AppHandle) -> AppResult<Vec<engines_hub::ConfiguredEngine>> {
+    let path = database(&app)?;
+    background(move || engines_hub::list_configured_engines(&path)).await
+}
+
+#[tauri::command]
+async fn save_configured_engine(
+    app: AppHandle,
+    input: engines_hub::ConfiguredEngineInput,
+) -> AppResult<engines_hub::ConfiguredEngine> {
+    let path = database(&app)?;
+    background(move || engines_hub::save_configured_engine(&path, input)).await
+}
+
+#[tauri::command]
+async fn delete_configured_engine(app: AppHandle, id: i64) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || engines_hub::delete_configured_engine(&path, id)).await
+}
+
+#[tauri::command]
+async fn compare_engines_on_position(
+    app: AppHandle,
+    request: engines_hub::CompareEnginesRequest,
+) -> AppResult<engines_hub::EngineComparisonReport> {
+    let path = database(&app)?;
+    background(move || engines_hub::compare_engines_on_position(&path, request)).await
+}
+
+#[tauri::command]
+async fn play_sparring_move(
+    app: AppHandle,
+    request: engines_hub::SparringMoveRequest,
+) -> AppResult<engines_hub::SparringMoveResponse> {
+    let path = database(&app)?;
+    background(move || engines_hub::play_sparring_move(&path, request)).await
+}
+
+#[tauri::command]
+async fn inspect_syzygy_inventory(app: AppHandle) -> AppResult<syzygy::SyzygyInventory> {
+    let path = database(&app)?;
+    background(move || syzygy::inspect_syzygy_inventory(&path)).await
+}
+
+#[tauri::command]
+async fn save_syzygy_settings(
+    app: AppHandle,
+    settings: syzygy::SyzygySettings,
+) -> AppResult<syzygy::SyzygyInventory> {
+    let path = database(&app)?;
+    background(move || syzygy::save_syzygy_settings(&path, settings)).await
+}
+
+#[tauri::command]
+async fn probe_syzygy_position(
+    app: AppHandle,
+    fen: String,
+    fifty_move_rule: Option<bool>,
+) -> AppResult<syzygy::SyzygyProbeResult> {
+    let path = database(&app)?;
+    background(move || syzygy::probe_syzygy_position(&path, &fen, fifty_move_rule)).await
+}
+
+// ============================================================================
+// Relatórios Exportáveis
+// ============================================================================
+
+#[tauri::command]
+async fn generate_competitive_report(
+    app: AppHandle,
+    request: reports::ExportReportRequest,
+) -> AppResult<reports::GeneratedReport> {
+    let path = database(&app)?;
+    background(move || reports::generate_competitive_report(&path, request)).await
+}
+
+#[tauri::command]
+async fn save_competitive_report_to_file(
+    app: AppHandle,
+    request: reports::ExportReportRequest,
+    output_path: String,
+) -> AppResult<reports::GeneratedReport> {
+    let path = database(&app)?;
+    background(move || {
+        reports::save_report_to_file(&path, request, std::path::Path::new(&output_path))
+    })
+    .await
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let shutdown_started = AtomicBool::new(false);
+    let engine_slot = engine::EngineSlot::default();
+    let analysis_queue = analysis::AnalysisQueueState::new(engine_slot.clone());
+
+    tauri::Builder::default()
+        .manage(engine_slot)
+        .manage(analysis_queue)
+        .manage(online::SyncState::default())
+        .plugin(tauri_plugin_dialog::init())
+        .invoke_handler(tauri::generate_handler![
+            get_platform_info,
+            load_local,
+            save_workspace,
+            import_catalog_games,
+            list_catalog_games,
+            load_catalog_game,
+            delete_catalog_game,
+            load_studio_overview,
+            list_player_profiles,
+            save_player_profile,
+            delete_player_profile,
+            upsert_player_account,
+            delete_player_account,
+            set_game_ownership,
+            sync_public_games,
+            validate_sync_batch,
+            cancel_public_sync,
+            list_sync_runs,
+            list_rejected_sync_games,
+            retry_rejected_sync_game,
+            dismiss_rejected_sync_game,
+            list_deleted_tombstones,
+            restore_deleted_tombstone,
+            save_settings,
+            analyze_position,
+            cancel_analysis,
+            engine_status,
+            load_game_analysis,
+            export_annotated_pgn,
+            enqueue_analysis_games,
+            enqueue_unanalyzed_games,
+            get_analysis_queue,
+            pause_analysis_queue,
+            resume_analysis_queue,
+            cancel_analysis_job,
+            cancel_all_analysis_jobs,
+            clear_finished_analysis_jobs,
+            clear_position_eval_cache,
+            load_player_intelligence,
+            reindex_player_intelligence,
+            get_opening_dataset_metadata,
+            explore_opening,
+            list_repertoires,
+            save_repertoire,
+            delete_repertoire,
+            load_repertoire_tree,
+            add_repertoire_move,
+            remove_repertoire_edge,
+            promote_repertoire_edge,
+            update_repertoire_edge,
+            update_repertoire_node,
+            link_repertoire_reference_game,
+            unlink_repertoire_reference_game,
+            import_repertoire_pgn,
+            export_repertoire_pgn,
+            sync_srs_training_cards,
+            list_srs_deck,
+            submit_srs_review,
+            get_academy_overview,
+            list_academy_exercises,
+            import_lichess_puzzles_file,
+            import_lichess_puzzles_text,
+            import_lichess_puzzles_subset,
+            generate_own_game_exercises,
+            evaluate_academy_attempt,
+            play_engine_practice_move,
+            get_coach_profile,
+            save_coach_profile,
+            generate_adaptive_coach_plan,
+            get_coach_report,
+            log_coach_session,
+            export_portable_backup_json,
+            export_portable_backup_to_file,
+            inspect_portable_backup_json,
+            inspect_portable_backup_file,
+            apply_portable_backup_json,
+            apply_portable_backup_file,
+            get_pro_index_status,
+            index_pro_database,
+            search_pro_database,
+            list_tournaments,
+            save_tournament,
+            get_tournament_detail,
+            regenerate_tournament_prep_plan,
+            update_tournament_prep_item,
+            save_tournament_round,
+            delete_tournament,
+            list_opponents,
+            save_opponent,
+            delete_opponent,
+            import_opponent_games,
+            generate_opponent_prep_report,
+            list_configured_engines,
+            save_configured_engine,
+            delete_configured_engine,
+            compare_engines_on_position,
+            play_sparring_move,
+            inspect_syzygy_inventory,
+            save_syzygy_settings,
+            probe_syzygy_position,
+            generate_competitive_report,
+            save_competitive_report_to_file
+        ])
+        .build(tauri::generate_context!())
+        .expect("Falha ao iniciar ChessForge")
+        .run(move |app, event| {
+            if matches!(
+                event,
+                tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit
+            ) && !shutdown_started.swap(true, Ordering::SeqCst)
+            {
+                app.state::<analysis::AnalysisQueueState>().shutdown();
+                app.state::<engine::EngineSlot>().shutdown();
+                app.state::<online::SyncState>().shutdown();
+            }
+        });
+}

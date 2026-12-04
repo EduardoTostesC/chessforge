@@ -67,3 +67,46 @@ it('extrai ECO, ratings e controle de tempo do PGN e formata ritmo para leitura 
   expect(formatModality('rapid')).toBe('Rápidas')
   expect(formatModality('classical')).toBe('Clássicas')
 })
+
+it('não marca truncamento por espaços finais após o limite e aceita quebras CR-only', async () => {
+  const prefix = '1. e4 {'
+  const suffix = '} *'
+  const filler = 'a'.repeat(MAX_PGN_BYTES - prefix.length - suffix.length)
+  const exactMax = `${prefix}${filler}${suffix}`
+  expect(new TextEncoder().encode(exactMax).length).toBe(MAX_PGN_BYTES)
+  const nearLimit = await records(`${exactMax}\n\n1. d4 *`, 4096)
+  expect(nearLimit).toHaveLength(2)
+  expect(nearLimit[0]?.truncated).toBe(false)
+  expect(nearLimit[0]?.pgn.length).toBe(MAX_PGN_BYTES)
+  expect(catalogGame(nearLimit[1]!.pgn).moves).toEqual(['d2d4'])
+
+  const crOnly = await records('[Event "Stub"]\r\r[Event "Real"]\r\r1. e4 e5 1-0', 5)
+  expect(crOnly).toHaveLength(2)
+  expect(catalogGame(crOnly[1]!.pgn).event).toBe('Real')
+})
+
+it('extrai metadados completos de fixtures Chess.com, Lichess e PGN presencial composto', () => {
+  const chesscomRapid = catalogGame(
+    '[Event "Live Chess"]\n[Site "Chess.com"]\n[Date "2026.10.20"]\n[White "Eduardo"]\n[Black "Rival1"]\n[Result "1-0"]\n[ECO "B90"]\n[ECOUrl "https://www.chess.com/openings/Sicilian-Defense-Najdorf-Variation"]\n[TimeControl "900+10"]\n[Termination "Eduardo won by checkmate"]\n[Link "https://www.chess.com/game/live/123456"]\n\n1. e4 {[%clk 0:15:00]} c5 {[%clk 0:14:58]} 2. Nf3 d6 1-0',
+  )
+  expect(chesscomRapid).toMatchObject({
+    eco: 'B90',
+    openingName: 'Sicilian Defense Najdorf Variation',
+    termination: 'Eduardo won by checkmate',
+    sourceUrl: 'https://www.chess.com/game/live/123456',
+    timeControl: '900+10',
+  })
+
+  const otbClassical = catalogGame(
+    '[Event "Campeonato Brasileiro Absoluto"]\n[Site "São Paulo"]\n[Date "2026.09.10"]\n[White "Eduardo"]\n[Black "Mestre"]\n[Result "1/2-1/2"]\n[ECO "C88"]\n[Opening "Ruy Lopez: Closed"]\n[TimeControl "40/5400+30:1800+30"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 1/2-1/2',
+    { ownership: 'personal', profileId: 1 },
+  )
+  expect(otbClassical).toMatchObject({
+    openingName: 'Ruy Lopez: Closed',
+    timeControl: '40/5400+30:1800+30',
+    ownership: 'personal',
+    profileId: 1,
+  })
+  expect(formatTimeControl('40/5400+30:1800+30')).toBe('40/90m+30 : 30m+30')
+  expect(formatTimeControl('Ritmo livre')).toBe('Ritmo livre')
+})

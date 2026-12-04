@@ -1,6 +1,7 @@
 {
   "identifier": "main",
-  "description": "Seleção local da engine na janela principal",
+  "description": "Permissões mínimas da janela principal no Windows e Android",
   "windows": ["main"],
-  "permissions": ["dialog:allow-open"]
+  "platforms": ["windows", "linux", "macOS", "android", "iOS"],
+  "permissions": ["core:default", "dialog:allow-open", "dialog:allow-save"]
 }

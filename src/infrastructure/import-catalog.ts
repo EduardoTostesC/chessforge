@@ -1,3 +1,4 @@
+import type { GameOwnership } from '../domain/catalog'
 import { desktop, describeError } from './desktop'
 import type { WorkerReport } from './pgn-import.worker'
 
@@ -8,7 +9,12 @@ export type ImportProgress = {
   errors: string[]
 }
 
-export function importCatalogFile(file: File, signal: AbortSignal, onProgress: (progress: ImportProgress) => void) {
+export function importCatalogFile(
+  file: File,
+  signal: AbortSignal,
+  onProgress: (progress: ImportProgress) => void,
+  options?: { ownership?: GameOwnership | null; profileId?: number | null },
+) {
   return new Promise<{ cancelled: boolean; error?: string }>((resolve) => {
     if (signal.aborted) return resolve({ cancelled: true })
     const worker = new Worker(new URL('./pgn-import.worker.ts', import.meta.url), { type: 'module' })
@@ -52,6 +58,11 @@ export function importCatalogFile(file: File, signal: AbortSignal, onProgress: (
         saving = false
       }
     }
-    worker.postMessage({ type: 'start', file })
+    worker.postMessage({
+      type: 'start',
+      file,
+      ownership: options?.ownership ?? null,
+      profileId: options?.profileId ?? null,
+    })
   })
 }

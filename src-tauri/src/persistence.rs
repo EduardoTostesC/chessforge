@@ -8,7 +8,13 @@ use std::{
     time::Duration,
 };
 
-use crate::AppResult;
+use crate::{
+    normalization::{
+        classify_modality, extract_pgn_clocks, extract_pgn_opening_name, extract_pgn_source_url,
+        extract_pgn_termination, parse_pgn_timestamps_ms, sanitize_short_text, sanitize_url,
+    },
+    AppResult,
+};
 
 static INITIALIZED_DBS: OnceLock<Mutex<HashSet<PathBuf>>> = OnceLock::new();
 
@@ -21,6 +27,13 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/002_games.sql"),
     include_str!("../migrations/003_online_sync.sql"),
     include_str!("../migrations/004_catalog_metadata.sql"),
+    include_str!("../migrations/005_sync_tombstones.sql"),
+    include_str!("../migrations/006_profiles_history_and_normalization.sql"),
+    include_str!("../migrations/007_analysis_engine_queue_and_cache.sql"),
+    include_str!("../migrations/008_player_intelligence.sql"),
+    include_str!("../migrations/009_opening_intelligence_and_fsrs.sql"),
+    include_str!("../migrations/010_academy_and_adaptive_coach.sql"),
+    include_str!("../migrations/011_competitive_prep_pro.sql"),
 ];
 pub const MAX_PGN_BYTES: usize = 256 * 1024;
 
@@ -32,6 +45,21 @@ pub(crate) fn fold_search_text(input: &str) -> String {
         if ('\u{0300}'..='\u{036f}').contains(&ch) {
             continue;
         }
+        match ch {
+            'ß' => {
+                folded.push_str("ss");
+                continue;
+            }
+            'æ' => {
+                folded.push_str("ae");
+                continue;
+            }
+            'œ' => {
+                folded.push_str("oe");
+                continue;
+            }
+            _ => {}
+        }
         let mapped = match ch {
             'á' | 'à' | 'â' | 'ã' | 'ä' | 'å' | 'ā' | 'ă' | 'ą' => 'a',
             'é' | 'è' | 'ê' | 'ë' | 'ē' | 'ĕ' | 'ė' | 'ę' | 'ě' => 'e',
@@ -41,13 +69,14 @@ pub(crate) fn fold_search_text(input: &str) -> String {
             'ç' | 'ć' | 'ĉ' | 'ċ' | 'č' => 'c',
             'ñ' | 'ń' | 'ņ' | 'ň' => 'n',
             'ý' | 'ÿ' | 'ŷ' => 'y',
-            'ś' | 'ŝ' | 'ş' | 'š' => 's',
+            'ś' | 'ŝ' | 'ş' | 'š' | 'ș' => 's',
             'ź' | 'ż' | 'ž' => 'z',
-            'ł' => 'l',
-            'đ' | 'ð' => 'd',
-            'ğ' => 'g',
-            'ř' => 'r',
-            'ť' => 't',
+            'ł' | 'ļ' | 'ĺ' | 'ľ' => 'l',
+            'đ' | 'ð' | 'ď' => 'd',
+            'ğ' | 'ģ' => 'g',
+            'ķ' => 'k',
+            'ř' | 'ŕ' | 'ŗ' => 'r',
+            'ť' | 'ţ' | 'ț' => 't',
             _ => ch,
         };
         folded.push(mapped);
@@ -90,19 +119,84 @@ pub(crate) fn parse_elo(input: &str) -> Option<u32> {
     trimmed.parse::<u32>().ok().filter(|&elo| elo <= 4000)
 }
 
-fn pgn_tag_value<'a>(pgn: &'a str, tag: &str) -> Option<&'a str> {
-    let prefix = format!("[{tag} \"");
-    pgn.lines().find_map(|line| {
-        let trimmed = line.trim();
-        trimmed.strip_prefix(&prefix)?.strip_suffix("\"]")
-    })
+/// Extrai o valor de um cabeçalho PGN (inclusive quando há múltiplas tags na mesma linha),
+/// interrompendo ao atingir o movetext.
+pub(crate) fn pgn_tag_value(pgn: &str, tag: &str) -> Option<String> {
+    let mut rest = pgn.trim_start_matches('\u{feff}');
+    loop {
+        rest = rest.trim_start();
+        if !rest.starts_with('[') {
+            return None;
+        }
+        let after_bracket = rest[1..].trim_start();
+        let name_end = after_bracket
+            .find(|ch: char| ch.is_ascii_whitespace() || ch == '"' || ch == ']')
+            .unwrap_or(after_bracket.len());
+        let name = &after_bracket[..name_end];
+        let after_name = after_bracket[name_end..].trim_start();
+        if !after_name.starts_with('"') {
+            return None;
+        }
+        let bytes = after_name.as_bytes();
+        let mut index = 1;
+        let mut value = String::new();
+        let mut escaped = false;
+        let mut closed_quote = false;
+        while index < bytes.len() {
+            let ch = after_name[index..].chars().next()?;
+            index += ch.len_utf8();
+            if ch == '\n' || ch == '\r' {
+                return None;
+            }
+            if escaped {
+                value.push(ch);
+                escaped = false;
+            } else if ch == '\\' {
+                escaped = true;
+            } else if ch == '"' {
+                closed_quote = true;
+                break;
+            } else {
+                value.push(ch);
+            }
+        }
+        if !closed_quote {
+            return None;
+        }
+        let after_quote = after_name[index..].trim_start();
+        let after_close = after_quote.strip_prefix(']')?;
+        if name == tag {
+            return Some(value);
+        }
+        rest = after_close;
+    }
 }
 
-#[derive(Debug, Deserialize, Serialize, PartialEq)]
+fn default_analysis_threads() -> u8 {
+    2
+}
+
+fn default_analysis_hash_mb() -> u16 {
+    64
+}
+
+fn default_background_analysis_threads() -> u8 {
+    1
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
     pub engine_path: Option<String>,
     pub theme: Theme,
+    #[serde(default)]
+    pub sync_on_startup: bool,
+    #[serde(default = "default_analysis_threads")]
+    pub analysis_threads: u8,
+    #[serde(default = "default_analysis_hash_mb")]
+    pub analysis_hash_mb: u16,
+    #[serde(default = "default_background_analysis_threads")]
+    pub background_analysis_threads: u8,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq)]
@@ -123,8 +217,8 @@ pub struct Workspace {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LocalData {
-    settings: Settings,
-    workspace: Option<Workspace>,
+    pub settings: Settings,
+    pub workspace: Option<Workspace>,
 }
 
 pub(crate) fn db_error(error: rusqlite::Error) -> String {
@@ -208,6 +302,8 @@ fn migrate(connection: &mut Connection) -> AppResult<()> {
         let applied_version = previous + (offset as i64) + 1;
         if applied_version == 4 {
             backfill_catalog_v4(&transaction)?;
+        } else if applied_version == 6 {
+            backfill_catalog_v6(&transaction)?;
         }
     }
     transaction
@@ -277,16 +373,21 @@ fn backfill_catalog_v4(transaction: &rusqlite::Transaction<'_>) -> AppResult<()>
             .filter(|value| !value.is_empty())
             .or_else(|| {
                 pgn_tag_value(&row.pgn, "ECO")
+                    .as_deref()
                     .map(sanitize_eco)
                     .filter(|value| !value.is_empty())
             })
             .unwrap_or_default();
-        let white_elo = row
-            .src_white_elo
-            .or_else(|| pgn_tag_value(&row.pgn, "WhiteElo").and_then(parse_elo));
-        let black_elo = row
-            .src_black_elo
-            .or_else(|| pgn_tag_value(&row.pgn, "BlackElo").and_then(parse_elo));
+        let white_elo = row.src_white_elo.or_else(|| {
+            pgn_tag_value(&row.pgn, "WhiteElo")
+                .as_deref()
+                .and_then(parse_elo)
+        });
+        let black_elo = row.src_black_elo.or_else(|| {
+            pgn_tag_value(&row.pgn, "BlackElo")
+                .as_deref()
+                .and_then(parse_elo)
+        });
         let time_control = row
             .src_time_control
             .as_deref()
@@ -294,6 +395,7 @@ fn backfill_catalog_v4(transaction: &rusqlite::Transaction<'_>) -> AppResult<()>
             .filter(|value| !value.is_empty())
             .or_else(|| {
                 pgn_tag_value(&row.pgn, "TimeControl")
+                    .as_deref()
                     .map(sanitize_time_control)
                     .filter(|value| !value.is_empty())
             })
@@ -316,10 +418,193 @@ fn backfill_catalog_v4(transaction: &rusqlite::Transaction<'_>) -> AppResult<()>
     Ok(())
 }
 
+struct BackfillV6Game {
+    id: i64,
+    white: String,
+    black: String,
+    event: String,
+    eco: String,
+    time_control: String,
+    pgn: String,
+    src_platform: Option<String>,
+    src_external_id: Option<String>,
+    src_played_at_ms: Option<i64>,
+    src_modality: Option<String>,
+    src_time_control: Option<String>,
+    src_rated: Option<i64>,
+}
+
+fn backfill_catalog_v6(transaction: &rusqlite::Transaction<'_>) -> AppResult<()> {
+    let mut rows: Vec<BackfillV6Game> = Vec::new();
+    {
+        let mut stmt = transaction
+            .prepare(
+                "SELECT g.id, g.white, g.black, g.event, g.eco, g.time_control, g.pgn,
+                 (SELECT platform FROM game_sources WHERE game_id = g.id ORDER BY platform, external_id LIMIT 1),
+                 (SELECT external_id FROM game_sources WHERE game_id = g.id ORDER BY platform, external_id LIMIT 1),
+                 (SELECT played_at_ms FROM game_sources WHERE game_id = g.id AND played_at_ms IS NOT NULL ORDER BY platform, external_id LIMIT 1),
+                 (SELECT modality FROM game_sources WHERE game_id = g.id AND modality IS NOT NULL AND modality != '' ORDER BY platform, external_id LIMIT 1),
+                 (SELECT time_control FROM game_sources WHERE game_id = g.id AND time_control IS NOT NULL AND time_control != '' ORDER BY platform, external_id LIMIT 1),
+                 (SELECT rated FROM game_sources WHERE game_id = g.id AND rated IS NOT NULL ORDER BY platform, external_id LIMIT 1)
+                 FROM games g",
+            )
+            .map_err(db_error)?;
+        let iter = stmt
+            .query_map([], |row| {
+                Ok(BackfillV6Game {
+                    id: row.get(0)?,
+                    white: row.get(1)?,
+                    black: row.get(2)?,
+                    event: row.get(3)?,
+                    eco: row.get(4)?,
+                    time_control: row.get(5)?,
+                    pgn: row.get(6)?,
+                    src_platform: row.get(7)?,
+                    src_external_id: row.get(8)?,
+                    src_played_at_ms: row.get(9)?,
+                    src_modality: row.get(10)?,
+                    src_time_control: row.get(11)?,
+                    src_rated: row.get(12)?,
+                })
+            })
+            .map_err(db_error)?;
+        for entry in iter {
+            rows.push(entry.map_err(db_error)?);
+        }
+    }
+
+    let mut update_game = transaction
+        .prepare(
+            "UPDATE games
+             SET played_at_ms = ?1,
+                 ended_at_ms = ?2,
+                 raw_modality = ?3,
+                 normalized_modality = ?4,
+                 modality_method = ?5,
+                 time_control_raw = ?6,
+                 time_control_normalized = ?7,
+                 initial_time_sec = ?8,
+                 increment_sec = ?9,
+                 time_control_origin = ?10,
+                 termination = ?11,
+                 opening_name = ?12,
+                 rated = ?13,
+                 source_url = ?14,
+                 has_clocks = ?15,
+                 clocks_json = ?16,
+                 search_folded = ?17
+             WHERE id = ?18",
+        )
+        .map_err(db_error)?;
+
+    let mut update_source = transaction
+        .prepare(
+            "UPDATE game_sources
+             SET source_url = CASE WHEN source_url = '' THEN ?1 ELSE source_url END,
+                 started_at_ms = COALESCE(started_at_ms, ?2),
+                 ended_at_ms = COALESCE(ended_at_ms, ?3),
+                 normalized_modality = ?4,
+                 modality_method = ?5,
+                 time_control_normalized = ?6,
+                 initial_time_sec = ?7,
+                 increment_sec = ?8,
+                 termination = ?9,
+                 opening_name = ?10,
+                 has_clocks = ?11,
+                 clocks_json = ?12
+             WHERE game_id = ?13",
+        )
+        .map_err(db_error)?;
+
+    for row in rows {
+        let raw_tc = if !row.time_control.is_empty() {
+            row.time_control.as_str()
+        } else {
+            row.src_time_control.as_deref().unwrap_or("")
+        };
+        let classification = classify_modality(
+            row.src_platform.as_deref(),
+            row.src_modality.as_deref(),
+            raw_tc,
+        );
+        let (pgn_start, pgn_end) = parse_pgn_timestamps_ms(&row.pgn);
+        let played_at_ms = row.src_played_at_ms.or(pgn_start);
+        let ended_at_ms = pgn_end;
+        let termination = extract_pgn_termination(&row.pgn);
+        let opening_name = extract_pgn_opening_name(&row.pgn);
+        let mut source_url = extract_pgn_source_url(&row.pgn);
+        if source_url.is_empty() {
+            if let (Some(plat), Some(ext)) =
+                (row.src_platform.as_deref(), row.src_external_id.as_deref())
+            {
+                source_url = match plat {
+                    "lichess" => sanitize_url(&format!("https://lichess.org/{ext}")),
+                    "chesscom" => sanitize_url(&format!("https://www.chess.com/game/{ext}")),
+                    _ => String::new(),
+                };
+            }
+        }
+        let (has_clocks, clocks_json) = extract_pgn_clocks(&row.pgn);
+        let folded = fold_search_text(&format!(
+            "{} {} {} {} {}",
+            row.white,
+            row.black,
+            row.event,
+            row.eco,
+            sanitize_short_text(&opening_name)
+        ));
+
+        update_game
+            .execute(params![
+                played_at_ms,
+                ended_at_ms,
+                classification.raw_modality,
+                classification.normalized_modality.as_str(),
+                classification.method,
+                classification.time_control.raw,
+                classification.time_control.normalized,
+                classification.time_control.initial_sec,
+                classification.time_control.increment_sec,
+                classification.time_control.origin,
+                termination,
+                opening_name,
+                row.src_rated,
+                source_url,
+                i64::from(has_clocks),
+                clocks_json,
+                folded,
+                row.id,
+            ])
+            .map_err(db_error)?;
+
+        if row.src_platform.is_some() {
+            update_source
+                .execute(params![
+                    source_url,
+                    played_at_ms,
+                    ended_at_ms,
+                    classification.normalized_modality.as_str(),
+                    classification.method,
+                    classification.time_control.normalized,
+                    classification.time_control.initial_sec,
+                    classification.time_control.increment_sec,
+                    termination,
+                    opening_name,
+                    i64::from(has_clocks),
+                    clocks_json,
+                    row.id,
+                ])
+                .map_err(db_error)?;
+        }
+    }
+    Ok(())
+}
+
 fn read_settings(connection: &Connection) -> AppResult<Settings> {
     connection
         .query_row(
-            "SELECT engine_path, theme FROM application_settings WHERE id = 1",
+            "SELECT engine_path, theme, sync_on_startup, analysis_threads, analysis_hash_mb, background_analysis_threads
+             FROM application_settings WHERE id = 1",
             [],
             |row| {
                 let theme: String = row.get(1)?;
@@ -330,6 +615,10 @@ fn read_settings(connection: &Connection) -> AppResult<Settings> {
                     } else {
                         Theme::Dark
                     },
+                    sync_on_startup: row.get::<_, i64>(2)? != 0,
+                    analysis_threads: row.get::<_, u8>(3).unwrap_or(2).clamp(1, 16),
+                    analysis_hash_mb: row.get::<_, u16>(4).unwrap_or(64).clamp(16, 1024),
+                    background_analysis_threads: row.get::<_, u8>(5).unwrap_or(1).clamp(1, 8),
                 })
             },
         )
@@ -367,10 +656,23 @@ pub fn save_settings(path: &Path, settings: &Settings) -> AppResult<()> {
         Theme::Dark => "dark",
         Theme::Light => "light",
     };
+    let analysis_threads = settings.analysis_threads.clamp(1, 16);
+    let analysis_hash_mb = settings.analysis_hash_mb.clamp(16, 1024);
+    let background_analysis_threads = settings.background_analysis_threads.clamp(1, 8);
     connect(path)?
         .execute(
-            "UPDATE application_settings SET engine_path = ?1, theme = ?2 WHERE id = 1",
-            params![settings.engine_path, theme],
+            "UPDATE application_settings
+             SET engine_path = ?1, theme = ?2, sync_on_startup = ?3,
+                 analysis_threads = ?4, analysis_hash_mb = ?5, background_analysis_threads = ?6
+             WHERE id = 1",
+            params![
+                settings.engine_path,
+                theme,
+                i64::from(settings.sync_on_startup),
+                analysis_threads,
+                analysis_hash_mb,
+                background_analysis_threads,
+            ],
         )
         .map_err(db_error)?;
     Ok(())
@@ -379,6 +681,13 @@ pub fn save_settings(path: &Path, settings: &Settings) -> AppResult<()> {
 pub fn save_workspace(path: &Path, workspace: &Workspace) -> AppResult<()> {
     if workspace.pgn.len() > MAX_PGN_BYTES || workspace.pgn.trim().is_empty() {
         return Err("A sessão precisa conter um PGN de até 256 KiB.".into());
+    }
+    if workspace
+        .pgn
+        .chars()
+        .any(|ch| ch.is_control() && !matches!(ch, '\n' | '\r' | '\t'))
+    {
+        return Err("O PGN da sessão contém caracteres de controle inválidos.".into());
     }
     if workspace.cursor > 10_000 {
         return Err("O cursor da sessão excede o limite suportado.".into());
@@ -407,10 +716,15 @@ mod tests {
             read_settings(&db).unwrap(),
             Settings {
                 engine_path: None,
-                theme: Theme::Dark
+                theme: Theme::Dark,
+                sync_on_startup: false,
+                analysis_threads: 2,
+                analysis_hash_mb: 64,
+                background_analysis_threads: 1,
             }
         );
-        db.pragma_update(None, "user_version", 5).unwrap();
+        db.pragma_update(None, "user_version", (MIGRATIONS.len() + 1) as i64)
+            .unwrap();
         assert!(migrate(&mut db).is_err());
     }
 
@@ -431,6 +745,10 @@ mod tests {
         let settings = Settings {
             engine_path: None,
             theme: Theme::Light,
+            sync_on_startup: true,
+            analysis_threads: 4,
+            analysis_hash_mb: 128,
+            background_analysis_threads: 2,
         };
         save_settings(&path, &settings).unwrap();
         let stored = load(&path).unwrap();
@@ -478,7 +796,7 @@ mod tests {
         let version: i64 = db
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 4);
+        assert_eq!(version, MIGRATIONS.len() as i64);
     }
 
     #[test]

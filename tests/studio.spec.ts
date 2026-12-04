@@ -61,14 +61,23 @@ test('cancela análise automaticamente ao mudar de posição sem exibir erro e m
   await page.addInitScript(() => {
     let rejectPending: ((reason?: unknown) => void) | null = null
     let cancelledCount = 0
+    const callbacks = new Map<number, (value: object) => void>()
+    let nextCallback = 1
     Object.assign(window, {
       isTauri: true,
       __TAURI_INTERNALS__: {
+        transformCallback: (fn: (value: object) => void) => {
+          const id = nextCallback++
+          callbacks.set(id, fn)
+          return id
+        },
+        unregisterCallback: (id: number) => callbacks.delete(id),
         invoke: async (command: string) => {
           if (command === 'load_local') {
             return { settings: { theme: 'dark', enginePath: 'C:\\stockfish.exe' }, workspace: null }
           }
           if (command === 'save_settings') return null
+          if (command === 'list_player_profiles') return []
           if (command === 'analyze_position') {
             return new Promise((_resolve, reject) => { rejectPending = reject })
           }
@@ -105,26 +114,38 @@ test('cancela análise automaticamente ao mudar de posição sem exibir erro e m
 
 test('permite explorar variantes no meio da partida, indica captura en passant, atalhos e PV clicável', async ({ page }) => {
   await page.addInitScript(() => {
+    const callbacks = new Map<number, (value: object) => void>()
+    let nextCallback = 1
+    let progressDelivered = 0
+    const lines = [
+      { rank: 1, depth: 18, score: { kind: 'cp', value: 45 }, bound: null, pv: ['g1f3', 'b8c6'], nodes: 10000, nps: 500000, wdl: [280, 620, 100] },
+      { rank: 2, depth: 18, score: { kind: 'cp', value: 20 }, bound: null, pv: ['f1c4', 'g8f6'], nodes: 10000, nps: 500000, wdl: [220, 680, 100] },
+    ]
     Object.assign(window, {
       isTauri: true,
       __TAURI_INTERNALS__: {
-        invoke: async (command: string) => {
+        transformCallback: (fn: (value: object) => void) => {
+          const id = nextCallback++
+          callbacks.set(id, fn)
+          return id
+        },
+        unregisterCallback: (id: number) => callbacks.delete(id),
+        invoke: async (command: string, payload?: unknown) => {
           if (command === 'load_local') {
             return { settings: { theme: 'dark', enginePath: 'C:\\stockfish.exe' }, workspace: null }
           }
           if (command === 'analyze_position') {
-            return {
-              engine: 'Stockfish 19',
-              bestMove: 'g1f3',
-              lines: [
-                { rank: 1, depth: 18, score: { kind: 'cp', value: 45 }, bound: null, pv: ['g1f3', 'b8c6'], nodes: 10000, nps: 500000, wdl: [280, 620, 100] },
-                { rank: 2, depth: 18, score: { kind: 'cp', value: 20 }, bound: null, pv: ['f1c4', 'g8f6'], nodes: 10000, nps: 500000, wdl: [220, 680, 100] },
-              ],
-            }
+            const { updates, requestId } = payload as { updates: { id: number }; requestId: number }
+            // Evento de outra requisição (obsoleto) deve ser ignorado pela interface.
+            callbacks.get(updates.id)?.({ index: 0, message: { event: 'progress', requestId: requestId + 999, engine: 'Stockfish 19', nnueNetwork: null, depth: 30, seldepth: null, nodes: 1, nps: 1, elapsedMs: 1, bestMove: 'a2a3', lines: [{ ...lines[0], score: { kind: 'cp', value: -900 }, pv: ['a2a3'] }] } })
+            callbacks.get(updates.id)?.({ index: 1, message: { event: 'progress', requestId, engine: 'Stockfish 19', nnueNetwork: 'nn-test.nnue', depth: 18, seldepth: 24, nodes: 10000, nps: 500000, elapsedMs: 20, bestMove: 'g1f3', lines } })
+            progressDelivered++
+            return { requestId, engine: 'Stockfish 19', nnueNetwork: 'nn-test.nnue', bestMove: 'g1f3', depth: 18, lines }
           }
           return null
         },
       },
+      __getProgressDelivered: () => progressDelivered,
     })
   })
 
@@ -141,6 +162,9 @@ test('permite explorar variantes no meio da partida, indica captura en passant, 
   await expect(page.locator('.eval-bar')).toContainText('0,5')
   await expect(page.locator('.board-arrows .arrow-engine')).toHaveCount(1)
   await expect(page.locator('.wdl-bar')).toBeVisible()
+  // O evento de progresso da requisição correta foi entregue pelo Channel; o obsoleto (−9,00) nunca foi exibido.
+  expect(await page.evaluate(() => (window as unknown as { __getProgressDelivered: () => number }).__getProgressDelivered())).toBe(1)
+  await expect(page.locator('.engine-results')).not.toContainText('−9,00')
 
   // Clicar na linha da engine joga 2. Nf3 abrindo Linha de exploração sem perder 2. d4 d5.
   await page.locator('.pv-button').first().click()
@@ -163,4 +187,71 @@ test('permite explorar variantes no meio da partida, indica captura en passant, 
   await page.getByRole('button', { name: 'Importar PGN' }).click()
   await page.locator('[data-square=e5]').click()
   await expect(page.locator('[data-square=d6] .target.capture')).toBeVisible()
+})
+
+test('bloqueia atalhos por trás do modal de promoção, protege PGN ao clicar em PV e salva estudo', async ({ page }) => {
+  await page.addInitScript(() => {
+    let savedWorkspace: { pgn: string; cursor: number; flipped: boolean } | null = null
+    const callbacks = new Map<number, (value: object) => void>()
+    let nextCallback = 1
+    Object.assign(window, {
+      isTauri: true,
+      __TAURI_INTERNALS__: {
+        transformCallback: (fn: (value: object) => void) => {
+          const id = nextCallback++
+          callbacks.set(id, fn)
+          return id
+        },
+        unregisterCallback: (id: number) => callbacks.delete(id),
+        invoke: async (command: string, payload?: unknown) => {
+          if (command === 'load_local') {
+            return { settings: { theme: 'dark', enginePath: 'C:\\stockfish.exe' }, workspace: savedWorkspace }
+          }
+          if (command === 'save_workspace') {
+            savedWorkspace = (payload as { workspace: { pgn: string; cursor: number; flipped: boolean } }).workspace
+            return null
+          }
+          if (command === 'analyze_position') {
+            return {
+              engine: 'Stockfish 19',
+              bestMove: 'd7d5',
+              lines: [
+                { rank: 1, depth: 14, score: { kind: 'cp', value: 15 }, bound: null, pv: ['d7d5'], nodes: 5000, nps: 400000, wdl: null },
+              ],
+            }
+          }
+          return null
+        },
+      },
+      __getSavedWorkspace: () => savedWorkspace,
+    })
+  })
+
+  await page.goto('/')
+  // Estudo aberto no último lance: clicar na PV abre exploração sem mutar o PGN salvo.
+  await page.locator('[data-square=e2]').click()
+  await page.locator('[data-square=e4]').click()
+  await page.getByRole('button', { name: 'Salvar estudo' }).click()
+  await expect(page.getByRole('button', { name: 'Estudo salvo' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Analisar posição' }).click()
+  await page.locator('.pv-button').first().click()
+  await expect(page.getByText('Linha de exploração', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Voltar à linha principal' }).click()
+  await expect(page.getByRole('button', { name: 'Estudo salvo' })).toBeVisible()
+
+  // Modal de promoção bloqueia atalhos globais (ArrowLeft e Shift+F) por trás do diálogo.
+  await page.getByRole('button', { name: 'PGN / FEN' }).click()
+  await page.getByRole('button', { name: 'FEN', exact: true }).click()
+  await page.getByLabel('Texto FEN').fill('4k3/P7/8/8/8/8/8/4K3 w - - 0 1')
+  await page.getByRole('button', { name: 'Importar FEN' }).click()
+  await page.locator('[data-square=a7]').click()
+  await page.locator('[data-square=a8]').click()
+  await expect(page.getByRole('dialog', { name: 'Escolha da promoção' })).toBeVisible()
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Shift+F')
+  await expect(page.getByRole('dialog', { name: 'Escolha da promoção' })).toBeVisible()
+  await expect(page.locator('.board .square').first()).toHaveAttribute('data-square', 'a8')
+  await page.getByRole('button', { name: 'Dama' }).click()
+  await expect(page.getByText('a8=Q')).toBeVisible()
 })
