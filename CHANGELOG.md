@@ -4,9 +4,13 @@ Todas as alterações relevantes do ChessForge estão registradas neste document
 
 ---
 
-## [Não publicado — evolução sobre `1.0.0-rc.1` (`SQLite v18`)] — 2026-12-02 a 2026-12-04
+## [Não publicado — evolução sobre `1.0.0-rc.1` (`SQLite v18`)] — 2026-12-02 a 2026-12-07
 
 ### Adicionado
+- **Book Content Processor — Complemento 16-B.1 (`2026-12-07`, [BOOK_PIPELINE.md](BOOK_PIPELINE.md)):**
+  - Pipeline modular em Python ([`tools/book_pipeline/`](tools/book_pipeline/)) com **0 dependências GPL/AGPL** (`pypdf` BSD-3-Clause, `pypdfium2` BSD-3-Clause/Apache-2.0, `opencv-python-headless` Apache-2.0, `rapidocr-onnxruntime` Apache-2.0 + `onnxruntime` MIT e motor FIDE próprio em [`chess_rules.py`](tools/book_pipeline/chess_rules.py), descartando `PyMuPDF` AGPL-3.0 e `python-chess` GPL-3.0+).
+  - Esquemas formais JSON Schema 2020-12 em [`schemas/books/`](schemas/books/) (`book-inventory`, `extracted-position`, `batch-checkpoint` e `cf-book-pack-v1`) e guias de curadoria em [`docs/books/`](docs/books/).
+  - CLI incremental com 10 comandos (`inventory`, `select-book`, `select-pages`, `process-batch`, `validate-positions`, `status`, `resume`, `export-authorized`, `import-app`, `report`), limite estrito de lotes (`<= 10` páginas) com redução adaptativa automática, correção de rotação OpenCV, detecção de diagramas 8×8, OCR localizado, Stockfish externo via UCI, fila de revisão para posições ambíguas e integração direta com `cf-book-pack-v1` e SQLite `v18`.
 - **Consolidação de Contexto, Governança Documental e Blindagem Git/CI (`2026-12-04`):**
   - Sincronização integral de [PROJECT_STATE.md](PROJECT_STATE.md), [HANDOFF.md](HANDOFF.md), [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), [ROADMAP.md](ROADMAP.md), [TESTING.md](TESTING.md), [PLATFORM_PARITY.md](PLATFORM_PARITY.md) e [README.md](README.md) com o estado real verificado (`SQLite v18`, 14 módulos).
   - Blindagem preventiva em [`.gitignore`](.gitignore) contra inclusão acidental de PDFs comerciais/privados (`*.pdf`, `private_library_pdfs/`), bancos SQLite pessoais (`*.sqlite*`, `*.db`), backups `.cfbackup`, chaves criptográficas e temporários.

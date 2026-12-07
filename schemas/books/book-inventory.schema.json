@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://chessforge.local/schemas/books/book-inventory.schema.json",
+  "title": "ChessForge Book Pipeline Inventory Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "generatedAtUtc",
+    "booksRootDir",
+    "totalFilesScanned",
+    "validPdfCount",
+    "duplicateFilesCount",
+    "encryptedBlockedCount",
+    "corruptedCount",
+    "documents"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "cf-book-inventory-v1"
+    },
+    "generatedAtUtc": {
+      "type": "string"
+    },
+    "booksRootDir": {
+      "type": "string"
+    },
+    "totalFilesScanned": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "validPdfCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "duplicateFilesCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "encryptedBlockedCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "corruptedCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "documents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "docId",
+          "fileName",
+          "relativePath",
+          "sizeBytes",
+          "modifiedAtUtc",
+          "sha256",
+          "integrityStatus",
+          "isEncryptedDrm",
+          "duplicateOfDocId",
+          "pageCount",
+          "pdfMetadata",
+          "defaultPermission",
+          "integrityNotes"
+        ],
+        "properties": {
+          "docId": { "type": "string", "minLength": 3 },
+          "fileName": { "type": "string", "minLength": 1 },
+          "relativePath": { "type": "string", "minLength": 1 },
+          "sizeBytes": { "type": "integer", "minimum": 0 },
+          "modifiedAtUtc": { "type": "string" },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "integrityStatus": {
+            "type": "string",
+            "enum": [
+              "valid_pdf",
+              "encrypted_drm_blocked",
+              "corrupted_pdf",
+              "empty_pdf"
+            ]
+          },
+          "isEncryptedDrm": { "type": "boolean" },
+          "duplicateOfDocId": { "type": ["string", "null"] },
+          "pageCount": { "type": "integer", "minimum": 0 },
+          "pdfMetadata": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "title",
+              "author",
+              "subject",
+              "creator",
+              "producer",
+              "hasPageLabels",
+              "hasOutlines"
+            ],
+            "properties": {
+              "title": { "type": "string" },
+              "author": { "type": "string" },
+              "subject": { "type": "string" },
+              "creator": { "type": "string" },
+              "producer": { "type": "string" },
+              "hasPageLabels": { "type": "boolean" },
+              "hasOutlines": { "type": "boolean" }
+            }
+          },
+          "defaultPermission": {
+            "type": "string",
+            "enum": [
+              "private_local_only",
+              "public_domain_verified",
+              "authorized_pack",
+              "original_chessforge"
+            ]
+          },
+          "integrityNotes": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}
