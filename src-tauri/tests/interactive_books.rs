@@ -541,3 +541,137 @@ fn player_game_integration_recommends_rook_endgames_and_pawn_structures_isolatin
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn original_tactical_foundations_pack_imports_probes_syzygy_and_grades_all_six_exercises() {
+    let dir = temp_dir_for("tactical_foundations_pack");
+    let db = dir.join("chessforge.sqlite3");
+
+    let pack_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../docs/books/packs/cf-book-pack-fundamentos-reconhecimento-tatico-v1.json");
+    let raw_json = fs::read_to_string(&pack_path).expect("Pacote original tático I deve existir");
+
+    let imported = import_book_pack_json(&db, &raw_json).unwrap();
+    assert_eq!(imported.status, "completed");
+    assert_eq!(
+        imported.target_book_id,
+        "book-fundamentos-reconhecimento-tatico"
+    );
+    assert_eq!(imported.items_validated, 6);
+    assert_eq!(imported.items_rejected, 0);
+
+    let book_id = imported.target_book_id.clone();
+    let detail = get_book_detail(&db, &book_id).unwrap();
+    assert_eq!(detail.summary.category, "Táticas");
+    assert_eq!(detail.summary.units_count, 6);
+    assert_eq!(detail.summary.positions_count, 6);
+    assert_eq!(detail.sections.len(), 3);
+    assert_eq!(detail.units.len(), 6);
+
+    // Verifica assinatura de 5 peças (escopo Syzygy KRBvKR) na posição de transferência P06
+    let p6_fen = &detail.units[5].positions[0].original_fen;
+    let syz = chessforge::syzygy::probe_syzygy_position(&db, p6_fen, None).unwrap();
+    assert_eq!(syz.piece_count, 5);
+    assert_eq!(syz.material_signature, "KRBvKR");
+    assert!(!syz.castling_rights_present);
+
+    // Resolve e valida todos os 6 exercícios interativos originais
+    let attempts = [
+        SubmitBookAttemptRequest {
+            book_id: book_id.clone(),
+            unit_id: "unit-tac01-01".into(),
+            exercise_id: "ex-tac01-01".into(),
+            study_mode: "training".into(),
+            submitted_move: "Qd1".into(),
+            submitted_line: String::new(),
+            submitted_choice: "Ameaça ...Qe1+ seguida de ...Rxe1# na 1ª fileira".into(),
+            submitted_verdict: String::new(),
+            submitted_target_square: String::new(),
+            submitted_reasoning: "Profilaxia na 1ª fileira.".into(),
+            hints_used: 0,
+            elapsed_ms: 4200,
+        },
+        SubmitBookAttemptRequest {
+            book_id: book_id.clone(),
+            unit_id: "unit-tac01-02".into(),
+            exercise_id: "ex-tac01-02".into(),
+            study_mode: "training".into(),
+            submitted_move: "Qxc4".into(),
+            submitted_line: String::new(),
+            submitted_choice: String::new(),
+            submitted_verdict: "unsound".into(),
+            submitted_target_square: String::new(),
+            submitted_reasoning: "Bispo atacante solto em c4.".into(),
+            hints_used: 0,
+            elapsed_ms: 5100,
+        },
+        SubmitBookAttemptRequest {
+            book_id: book_id.clone(),
+            unit_id: "unit-tac01-03".into(),
+            exercise_id: "ex-tac01-03".into(),
+            study_mode: "training".into(),
+            submitted_move: "Ng6+".into(),
+            submitted_line: String::new(),
+            submitted_choice: String::new(),
+            submitted_verdict: String::new(),
+            submitted_target_square: "g6".into(),
+            submitted_reasoning: "Rei sem casas legais.".into(),
+            hints_used: 0,
+            elapsed_ms: 3800,
+        },
+        SubmitBookAttemptRequest {
+            book_id: book_id.clone(),
+            unit_id: "unit-tac01-04".into(),
+            exercise_id: "ex-tac01-04".into(),
+            study_mode: "training".into(),
+            submitted_move: "Qd3+".into(),
+            submitted_line: String::new(),
+            submitted_choice: String::new(),
+            submitted_verdict: String::new(),
+            submitted_target_square: String::new(),
+            submitted_reasoning: "Ataque duplo sem sacrifício em h7 e b5.".into(),
+            hints_used: 0,
+            elapsed_ms: 3100,
+        },
+        SubmitBookAttemptRequest {
+            book_id: book_id.clone(),
+            unit_id: "unit-tac01-05".into(),
+            exercise_id: "ex-tac01-05".into(),
+            study_mode: "training".into(),
+            submitted_move: String::new(),
+            submitted_line: "1. Bxh7+ Kh8 2. Rxe7".into(),
+            submitted_choice: String::new(),
+            submitted_verdict: String::new(),
+            submitted_target_square: String::new(),
+            submitted_reasoning: "Torre em tocaia atrás do bispo.".into(),
+            hints_used: 0,
+            elapsed_ms: 6300,
+        },
+        SubmitBookAttemptRequest {
+            book_id: book_id.clone(),
+            unit_id: "unit-tac01-06".into(),
+            exercise_id: "ex-tac01-06".into(),
+            study_mode: "training".into(),
+            submitted_move: "Be5+".into(),
+            submitted_line: String::new(),
+            submitted_choice: String::new(),
+            submitted_verdict: String::new(),
+            submitted_target_square: String::new(),
+            submitted_reasoning: "Interseção geométrica única em KRBvKR.".into(),
+            hints_used: 0,
+            elapsed_ms: 5500,
+        },
+    ];
+
+    for req in attempts {
+        let ex_id = req.exercise_id.clone();
+        let res = submit_book_attempt(&db, req).unwrap();
+        assert!(res.passed, "Exercício {ex_id} deveria ser aprovado");
+    }
+
+    let updated = get_book_detail(&db, &book_id).unwrap();
+    assert_eq!(updated.summary.progress.exercises_completed, 6);
+    assert!((updated.summary.progress.activities_completed_pct - 100.0).abs() < 0.01);
+
+    let _ = fs::remove_dir_all(&dir);
+}

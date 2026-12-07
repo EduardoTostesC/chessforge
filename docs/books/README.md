@@ -10,6 +10,8 @@ Este diretório reúne as diretrizes operacionais de processamento incremental, 
 4. **Fluxos de Importação no Aplicativo:** [../../BOOK_IMPORT.md](../../BOOK_IMPORT.md)
 5. **Política de Direitos Autorais e 5 Camadas de Voz:** [../../CONTENT_POLICY.md](../../CONTENT_POLICY.md)
 6. **Esquemas JSON Formais:** [../../schemas/books/](../../schemas/books/)
+7. **Pacotes Interativos Autorais (`cf-book-pack-v1`, CC-BY-4.0):**
+   - [packs/cf-book-pack-fundamentos-reconhecimento-tatico-v1.json](packs/cf-book-pack-fundamentos-reconhecimento-tatico-v1.json) — *Caderno Tático I: Definições, Sinais de Combinação e Ataque Duplo* (6 posições 100% originais `CF-TAC01-P01..P06` e 6 exercícios interativos `CF-TAC01-EX01..EX06` validados por `cozy-chess`, Stockfish 19 e sonda de final de 5 peças `KRBvKR`).
 
 ---
 

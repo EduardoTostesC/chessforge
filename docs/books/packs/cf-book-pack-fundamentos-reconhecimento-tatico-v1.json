@@ -1,0 +1,841 @@
+{
+  "formatVersion": "cf-book-pack-v1",
+  "packageId": "cf-book-pack-fundamentos-reconhecimento-tatico-v1",
+  "packageVersion": "1.0.0",
+  "bookId": "book-fundamentos-reconhecimento-tatico",
+  "slug": "caderno-tatico-1-definicoes-reconhecimento-ataque-duplo",
+  "title": "Caderno Tático I: Definições, Sinais de Combinação e Ataque Duplo",
+  "subtitle": "Atividades Interativas Originais sobre Profilaxia, Sacrifícios, Reconhecimento e Descobertos",
+  "authorName": "Equipe Editorial ChessForge",
+  "editionLabel": "1ª Edição Digital Interativa Original ChessForge (2026)",
+  "publicationYear": "2026",
+  "language": "pt-BR",
+  "description": "Caderno interativo 100% original (CC-BY-4.0) dedicado aos fundamentos do pensamento tático: articulação com os quatro elementos estratégicos, tática como alarme antecipado, julgamento de combinações falhas, quatro indicadores de reconhecimento de padrões, ataque duplo puro e ataque descoberto em meio-jogo e final de 5 peças validado com Stockfish 19.",
+  "category": "Táticas",
+  "recommendedLevel": "intermediate",
+  "bibliographicId": "CF-BOOK-2026-TAC-01",
+  "originLabel": "Produção Editorial Original ChessForge (CC-BY-4.0)",
+  "permissionLevel": "public_with_attribution",
+  "licenseLabel": "CC-BY-4.0 — Equipe Editorial ChessForge",
+  "allowPublicExport": true,
+  "allowAuthorQuote": false,
+  "copyrightHolder": "Equipe Editorial ChessForge",
+  "jurisdictionNote": "Posições, enunciados, dicas e comentários 100% originais compostos pela Equipe Editorial ChessForge; nenhum PDF privado, diagrama comercial ou texto protegido de terceiros foi incluído.",
+  "containsPrivatePdf": false,
+  "containsUnauthorizedProtectedText": false,
+  "sections": [
+    {
+      "id": "sec-tac01-01",
+      "sectionNumber": "Seção 1",
+      "title": "Os Quatro Elementos e a Função Dupla da Tática",
+      "summary": "Conexão entre força, tempo, espaço e estrutura de peões com a vigilância tática imediata e a profilaxia.",
+      "printedPageStart": "",
+      "printedPageEnd": "",
+      "sortOrder": 1
+    },
+    {
+      "id": "sec-tac01-02",
+      "sectionNumber": "Seção 2",
+      "title": "Combinações, Sacrifícios Refutáveis e Sinais de Reconhecimento",
+      "summary": "Distinção entre tática pura e combinação sacrificial, avaliação crítica de combinações falhas e leitura dos indicadores posicionais.",
+      "printedPageStart": "",
+      "printedPageEnd": "",
+      "sortOrder": 2
+    },
+    {
+      "id": "sec-tac01-03",
+      "sectionNumber": "Seção 3",
+      "title": "Raiz do Ataque Duplo e Peças de Longo Alcance em Tocaia",
+      "summary": "O ataque simultâneo a dois alvos e a geometria seletiva do ataque descoberto em meio-jogo e final de 5 peças.",
+      "printedPageStart": "",
+      "printedPageEnd": "",
+      "sortOrder": 3
+    }
+  ],
+  "units": [
+    {
+      "id": "unit-tac01-01",
+      "sectionId": "sec-tac01-01",
+      "unitCode": "UNIT-TAC01-01",
+      "title": "Estratégia vs. Tática como Sistema de Alarme Antecipado",
+      "unitType": "threat_identification",
+      "conceptualExplanationOriginal": "Planos apoiados nos quatro elementos estruturais (força, tempo, espaço e estrutura de peões) podem ruir em um único lance se a vigilância tática falhar. A leitura tática cumpre dupla missão: explorar falhas concretas do oponente e soar o alarme antecipado contra ameaças imediatas ao próprio rei.",
+      "authorCommentaryAuthorized": "",
+      "authorQuoteSourcePage": "",
+      "engineAnalysisSummary": "Stockfish 19 (prof. 16): melhor lance Qd1 (d5d1, aval. +252 cp).",
+      "concepts": [
+        "profilaxia_tatica",
+        "quatro_elementos",
+        "mate_corredor"
+      ],
+      "crossLinks": [
+        {
+          "targetModule": "tactics",
+          "targetSlug": "back-rank-weakness",
+          "relationLabel": "Treinar Fraqueza da 1ª Fileira"
+        },
+        {
+          "targetModule": "middlegame",
+          "targetSlug": "profilaxia-ativa",
+          "relationLabel": "Profilaxia na Academia de Meio-Jogo"
+        }
+      ],
+      "sortOrder": 1,
+      "estimatedMinutes": 7,
+      "positions": [
+        {
+          "id": "pos-tac01-01",
+          "positionCode": "CF-TAC01-P01",
+          "title": "Vigilância Tática e Alarme Antecipado na 1ª Fileira",
+          "originalFen": "4r1k1/5p2/7p/1P1Q4/P1b3p1/B7/4qPPP/2R3K1 w - - 0 24",
+          "fenHasExplicitCastling": true,
+          "fenHasExplicitEp": true,
+          "fenHasExplicitClocks": true,
+          "knownMoveHistoryUci": "",
+          "boardOrientation": "white",
+          "mainlineSan": [
+            "Qd1",
+            "Qe4",
+            "Bb4"
+          ],
+          "variations": [
+            {
+              "id": "var-tac01-p01-blunder",
+              "label": "Falha de vigilância (1. Qxc4??)",
+              "anchorPly": 0,
+              "movesUci": [
+                "d5c4",
+                "e2c4"
+              ],
+              "movesSan": [
+                "Qxc4",
+                "Qxc4"
+              ],
+              "explanationOriginal": "Capturar o bispo ignora a sobrecarga da 1ª fileira: 2. Rxc4?? permitiria 2...Re1#."
+            }
+          ],
+          "arrows": [
+            {
+              "from": "e2",
+              "to": "e1",
+              "label": "Ameaça ...Qe1+"
+            },
+            {
+              "from": "d5",
+              "to": "d1",
+              "label": "Defesa única"
+            }
+          ],
+          "highlights": [
+            "e1",
+            "d5"
+          ],
+          "pieceCallouts": [
+            {
+              "square": "e1",
+              "pieceLabel": "Casa crítica",
+              "roleNote": "Alvo de mate de corredor caso a dama branca abandone a cobertura."
+            },
+            {
+              "square": "b5",
+              "pieceLabel": "Peão passado",
+              "roleNote": "Vantagem estratégica que só frutifica se o golpe imediato for neutralizado."
+            }
+          ],
+          "moveComments": [
+            {
+              "ply": 1,
+              "authorAuthorized": "",
+              "pageReference": "",
+              "chessforgeEditorial": "1. Qd1! preserva a dama atacada por Bc4 e blinda a casa e1 contra a combinação de corredor.",
+              "engineAnalysis": "Stockfish 19 (prof. 16): melhor lance Qd1 (d5d1, aval. +252 cp)."
+            }
+          ],
+          "printedPage": "",
+          "diagramIdentifier": "CF-ORIG-D01",
+          "solutionUci": [
+            "d5d1"
+          ],
+          "alternativesUci": [],
+          "reuseLibraryGameId": null
+        }
+      ],
+      "exercises": [
+        {
+          "id": "ex-tac01-01",
+          "positionId": "pos-tac01-01",
+          "exerciseCode": "CF-TAC01-EX01",
+          "activityType": "threat_identification",
+          "promptText": "Identifique o golpe tático imediato que as Pretas ameaçam na 1ª fileira e jogue o único lance que preserva a Dama branca neutralizando o mate.",
+          "evaluationCriteria": {
+            "mode": "threat_and_defense",
+            "targetSquare": "",
+            "expectedChoice": "Qe1",
+            "expectedVerdict": "",
+            "minLinePlies": 1,
+            "disallowHints": false,
+            "hideEvalDuringAttempt": true
+          },
+          "options": [
+            "Ameaça ...Qe1+ seguida de ...Rxe1# na 1ª fileira",
+            "Ameaça ...Bxa3 ganhando os dois peões passados",
+            "Ameaça ...g3 abrindo a coluna f sobre f2"
+          ],
+          "expectedMovesUci": [
+            "d5d1"
+          ],
+          "acceptedAlternativesUci": [],
+          "refutationLineSan": "1. Qxc4?? Qxc4 e a torre branca continua presa à defesa de Re1#.",
+          "progressiveHints": [
+            "Observe o alinhamento da Dama preta em e2 com a Torre em e8.",
+            "A Dama branca precisa sair do ataque de Bc4 mantendo cobertura direta sobre e1."
+          ],
+          "solutionExplanationOriginal": "1. Qd1! atende às duas urgências concretas: retira a Dama da mira de Bc4 e defende e1 contra 1...Qe1+ 2. Rxe1 Rxe1#.",
+          "isUnseenTransfer": false,
+          "difficulty": 1480,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "id": "unit-tac01-02",
+      "sectionId": "sec-tac01-02",
+      "unitCode": "UNIT-TAC01-02",
+      "title": "Combinações Genuínas e Refutação de Sacrifícios Incorretos",
+      "unitType": "unsound_sacrifice_detection",
+      "conceptualExplanationOriginal": "Toda combinação envolve sacrifício aliado a uma sequência forçada que explora particularidades da posição. Contudo, nem toda tentativa combinativa é correta: julgar com frieza se o sacrifício funciona ou possui refutação concreta evita tanto o otimismo imprudente no ataque quanto o pânico na defesa.",
+      "authorCommentaryAuthorized": "",
+      "authorQuoteSourcePage": "",
+      "engineAnalysisSummary": "Stockfish 19 (prof. 16): melhor lance Qxc4 (e4c4, aval. +909 cp).",
+      "concepts": [
+        "combinacao_falha",
+        "refutacao_defensiva",
+        "avaliacao_sacrificio"
+      ],
+      "crossLinks": [
+        {
+          "targetModule": "tactics",
+          "targetSlug": "defensive-refutation",
+          "relationLabel": "Defesa Concreta em Táticas"
+        }
+      ],
+      "sortOrder": 2,
+      "estimatedMinutes": 8,
+      "positions": [
+        {
+          "id": "pos-tac01-02",
+          "positionCode": "CF-TAC01-P02",
+          "title": "Julgamento Objetivo de Tentativa Combinativa Incorreta",
+          "originalFen": "r4rk1/pppb2p1/2n4p/6NQ/2B1q3/2P5/PP3PPP/5RK1 b - - 1 15",
+          "fenHasExplicitCastling": true,
+          "fenHasExplicitEp": true,
+          "fenHasExplicitClocks": true,
+          "knownMoveHistoryUci": "",
+          "boardOrientation": "black",
+          "mainlineSan": [
+            "Qxc4",
+            "Qd1",
+            "hxg5"
+          ],
+          "variations": [
+            {
+              "id": "var-tac01-p02-panic",
+              "label": "Recuo passivo (1...Kh8??)",
+              "anchorPly": 0,
+              "movesUci": [
+                "g8h8",
+                "g5e4"
+              ],
+              "movesSan": [
+                "Kh8",
+                "Nxe4"
+              ],
+              "explanationOriginal": "Recuar o rei sem eliminar o bispo de c4 entrega a dama de e4 gratuitamente."
+            }
+          ],
+          "arrows": [
+            {
+              "from": "e4",
+              "to": "c4",
+              "label": "Refutação única"
+            }
+          ],
+          "highlights": [
+            "c4",
+            "f7"
+          ],
+          "pieceCallouts": [
+            {
+              "square": "c4",
+              "pieceLabel": "Bispo atacante solto",
+              "roleNote": "Sustenta a ameaça em f7, mas carece de proteção."
+            }
+          ],
+          "moveComments": [
+            {
+              "ply": 1,
+              "authorAuthorized": "",
+              "pageReference": "",
+              "chessforgeEditorial": "Uma tentativa de combinação com sacrifício pode ser objetivamente falha: 1...Qxc4! elimina a peça chave do ataque e mantém vantagem decisiva.",
+              "engineAnalysis": "Stockfish 19 (prof. 16): melhor lance Qxc4 (e4c4, aval. +909 cp)."
+            }
+          ],
+          "printedPage": "",
+          "diagramIdentifier": "CF-ORIG-D02",
+          "solutionUci": [
+            "e4c4"
+          ],
+          "alternativesUci": [],
+          "reuseLibraryGameId": null
+        }
+      ],
+      "exercises": [
+        {
+          "id": "ex-tac01-02",
+          "positionId": "pos-tac01-02",
+          "exerciseCode": "CF-TAC01-EX02",
+          "activityType": "unsound_sacrifice_detection",
+          "promptText": "As Brancas sacrificaram material para mirar f7 e h7. Julgue a correção da combinação ('sound' ou 'unsound') e execute a refutação exata das Pretas.",
+          "evaluationCriteria": {
+            "mode": "unsound_verdict_and_refutation",
+            "targetSquare": "",
+            "expectedChoice": "",
+            "expectedVerdict": "unsound",
+            "minLinePlies": 1,
+            "disallowHints": false,
+            "hideEvalDuringAttempt": true
+          },
+          "options": [
+            "unsound",
+            "sound"
+          ],
+          "expectedMovesUci": [
+            "e4c4"
+          ],
+          "acceptedAlternativesUci": [],
+          "refutationLineSan": "1...Qxc4! elimina o bispo atacante de f7 e sai da mira de Ng5 com peça limpa de vantagem.",
+          "progressiveHints": [
+            "Verifique qual peça branca sustenta a ameaça sobre f7 e se ela está protegida.",
+            "Ao capturar em c4, a Dama preta também escapa do ataque do Cavalo em g5."
+          ],
+          "solutionExplanationOriginal": "A investida branca é incorreta ('unsound'): 1...Qxc4! suprime simultaneamente a pressão em f7 e o ataque sobre a Dama preta.",
+          "isUnseenTransfer": false,
+          "difficulty": 1520,
+          "sortOrder": 2
+        }
+      ]
+    },
+    {
+      "id": "unit-tac01-03",
+      "sectionId": "sec-tac01-02",
+      "unitCode": "UNIT-TAC01-03",
+      "title": "Sinais de Combinação: Rei Exposto e Rei Privado de Casas Legais",
+      "unitType": "pattern_recognition",
+      "conceptualExplanationOriginal": "Combinações não surgem do acaso: elas florescem quando a posição apresenta indicadores estruturais claros. Os dois primeiros sinais críticos envolvem o monarca adversário — abrigo enfraquecido e ausência total de casas legais de fuga, situação em que qualquer xeque adicional ou abertura de linha torna-se letal.",
+      "authorCommentaryAuthorized": "",
+      "authorQuoteSourcePage": "",
+      "engineAnalysisSummary": "Stockfish 19 (prof. 16): melhor lance Ng6+ (e5g6, aval. Mate em 2).",
+      "concepts": [
+        "reconhecimento_padroes",
+        "rei_sem_casas",
+        "sacrificio_abertura_coluna"
+      ],
+      "crossLinks": [
+        {
+          "targetModule": "tactics",
+          "targetSlug": "mating-nets",
+          "relationLabel": "Redes de Mate no Treinador Tático"
+        }
+      ],
+      "sortOrder": 3,
+      "estimatedMinutes": 7,
+      "positions": [
+        {
+          "id": "pos-tac01-03",
+          "positionCode": "CF-TAC01-P03",
+          "title": "Rei sem Casas Legais e Abertura Forçada de Coluna",
+          "originalFen": "r4r1k/ppq3pp/2n5/4N3/2B5/1Q6/PPP2PPP/5RK1 w - - 0 18",
+          "fenHasExplicitCastling": true,
+          "fenHasExplicitEp": true,
+          "fenHasExplicitClocks": true,
+          "knownMoveHistoryUci": "",
+          "boardOrientation": "white",
+          "mainlineSan": [
+            "Ng6+",
+            "hxg6",
+            "Qh3#"
+          ],
+          "variations": [],
+          "arrows": [
+            {
+              "from": "c4",
+              "to": "g8",
+              "label": "Vigia g8"
+            },
+            {
+              "from": "e5",
+              "to": "g6",
+              "label": "Sacrifício forçado"
+            }
+          ],
+          "highlights": [
+            "h8",
+            "g8",
+            "g6"
+          ],
+          "pieceCallouts": [
+            {
+              "square": "h8",
+              "pieceLabel": "Rei sem fuga",
+              "roleNote": "Com g8 cortada por Bc4, o rei preto não dispõe de nenhum lance legal."
+            }
+          ],
+          "moveComments": [
+            {
+              "ply": 1,
+              "authorAuthorized": "",
+              "pageReference": "",
+              "chessforgeEditorial": "1. Ng6+! explora o rei privado de casas legais: 1...hxg6 é única e abre a coluna h para 2. Qh3#.",
+              "engineAnalysis": "Stockfish 19 (prof. 16): melhor lance Ng6+ (e5g6, aval. Mate em 2)."
+            }
+          ],
+          "printedPage": "",
+          "diagramIdentifier": "CF-ORIG-D03",
+          "solutionUci": [
+            "e5g6"
+          ],
+          "alternativesUci": [],
+          "reuseLibraryGameId": null
+        }
+      ],
+      "exercises": [
+        {
+          "id": "ex-tac01-03",
+          "positionId": "pos-tac01-03",
+          "exerciseCode": "CF-TAC01-EX03",
+          "activityType": "pattern_recognition",
+          "promptText": "O Rei preto em h8 está sem casas legais por ação de Bc4. Indique a casa do sacrifício forçado e execute o lance que decide em 2 lances.",
+          "evaluationCriteria": {
+            "mode": "pattern_square_and_move",
+            "targetSquare": "g6",
+            "expectedChoice": "",
+            "expectedVerdict": "",
+            "minLinePlies": 1,
+            "disallowHints": false,
+            "hideEvalDuringAttempt": true
+          },
+          "options": [],
+          "expectedMovesUci": [
+            "e5g6"
+          ],
+          "acceptedAlternativesUci": [],
+          "refutationLineSan": "1. Ng6+! hxg6 2. Qh3#",
+          "progressiveHints": [
+            "Como g8 está controlada por Bc4, o Rei preto não pode se mover.",
+            "Forçar a captura pelo peão h7 abre o corredor lateral para a Dama branca."
+          ],
+          "solutionExplanationOriginal": "1. Ng6+! força 1...hxg6 (único lance legal das Pretas), abrindo a coluna h para o mate imediato 2. Qh3#.",
+          "isUnseenTransfer": false,
+          "difficulty": 1490,
+          "sortOrder": 3
+        }
+      ]
+    },
+    {
+      "id": "unit-tac01-04",
+      "sectionId": "sec-tac01-02",
+      "unitCode": "UNIT-TAC01-04",
+      "title": "Peças Soltas e a Diferença entre Tática Pura e Combinação",
+      "unitType": "move_choice",
+      "conceptualExplanationOriginal": "Peças não-peões desprotegidas ou mal defendidas constituem os outros dois sinais clássicos de alerta tático. Quando dois alvos vulneráveis podem ser atingidos simultaneamente sem necessidade de sacrifício, temos uma manobra tática pura de ataque duplo — matriz operacional da maioria dos golpes enxadrísticos.",
+      "authorCommentaryAuthorized": "",
+      "authorQuoteSourcePage": "",
+      "engineAnalysisSummary": "Stockfish 19 (prof. 16): melhor lance Qd3+ (d2d3, aval. +603 cp).",
+      "concepts": [
+        "ataque_duplo",
+        "peca_solta",
+        "tatica_sem_sacrificio"
+      ],
+      "crossLinks": [
+        {
+          "targetModule": "tactics",
+          "targetSlug": "double-attack",
+          "relationLabel": "Praticar Ataque Duplo"
+        }
+      ],
+      "sortOrder": 4,
+      "estimatedMinutes": 6,
+      "positions": [
+        {
+          "id": "pos-tac01-04",
+          "positionCode": "CF-TAC01-P04",
+          "title": "Tática Pura sem Sacrifício: Ataque Duplo a Rei e Peça Solta",
+          "originalFen": "8/2q2ppk/3pp3/pnp5/8/2P2N2/PP1Q1PPP/6K1 w - - 0 20",
+          "fenHasExplicitCastling": true,
+          "fenHasExplicitEp": true,
+          "fenHasExplicitClocks": true,
+          "knownMoveHistoryUci": "",
+          "boardOrientation": "white",
+          "mainlineSan": [
+            "Qd3+",
+            "g6",
+            "Qxb5"
+          ],
+          "variations": [],
+          "arrows": [
+            {
+              "from": "d3",
+              "to": "h7",
+              "label": "Xeque"
+            },
+            {
+              "from": "d3",
+              "to": "b5",
+              "label": "Peça sem defesa"
+            }
+          ],
+          "highlights": [
+            "d3",
+            "h7",
+            "b5"
+          ],
+          "pieceCallouts": [
+            {
+              "square": "b5",
+              "pieceLabel": "Cavalo desprotegido",
+              "roleNote": "Peça não-peão sem nenhum defensor — sinal imediato para ataque duplo."
+            }
+          ],
+          "moveComments": [
+            {
+              "ply": 1,
+              "authorAuthorized": "",
+              "pageReference": "",
+              "chessforgeEditorial": "1. Qd3+! ilustra uma manobra tática pura (sem sacrifício): ataca simultaneamente o rei em h7 e o cavalo solto em b5.",
+              "engineAnalysis": "Stockfish 19 (prof. 16): melhor lance Qd3+ (d2d3, aval. +603 cp)."
+            }
+          ],
+          "printedPage": "",
+          "diagramIdentifier": "CF-ORIG-D04",
+          "solutionUci": [
+            "d2d3"
+          ],
+          "alternativesUci": [],
+          "reuseLibraryGameId": null
+        }
+      ],
+      "exercises": [
+        {
+          "id": "ex-tac01-04",
+          "positionId": "pos-tac01-04",
+          "exerciseCode": "CF-TAC01-EX04",
+          "activityType": "move_choice",
+          "promptText": "Localize a peça não-peão sem defesa das Pretas e execute o ataque duplo imediato das Brancas.",
+          "evaluationCriteria": {
+            "mode": "exact_or_alt_uci",
+            "targetSquare": "",
+            "expectedChoice": "",
+            "expectedVerdict": "",
+            "minLinePlies": 1,
+            "disallowHints": false,
+            "hideEvalDuringAttempt": true
+          },
+          "options": [],
+          "expectedMovesUci": [
+            "d2d3"
+          ],
+          "acceptedAlternativesUci": [],
+          "refutationLineSan": "1. Qd3+! g6 2. Qxb5",
+          "progressiveHints": [
+            "Verifique o estado de proteção do Cavalo preto em b5.",
+            "Busque uma casa na coluna d que alinhe xeque na diagonal b1-h7 e ataque direto a b5."
+          ],
+          "solutionExplanationOriginal": "1. Qd3+! dá xeque na diagonal b1-h7 e mira simultaneamente o Cavalo desprotegido em b5, ganhando peça limpa sem sacrifício.",
+          "isUnseenTransfer": false,
+          "difficulty": 1420,
+          "sortOrder": 4
+        }
+      ]
+    },
+    {
+      "id": "unit-tac01-05",
+      "sectionId": "sec-tac01-03",
+      "unitCode": "UNIT-TAC01-05",
+      "title": "Ataque Descoberto: Peça de Longo Alcance em Tocaia",
+      "unitType": "blind_calculation",
+      "conceptualExplanationOriginal": "No ataque descoberto, uma peça de longo alcance (Dama, Torre ou Bispo) permanece em tocaia atrás de uma peça ou peão próprio. Ao se deslocar criando uma ameaça urgente — como xeque —, a peça da frente impede que o adversário salve o alvo exposto na linha recém-aberta.",
+      "authorCommentaryAuthorized": "",
+      "authorQuoteSourcePage": "",
+      "engineAnalysisSummary": "Stockfish 19 (prof. 16): melhor lance Bxh7+ (e4h7, aval. +944 cp).",
+      "concepts": [
+        "ataque_descoberto",
+        "peca_em_tocaia",
+        "calculo_forcado"
+      ],
+      "crossLinks": [
+        {
+          "targetModule": "tactics",
+          "targetSlug": "discovered-attack",
+          "relationLabel": "Ataques Descobertos na Academia"
+        }
+      ],
+      "sortOrder": 5,
+      "estimatedMinutes": 9,
+      "positions": [
+        {
+          "id": "pos-tac01-05",
+          "positionCode": "CF-TAC01-P05",
+          "title": "Ataque Descoberto: Torre em Tocaia atrás de Bispo Próprio",
+          "originalFen": "1r3rk1/4qppp/p2p4/1p6/2n1B3/2P5/PPQ2PPP/R3R1K1 w - - 0 18",
+          "fenHasExplicitCastling": true,
+          "fenHasExplicitEp": true,
+          "fenHasExplicitClocks": true,
+          "knownMoveHistoryUci": "",
+          "boardOrientation": "white",
+          "mainlineSan": [
+            "Bxh7+",
+            "Kh8",
+            "Rxe7"
+          ],
+          "variations": [
+            {
+              "id": "var-tac01-p05-slow",
+              "label": "Descoberto sem xeque (1. Bd3?)",
+              "anchorPly": 0,
+              "movesUci": [
+                "e4d3",
+                "e7h4"
+              ],
+              "movesSan": [
+                "Bd3",
+                "Qh4"
+              ],
+              "explanationOriginal": "Mover o bispo sem criar ameaça forçada permite que a dama preta escape da linha da torre."
+            }
+          ],
+          "arrows": [
+            {
+              "from": "e4",
+              "to": "h7",
+              "label": "Xeque intermediário"
+            },
+            {
+              "from": "e1",
+              "to": "e7",
+              "label": "Tocaia na coluna e"
+            }
+          ],
+          "highlights": [
+            "e1",
+            "e4",
+            "e7",
+            "h7"
+          ],
+          "pieceCallouts": [
+            {
+              "square": "e1",
+              "pieceLabel": "Torre em tocaia",
+              "roleNote": "Peça de longo alcance alinhada à dama adversária atrás do próprio bispo."
+            }
+          ],
+          "moveComments": [
+            {
+              "ply": 1,
+              "authorAuthorized": "",
+              "pageReference": "",
+              "chessforgeEditorial": "1. Bxh7+! desloca o bispo com xeque (apoiado por Qc2), impedindo a fuga de Qe7 antes de 2. Rxe7.",
+              "engineAnalysis": "Stockfish 19 (prof. 16): melhor lance Bxh7+ (e4h7, aval. +944 cp)."
+            }
+          ],
+          "printedPage": "",
+          "diagramIdentifier": "CF-ORIG-D05",
+          "solutionUci": [
+            "e4h7",
+            "g8h8",
+            "e1e7"
+          ],
+          "alternativesUci": [],
+          "reuseLibraryGameId": null
+        }
+      ],
+      "exercises": [
+        {
+          "id": "ex-tac01-05",
+          "positionId": "pos-tac01-05",
+          "exerciseCode": "CF-TAC01-EX05",
+          "activityType": "blind_calculation",
+          "promptText": "Sem mover as peças, calcule e digite os 3 primeiros meios-lances (SAN ou UCI) que exploram a Torre branca em tocaia na coluna e.",
+          "evaluationCriteria": {
+            "mode": "blind_line",
+            "targetSquare": "",
+            "expectedChoice": "",
+            "expectedVerdict": "",
+            "minLinePlies": 3,
+            "disallowHints": false,
+            "hideEvalDuringAttempt": true
+          },
+          "options": [],
+          "expectedMovesUci": [
+            "e4h7",
+            "g8h8",
+            "e1e7"
+          ],
+          "acceptedAlternativesUci": [],
+          "refutationLineSan": "1. Bxh7+! Kh8 2. Rxe7",
+          "progressiveHints": [
+            "Se o Bispo de e4 sair sem dar xeque, a Dama preta escapa com 1...Qh4.",
+            "A bateria Qc2+Be4 permite abrir a coluna e com xeque forçado em h7."
+          ],
+          "solutionExplanationOriginal": "1. Bxh7+! obriga 1...Kh8 (pois Qc2 protege o bispo), permitindo 2. Rxe7 com ganho limpo da Dama preta.",
+          "isUnseenTransfer": false,
+          "difficulty": 1560,
+          "sortOrder": 5
+        }
+      ]
+    },
+    {
+      "id": "unit-tac01-06",
+      "sectionId": "sec-tac01-03",
+      "unitCode": "UNIT-TAC01-06",
+      "title": "Transferência Inédita em Final de 5 Peças: Xeque Descoberto Seletivo",
+      "unitType": "unseen_transfer_exercise",
+      "conceptualExplanationOriginal": "A prova real de domínio do ataque descoberto consiste em transferir o conceito para um cenário reduzido sem dicas: em finais técnicos de 5 peças (escopo exato de tablebases KRBvKR), não basta descobrir qualquer xeque — é preciso calcular a única casa geométrica que captura a peça solta adversária.",
+      "authorCommentaryAuthorized": "",
+      "authorQuoteSourcePage": "",
+      "engineAnalysisSummary": "Stockfish 19 (prof. 16): melhor lance Be5+ (c7e5, aval. +630 cp). Assinatura de 5 peças KRBvKR (WDL = Win apenas após 1. Be5+).",
+      "concepts": [
+        "ataque_descoberto",
+        "xeque_descoberto",
+        "transferencia_finais_5_pecas"
+      ],
+      "crossLinks": [
+        {
+          "targetModule": "endgames",
+          "targetSlug": "tactical-endgame-motifs",
+          "relationLabel": "Consultar Oráculo de Finais e Syzygy"
+        }
+      ],
+      "sortOrder": 6,
+      "estimatedMinutes": 8,
+      "positions": [
+        {
+          "id": "pos-tac01-06",
+          "positionCode": "CF-TAC01-P06",
+          "title": "Transferência em Final de 5 Peças (KRBvKR): Geometria Única do Descoberto",
+          "originalFen": "8/R1B2k2/8/3K4/8/8/1r6/8 w - - 0 1",
+          "fenHasExplicitCastling": true,
+          "fenHasExplicitEp": true,
+          "fenHasExplicitClocks": true,
+          "knownMoveHistoryUci": "",
+          "boardOrientation": "white",
+          "mainlineSan": [
+            "Be5+",
+            "Kg6",
+            "Bxb2"
+          ],
+          "variations": [
+            {
+              "id": "var-tac01-p06-interpose",
+              "label": "Interposição na 7ª fileira (1...Rb7)",
+              "anchorPly": 1,
+              "movesUci": [
+                "b2b7",
+                "a7b7"
+              ],
+              "movesSan": [
+                "Rb7",
+                "Rxb7+"
+              ],
+              "explanationOriginal": "Interpor a torre em b7 também perde imediatamente para 2. Rxb7+."
+            },
+            {
+              "id": "var-tac01-p06-wrong-check",
+              "label": "Xeque descoberto impreciso (1. Bd6+?)",
+              "anchorPly": 0,
+              "movesUci": [
+                "c7d6",
+                "f7g6"
+              ],
+              "movesSan": [
+                "Bd6+",
+                "Kg6"
+              ],
+              "explanationOriginal": "Qualquer outra casa do bispo conduz ao empate teórico de tablebase em KRBvKR."
+            }
+          ],
+          "arrows": [
+            {
+              "from": "c7",
+              "to": "e5",
+              "label": "Única casa vencedora"
+            },
+            {
+              "from": "a7",
+              "to": "f7",
+              "label": "Xeque descoberto"
+            }
+          ],
+          "highlights": [
+            "c7",
+            "e5",
+            "b2",
+            "a7"
+          ],
+          "pieceCallouts": [
+            {
+              "square": "e5",
+              "pieceLabel": "Interseção geométrica",
+              "roleNote": "Única casa do tabuleiro a partir de c7 que descobre xeque e mira Rb2."
+            }
+          ],
+          "moveComments": [
+            {
+              "ply": 1,
+              "authorAuthorized": "",
+              "pageReference": "",
+              "chessforgeEditorial": "Em final de 5 peças (escopo Syzygy KRBvKR), apenas 1. Be5+!! converte para vitória forçada (WDL = Win); qualquer outro xeque descoberto empata.",
+              "engineAnalysis": "Stockfish 19 (prof. 16): melhor lance Be5+ (c7e5, aval. +630 cp)."
+            }
+          ],
+          "printedPage": "",
+          "diagramIdentifier": "CF-ORIG-D06",
+          "solutionUci": [
+            "c7e5"
+          ],
+          "alternativesUci": [],
+          "reuseLibraryGameId": null
+        }
+      ],
+      "exercises": [
+        {
+          "id": "ex-tac01-06",
+          "positionId": "pos-tac01-06",
+          "exerciseCode": "CF-TAC01-EX06",
+          "activityType": "unseen_transfer_exercise",
+          "promptText": "Exercício inédito de transferência (sem dicas, 5 peças KRBvKR): encontre o único xeque descoberto que vence o final.",
+          "evaluationCriteria": {
+            "mode": "exact_or_alt_uci",
+            "targetSquare": "",
+            "expectedChoice": "",
+            "expectedVerdict": "",
+            "minLinePlies": 1,
+            "disallowHints": true,
+            "hideEvalDuringAttempt": true
+          },
+          "options": [],
+          "expectedMovesUci": [
+            "c7e5"
+          ],
+          "acceptedAlternativesUci": [],
+          "refutationLineSan": "1. Be5+!! Kg6 2. Bxb2 (ou 1...Rb7 2. Rxb7+)",
+          "progressiveHints": [],
+          "solutionExplanationOriginal": "1. Be5+!! é a única interseção diagonal a partir de c7 que descobre o xeque de Ra7 e ataca simultaneamente Rb2, convertendo um final KRBvKR empatado em vitória forçada.",
+          "isUnseenTransfer": true,
+          "difficulty": 1640,
+          "sortOrder": 6
+        }
+      ]
+    }
+  ],
+  "contentSha256": "a63f1330e23259331ef05c32e1830d9796a2e8827a53ad19e7723d2628ff405a"
+}

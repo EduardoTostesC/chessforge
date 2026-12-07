@@ -141,3 +141,54 @@ def test_full_cli_workflow_and_tamper_rejection(
     assert cli_main(["--books-dir", str(books_dir), "report"]) == 0
     rep = json.loads(capsys.readouterr().out)
     assert rep["processedPagesCount"] == 5
+    assert (books_dir / "_pipeline" / "manifests" / "coverage_manifest.json").is_file()
+
+
+def test_tactical_foundations_original_pack_and_companion_landmarks(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pack_path = (
+        REPO_ROOT
+        / "docs"
+        / "books"
+        / "packs"
+        / "cf-book-pack-fundamentos-reconhecimento-tatico-v1.json"
+    )
+    assert pack_path.is_file()
+
+    db_path = tmp_path / "tac_pack.sqlite3"
+    conn = sqlite3.connect(str(db_path))
+    for idx, sql_f in enumerate(sorted((REPO_ROOT / "src-tauri" / "migrations").glob("*.sql")), 1):
+        conn.executescript(sql_f.read_text(encoding="utf-8"))
+        conn.execute(f"PRAGMA user_version = {idx}")
+    conn.commit()
+    conn.close()
+
+    res = import_pack_into_sqlite_v18(pack_path, db_path)
+    assert res["bookId"] == "book-fundamentos-reconhecimento-tatico"
+    assert res["validatedPositions"] == 6
+
+    # Verifica geração de referências locais Modo 1 em páginas puramente conceituais
+    books_dir = tmp_path / "ProseBooks"
+    create_synthetic_study_pdf(books_dir / "conceitos_puros.pdf", total_pages=4)
+    assert cli_main(["--books-dir", str(books_dir), "inventory"]) == 0
+    inv = json.loads(capsys.readouterr().out)
+    doc_id = inv["documents"][0]["docId"]
+    assert cli_main(["--books-dir", str(books_dir), "select-book", doc_id]) == 0
+    capsys.readouterr()
+    assert cli_main(["--books-dir", str(books_dir), "process-batch", "--pages", "1"]) == 0
+    capsys.readouterr()
+    assert (
+        cli_main(
+            [
+                "--books-dir",
+                str(books_dir),
+                "export-authorized",
+                "--target",
+                "companion-refs",
+            ]
+        )
+        == 0
+    )
+    refs_summary = json.loads(capsys.readouterr().out)
+    assert refs_summary["referencesCount"] >= 1

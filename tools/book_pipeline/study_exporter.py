@@ -57,9 +57,72 @@ def create_study_references(
     doc, _ = get_active_doc_and_checkpoint(workspace, doc_selector)
     doc_id = doc["docId"]
     positions: list[dict[str, Any]] = read_json_if_exists(workspace.positions_path(doc_id)) or []
+    landmarks: list[dict[str, Any]] = (
+        read_json_if_exists(workspace.semantic_landmarks_path(doc_id)) or []
+    )
     book_id = target_book_id or f"companion-{sanitize_slug(doc_id)}"
 
     refs: list[dict[str, Any]] = []
+
+    # 1. Marcos estruturais/conceituais por página ou seção (úteis em capítulos introdutórios/teóricos)
+    if landmarks:
+        for lm in landmarks:
+            refs.append(
+                {
+                    "bookId": lm.get("bookId") or book_id,
+                    "privatePdfId": private_pdf_id,
+                    "physicalPdfPage": lm["physicalPdfPage"],
+                    "printedPageLabel": str(lm.get("printedPageLabel", "")),
+                    "sectionId": lm.get("sectionId"),
+                    "diagramIdentifier": str(lm.get("diagramIdentifier", "")),
+                    "excerptReferenceNote": str(lm.get("excerptReferenceNote", "")),
+                    "diagramFen": str(lm.get("diagramFen", "")),
+                    "diagramUnitId": str(lm.get("diagramUnitId", "")),
+                    "diagramTitle": str(lm.get("diagramTitle", "")),
+                    "knownMoveHistoryUci": str(lm.get("knownMoveHistoryUci", "")),
+                    "castlingExplicitInSource": bool(lm.get("castlingExplicitInSource", False)),
+                    "enPassantExplicitInSource": bool(lm.get("enPassantExplicitInSource", False)),
+                    "moveCountersExplicitInSource": bool(
+                        lm.get("moveCountersExplicitInSource", False)
+                    ),
+                }
+            )
+    else:
+        pos_pages = {int(p["physicalPage"]) for p in positions}
+        inter_dir = workspace.doc_intermediate_dir(doc_id)
+        for pf in sorted(inter_dir.glob("page_*.json")):
+            pdata = read_json_if_exists(pf)
+            if not pdata or int(pdata.get("charCount", 0)) == 0:
+                continue
+            phys_p = int(pdata["physicalPage"])
+            if phys_p in pos_pages:
+                continue
+            printed_lbl = str(pdata.get("printedPage") or "")
+            pclass = str(pdata.get("pageClass", "conceptual_prose"))
+            refs.append(
+                {
+                    "bookId": book_id,
+                    "privatePdfId": private_pdf_id,
+                    "physicalPdfPage": phys_p,
+                    "printedPageLabel": printed_lbl,
+                    "sectionId": None,
+                    "diagramIdentifier": "",
+                    "excerptReferenceNote": (
+                        f"Marco local pág. física {phys_p}"
+                        + (f" (impressa {printed_lbl})" if printed_lbl else "")
+                        + f" — classe: {pclass}"
+                    ),
+                    "diagramFen": "",
+                    "diagramUnitId": "",
+                    "diagramTitle": "",
+                    "knownMoveHistoryUci": "",
+                    "castlingExplicitInSource": False,
+                    "enPassantExplicitInSource": False,
+                    "moveCountersExplicitInSource": False,
+                }
+            )
+
+    # 2. Referências diretas a diagramas/posições extraídos
     for pos in positions:
         kh = pos["knownHistory"]
         refs.append(
@@ -702,8 +765,23 @@ def generate_coverage_report(
     status_counts = Counter(p["validationStatus"] for p in positions)
     sf_count = sum(1 for p in positions if p.get("stockfishAnalysis") is not None)
     total_pages = max(1, int(doc["pageCount"]))
-    processed_count = len(ckpt.get("processedPages", []))
+    processed_pages = sorted(int(p) for p in ckpt.get("processedPages", []))
+    processed_count = len(processed_pages)
     coverage_pct = round((processed_count / float(total_pages)) * 100.0, 2)
+
+    scope_pages = sorted(int(p) for p in ckpt.get("selectedPageScope", []))
+    scope_done = len([p for p in scope_pages if p in set(processed_pages)])
+    scope_pct = round((scope_done / float(max(1, len(scope_pages)))) * 100.0, 2)
+
+    refs_payload = read_json_if_exists(workspace.references_path(doc_id)) or {}
+    companion_refs_count = int(refs_payload.get("referencesCount", 0))
+
+    rec_next_size = int(ckpt.get("recommendedNextBatchSize", ckpt["maxBatchSize"]))
+    unprocessed_all = [p for p in range(1, total_pages + 1) if p not in set(processed_pages)]
+    next_window = unprocessed_all[:rec_next_size]
+    next_range_str = (
+        f"{next_window[0]}-{next_window[-1]}" if next_window else "completed"
+    )
 
     report = {
         "docId": doc_id,
@@ -713,9 +791,13 @@ def generate_coverage_report(
         "totalPages": doc["pageCount"],
         "processedPagesCount": processed_count,
         "coveragePct": coverage_pct,
+        "selectedScopePagesCount": len(scope_pages),
+        "selectedScopeCoveragePct": scope_pct,
         "checkpointStatus": ckpt["status"],
         "batchesExecuted": len(ckpt.get("batches", [])),
-        "recommendedNextBatchSize": ckpt.get("recommendedNextBatchSize", ckpt["maxBatchSize"]),
+        "recommendedNextBatchSize": rec_next_size,
+        "recommendedNextPageRange": next_range_str,
+        "companionReferencesCount": companion_refs_count,
         "ocrPagesCount": ocr_pages,
         "deskewedPagesCount": rotated_pages,
         "pageClasses": dict(class_counts),
@@ -729,6 +811,35 @@ def generate_coverage_report(
     json_path = workspace.coverage_report_json_path(doc_id)
     md_path = workspace.coverage_report_md_path(doc_id)
     atomic_write_json(json_path, report)
+
+    # Atualiza também o manifesto consolidado de cobertura em _pipeline/manifests/coverage_manifest.json
+    cov_manifest = read_json_if_exists(workspace.coverage_manifest_path) or {
+        "schemaVersion": "cf-book-coverage-manifest-v1",
+        "booksRootDir": str(workspace.books_dir),
+        "updatedAtUtc": utc_now_iso(),
+        "books": {},
+    }
+    cov_manifest["updatedAtUtc"] = utc_now_iso()
+    cov_manifest.setdefault("books", {})[doc_id] = {
+        "docId": doc_id,
+        "fileName": doc["fileName"],
+        "documentSha256": doc["sha256"],
+        "totalPages": doc["pageCount"],
+        "processedPages": processed_pages,
+        "processedPagesCount": processed_count,
+        "coveragePct": coverage_pct,
+        "selectedScopePagesCount": len(scope_pages),
+        "selectedScopeCoveragePct": scope_pct,
+        "checkpointStatus": ckpt["status"],
+        "batchesExecuted": len(ckpt.get("batches", [])),
+        "companionReferencesCount": companion_refs_count,
+        "positionsTotal": len(positions),
+        "reviewQueueCount": len(review_queue),
+        "recommendedNextPageRange": next_range_str,
+        "reportJsonPath": str(json_path),
+        "updatedAtUtc": report["generatedAtUtc"],
+    }
+    atomic_write_json(workspace.coverage_manifest_path, cov_manifest)
 
     md_lines = [
         f"# Relatório de Cobertura — `{doc['fileName']}`",

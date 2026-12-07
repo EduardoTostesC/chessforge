@@ -1,6 +1,6 @@
 # Estado Consolidado do Projeto — ChessForge (`PROJECT_STATE.md`)
 
-**Última auditoria e atualização:** `2026-12-07` (após conclusão do **Prompt `16-B.1: Book Content Processor`**)  
+**Última auditoria e atualização:** `2026-12-07` (após processamento incremental de *Xadrez Vitorioso: Táticas*, págs. físicas `1–20`)  
 **Repositório oficial:** `https://github.com/EduardoTostesC/chessforge`  
 **Versão nos manifests:** `1.0.0-rc.1` (`package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`)  
 **Branch principal sincronizada:** `main`  
@@ -31,14 +31,15 @@ O **ChessForge** opera como plataforma profissional `local-first` de análise, t
 | **Prompt 15** — `ChessForge Strategy Academy` (28 conceitos, Lab. de Cálculo 9 categorias, Adivinhe o Lance 5 categorias) | **Concluído** | `v16` | `8dd472c`, `strategy/*`, `StrategyAcademyView.tsx`, `strategy_academy.rs` |
 | **Prompt 16** — `ChessForge Library` (12 GMs prioritários, 14 livros, PDFs privados anti-DRM, conversor EN/PT, pipeline editorial) | **Concluído** | `v17` | `6031e43`, `library/*`, `ChessForgeLibraryView.tsx`, `chessforge_library.rs` |
 | **Complemento 16-A** — `ChessForge Interactive Books` (aba `Livros`, 11 categorias, 4 modos, 20 unidades, 5 camadas de voz, `cf-book-pack-v1`) | **Concluído** | `v18` | `280f38f`, `books/*`, `InteractiveBooksView.tsx`, `interactive_books.rs`, `tests/interactive-books.spec.ts` |
-| **Complemento 16-B.1** — `Book Content Processor` (pipeline incremental Python `0 GPL/AGPL`, CLI 10 comandos, lotes `<= 10`, esquemas JSON, visão 8×8 + deskew + OCR localizado, ponte `cf-book-pack-v1` / SQLite `v18`) | **Concluído** | `tools/book_pipeline` | [BOOK_PIPELINE.md](BOOK_PIPELINE.md), `tools/book_pipeline/*`, `schemas/books/*`, `docs/books/*`, `7/7` `pytest` |
+| **Complemento 16-B.1** — `Book Content Processor` (pipeline incremental Python `0 GPL/AGPL`, CLI 10 comandos, lotes `<= 10`, esquemas JSON, visão 8×8 + deskew + OCR localizado, ponte `cf-book-pack-v1` / SQLite `v18`) | **Concluído** | `tools/book_pipeline` | [BOOK_PIPELINE.md](BOOK_PIPELINE.md), `tools/book_pipeline/*`, `schemas/books/*`, `docs/books/*`, `8/8` `pytest` |
+| **Curadoria Incremental — *Xadrez Vitorioso: Táticas* (`p. fís. 1–20`)** — 2 lotes (`1–10`, `11–20`), 10 marcos locais Modo 1 (`0–19` impressas) e pacote interativo 100% autoral `cf-book-pack-fundamentos-reconhecimento-tatico-v1` (6 posições + 6 exercícios validados com Stockfish 19 e oráculo 5 peças `KRBvKR`) | **Em progresso (`20/212`, `9,43%`)** | `docs/books/packs/` | `docs/books/packs/cf-book-pack-fundamentos-reconhecimento-tatico-v1.json`, `interactive_books.rs` |
 
 ---
 
 ## 2. Infraestrutura `Book Content Processor` (`16-B.1`) e Estado da Pasta Privada
 
 - **Licenças auditadas (`0 GPL / 0 AGPL`):** `PyMuPDF` (`AGPL-3.0`) e `python-chess` (`GPL-3.0+`) foram formalmente descartadas. Adotaram-se `pypdfium2` (`Apache-2.0 OR BSD-3-Clause`), `pypdf` (`BSD-3-Clause`), `opencv-python-headless` (`Apache-2.0`), `rapidocr-onnxruntime` (`Apache-2.0` + `onnxruntime` `MIT`), motor FIDE autoral (`chess_rules.py`) e Stockfish 19 isolado via processo externo UCI.
-- **Inventário real executado em `C:\ChessForge-Private\Books`:** estrutura privada `_pipeline/{manifests,checkpoints,intermediate,review_queue,reports,exports}` inicializada fora do Git (`inventory_manifest.json` e `inventory_summary.md` gerados). No momento da varredura (`2026-12-07`), a pasta `C:\ChessForge-Private\Books` encontrava-se vazia (`0` PDFs) — assim que os exemplares forem depositados nesse diretório, basta reexecutar `inventory` e `select-book` para iniciar o processamento incremental por lotes (`<= 10` páginas, 1 livro por tarefa semântica).
+- **Inventário e curadoria privada em `C:\ChessForge-Private\Books`:** estrutura `_pipeline/{manifests,checkpoints,intermediate,review_queue,reports,exports}` ativa fora do Git com `inventory_manifest.json` e `coverage_manifest.json`. Primeiro intervalo concluído sobre *Xadrez Vitorioso: Táticas* (`212` págs. totais): páginas físicas `1–20` (`impressas 0–19`) processadas em 2 lotes (`1–10` e `11–20`), `0` diagramas impressos no intervalo, `10` marcos locais de leitura acompanhada (`private_local_only`) persistidos e próximo intervalo recomendado `21–28` (reduzido para 8 páginas pela alta densidade de diagramas iniciada no Diagrama 1 da pág. física 21).
 
 ---
 
@@ -52,13 +53,13 @@ O **ChessForge** opera como plataforma profissional `local-first` de análise, t
 
 ## 4. Verificações Executadas (`2026-12-07`)
 
-- **Python Book Pipeline:** `ruff check tools/book_pipeline` (**`0` avisos**) e `pytest tools/book_pipeline/tests -v` (**`7/7` aprovados**, incluindo Stockfish 19 real, OpenCV deskew + grade 8×8, anti-DRM `/Encrypt`, duplicatas SHA-256, lotes adaptativos, retomada `resume` e importação SQLite `v18`).
+- **Python Book Pipeline:** `ruff check tools/book_pipeline` (**`0` avisos**) e `pytest tools/book_pipeline/tests -v` (**`8/8` aprovados**, incluindo Stockfish 19 real, OpenCV deskew + grade 8×8, anti-DRM `/Encrypt`, duplicatas SHA-256, lotes adaptativos, retomada `resume`, marcos conceituais Modo 1, `coverage_manifest.json` e importação SQLite `v18`).
 - **Frontend & E2E:** `npm run build` (`0` erros TS) · Vitest **`38/38`** · Playwright **`29/29`** (14 módulos em desktop e Android `390×844` + offline).
-- **Backend Rust & Segurança:** `cargo fmt --check` OK · `cargo clippy -D warnings` **`0` avisos** · `cargo test --locked` **`131/131`** + Stockfish 19 real **`2/2`** · `npm audit` / `cargo audit` **`0` vulnerabilidades** · Instalador Windows x64 `ChessForge_1.0.0-rc.1_x64-setup.exe` compilado em `v18`.
+- **Backend Rust & Segurança:** `cargo fmt --check` OK · `cargo clippy -D warnings` **`0` avisos** · `cargo test --locked` **`132/132`** + Stockfish 19 real **`2/2`** · `npm audit` / `cargo audit` **`0` vulnerabilidades** · Instalador Windows x64 `ChessForge_1.0.0-rc.1_x64-setup.exe` compilado em `v18`.
 
 ---
 
 ## 5. Limitações, Bloqueios e Próximas Etapas
 
-1. **Depósito dos PDFs privados em `C:\ChessForge-Private\Books`:** a pasta privada já está pronta e estruturada no disco; caso os livros estejam em outro caminho local do usuário, devem ser copiados para `C:\ChessForge-Private\Books` antes da etapa `16-B.2` (análise semântica incremental de 1 livro por vez).
+1. **Continuidade incremental de *Xadrez Vitorioso: Táticas* (`C:\ChessForge-Private\Books`):** intervalo `1–20` concluído (`9,43%`); retomar pelo intervalo físico recomendado **`21–28`** (Cap. 2 — *Ataques descobertos*, *Xeques descobertos*, *Xeques duplos* e abertura de *Garfos*, contendo Diagramas 1–11 e Testes 1–8).
 2. **Requisitos pré-release `1.0.0` definitiva:** validação presencial em smartphone Android `arm64-v8a` físico, instalação NSIS em máquina Windows limpa, definição do arquivo `LICENSE` próprio e assinatura Authenticode / Google Play.

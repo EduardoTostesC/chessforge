@@ -61,6 +61,10 @@ class PipelineWorkspace:
     def active_selection_path(self) -> Path:
         return self.manifests_dir / "active_selection.json"
 
+    @property
+    def coverage_manifest_path(self) -> Path:
+        return self.manifests_dir / "coverage_manifest.json"
+
     def checkpoint_path(self, doc_id: str) -> Path:
         return self.checkpoints_dir / f"{sanitize_slug(doc_id)}.checkpoint.json"
 
@@ -80,6 +84,9 @@ class PipelineWorkspace:
 
     def references_path(self, doc_id: str) -> Path:
         return self.doc_intermediate_dir(doc_id) / "study_references.json"
+
+    def semantic_landmarks_path(self, doc_id: str) -> Path:
+        return self.doc_intermediate_dir(doc_id) / "semantic_landmarks.json"
 
     def review_queue_path(self, doc_id: str) -> Path:
         return self.review_dir / f"{sanitize_slug(doc_id)}_review_queue.json"

@@ -41,7 +41,8 @@ C:\ChessForge-Private\Books\
 └── _pipeline\
     ├── manifests\
     │   ├── inventory_manifest.json
-    │   └── active_selection.json
+    │   ├── active_selection.json
+    │   └── coverage_manifest.json
     ├── checkpoints\
     │   └── <docId>.checkpoint.json
     ├── intermediate\
@@ -49,6 +50,7 @@ C:\ChessForge-Private\Books\
     │       ├── page_0001.json ... page_NNNN.json
     │       ├── positions.json
     │       ├── games.json
+    │       ├── semantic_landmarks.json
     │       └── study_references.json
     ├── review_queue\
     │   └── <docId>_review_queue.json

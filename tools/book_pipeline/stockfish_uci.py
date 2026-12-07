@@ -43,30 +43,13 @@ def analyze_fen_with_stockfish(
         return None
 
     creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    commands = "\n".join(
-        [
-            "uci",
-            "setoption name Threads value 1",
-            "setoption name Hash value 16",
-            "isready",
-            "ucinewgame",
-            f"position fen {fen}",
-            f"go depth {max(1, depth)} movetime {max(50, movetime_ms)}",
-            "quit",
-        ]
-    ) + "\n"
+    go_cmd = f"go depth {max(1, depth)}"
+    if movetime_ms > 0:
+        go_cmd += f" movetime {max(50, movetime_ms)}"
 
-    proc = subprocess.run(
-        [str(binary)],
-        input=commands,
-        text=True,
-        capture_output=True,
-        timeout=max(5.0, (movetime_ms / 1000.0) + 5.0),
-        creationflags=creationflags,
-        check=False,
+    init_commands = (
+        "uci\nsetoption name Threads value 1\nsetoption name Hash value 16\nisready\n"
     )
-    if proc.returncode != 0 and not proc.stdout:
-        return None
 
     engine_name = "Stockfish"
     best_move = ""
@@ -75,29 +58,60 @@ def analyze_fen_with_stockfish(
     mate_in: int | None = None
     pv_uci: list[str] = []
 
-    for line in proc.stdout.splitlines():
-        line = line.strip()
-        if line.startswith("id name "):
-            engine_name = line[len("id name ") :].strip()
-        elif line.startswith("info ") and " pv " in line:
-            d_match = re.search(r"\bdepth\s+(\d+)", line)
-            cp_match = re.search(r"\bscore\s+cp\s+(-?\d+)", line)
-            mate_match = re.search(r"\bscore\s+mate\s+(-?\d+)", line)
-            pv_idx = line.find(" pv ")
-            if d_match:
-                best_depth = int(d_match.group(1))
-            if cp_match:
-                score_cp = int(cp_match.group(1))
-                mate_in = None
-            elif mate_match:
-                mate_in = int(mate_match.group(1))
-                score_cp = None
-            if pv_idx != -1:
-                pv_uci = line[pv_idx + 4 :].strip().split()[:10]
-        elif line.startswith("bestmove "):
-            parts = line.split()
-            if len(parts) >= 2 and parts[1] != "(none)":
-                best_move = parts[1]
+    proc = subprocess.Popen(
+        [str(binary)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        creationflags=creationflags,
+    )
+    try:
+        assert proc.stdin is not None and proc.stdout is not None
+        proc.stdin.write(init_commands)
+        proc.stdin.flush()
+
+        for raw_line in proc.stdout:
+            line = raw_line.strip()
+            if line.startswith("id name "):
+                engine_name = line[len("id name ") :].strip()
+            elif line == "readyok":
+                break
+
+        proc.stdin.write(f"ucinewgame\nposition fen {fen}\n{go_cmd}\n")
+        proc.stdin.flush()
+
+        for raw_line in proc.stdout:
+            line = raw_line.strip()
+            if line.startswith("info ") and " pv " in line:
+                d_match = re.search(r"\bdepth\s+(\d+)", line)
+                cp_match = re.search(r"\bscore\s+cp\s+(-?\d+)", line)
+                mate_match = re.search(r"\bscore\s+mate\s+(-?\d+)", line)
+                pv_idx = line.find(" pv ")
+                if d_match:
+                    best_depth = int(d_match.group(1))
+                if cp_match:
+                    score_cp = int(cp_match.group(1))
+                    mate_in = None
+                elif mate_match:
+                    mate_in = int(mate_match.group(1))
+                    score_cp = None
+                if pv_idx != -1:
+                    pv_uci = line[pv_idx + 4 :].strip().split()[:10]
+            elif line.startswith("bestmove "):
+                parts = line.split()
+                if len(parts) >= 2 and parts[1] != "(none)":
+                    best_move = parts[1]
+                break
+
+        proc.stdin.write("quit\n")
+        proc.stdin.flush()
+        proc.wait(timeout=5.0)
+    except (OSError, subprocess.TimeoutExpired):
+        proc.kill()
+        return None
 
     if not best_move and pv_uci:
         best_move = pv_uci[0]
