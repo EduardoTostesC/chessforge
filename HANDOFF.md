@@ -4,7 +4,7 @@ Documento enxuto para recuperar 100% do contexto operacional do **ChessForge** e
 
 ---
 
-## 1. Identificação Técnica Atual (`2026-12-07`)
+## 1. Identificação Técnica Atual (`2026-12-08`)
 
 - **Workspace:** `c:\Users\Eduardo Tostes\Desktop\chessforge\chessforge`
 - **Repositório:** `https://github.com/EduardoTostesC/chessforge` (branch `main` sincronizada)
@@ -15,12 +15,12 @@ Documento enxuto para recuperar 100% do contexto operacional do **ChessForge** e
 
 ## 2. Onde Paramos e Próxima Etapa
 
-- **Concluído:** Prompts `00` a `16` + **Complemento `16-A` (`Interactive Books`, `v18`)** + **Complemento `16-B.1` (`Book Content Processor`, `tools/book_pipeline/`)** + **1º intervalo de *Xadrez Vitorioso: Táticas* (`páginas físicas 1–20` / `impressas 0–19`)**.
+- **Concluído:** Prompts `00` a `16` + **Complemento `16-A` (`Interactive Books`, `v18`)** + **Complemento `16-B.1` (`Book Content Processor`, `tools/book_pipeline/`)** + **curadoria incremental de *Xadrez Vitorioso: Táticas* (`páginas físicas 1–40` / `impressas 0–39`)**.
 - **Estado da curadoria privada (`C:\ChessForge-Private\Books`):**
-  - *Xadrez Vitorioso: Táticas* (`212` páginas físicas): intervalo `1–20` concluído em 2 lotes (`1–10`, `11–20`, cobertura `20/212 = 9,43%`), `0` diagramas impressos nesse trecho, `10` marcos privados de leitura acompanhada (`study_references.json`), `coverage_manifest.json` atualizado e pacote interativo 100% original publicado em `docs/books/packs/cf-book-pack-fundamentos-reconhecimento-tatico-v1.json` (6 posições + 6 exercícios validados com `cozy-chess`, Stockfish 19 e sonda 5 peças `KRBvKR`).
+  - *Xadrez Vitorioso: Táticas* (`212` páginas físicas): páginas `1–40` concluídas (`40/212 = 18,87%`), `49` posições reconstruídas (`47` diagramas/testes via `font_glyph_decode` + `2` sequências inline: `43` `partial_metadata` analisadas com Stockfish 19 e `6` em `review_queue`), `79` referências de leitura acompanhada (`study_references.json`), `coverage_manifest.json` atualizado e dois pacotes interativos 100% originais publicados (`cf-book-pack-fundamentos-reconhecimento-tatico-v1.json` e `cf-book-pack-descobertos-duplos-garfos-v1.json`).
 - **Próxima ação recomendada:**
-  1. Processar o próximo lote adaptativo de *Xadrez Vitorioso: Táticas*: **páginas físicas `21 a 28`** (impressas `20 a 27`, lote reduzido a 8 páginas por concentrar Diagramas 1–11 e Testes 1–8 do Cap. 2).
-  2. Manter **1 livro por tarefa semântica**, lotes `<= 10` páginas, revisão humana para diagramas ambíguos (`review_queue`) e zero arquivos privados/PDFs no Git.
+  1. Processar o próximo lote de *Xadrez Vitorioso: Táticas*: **páginas físicas `41 a 50`** (impressas `40 a 49`, continuação do Cap. 3 — *A cravada*, a partir do *Diagrama 29* na pág. física `41`; reduzir lote caso haja alta densidade de diagramas/testes).
+  2. Manter **1 livro por tarefa semântica**, lotes `<= 10` páginas, revisão humana para posições ambíguas (`review_queue`) e zero arquivos privados/PDFs no Git.
 
 ---
 
@@ -40,7 +40,7 @@ $Py = "$env:LOCALAPPDATA\ChessForgeDev\book-pipeline-venv\Scripts\python.exe"
 & $Py -m pytest tools/book_pipeline/tests -v
 ```
 
-**Baseline verificada (`2026-12-07`):** `pytest` `8/8` · `ruff` `0` avisos · Build TS/Vite OK · Vitest `38/38` · Rust `132/132` + Stockfish 19 real `2/2` · Clippy `0` avisos · Playwright `29/29` · `0` vulnerabilidades.
+**Baseline verificada (`2026-12-08`):** `pytest` `9/9` · `ruff` `0` avisos · Build TS/Vite OK · Vitest `38/38` · Rust `133/133` + Stockfish 19 real `2/2` · Clippy `0` avisos · Playwright `29/29` · `0` vulnerabilidades.
 
 ---
 

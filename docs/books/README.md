@@ -12,6 +12,7 @@ Este diretório reúne as diretrizes operacionais de processamento incremental, 
 6. **Esquemas JSON Formais:** [../../schemas/books/](../../schemas/books/)
 7. **Pacotes Interativos Autorais (`cf-book-pack-v1`, CC-BY-4.0):**
    - [packs/cf-book-pack-fundamentos-reconhecimento-tatico-v1.json](packs/cf-book-pack-fundamentos-reconhecimento-tatico-v1.json) — *Caderno Tático I: Definições, Sinais de Combinação e Ataque Duplo* (6 posições 100% originais `CF-TAC01-P01..P06` e 6 exercícios interativos `CF-TAC01-EX01..EX06` validados por `cozy-chess`, Stockfish 19 e sonda de final de 5 peças `KRBvKR`).
+   - [packs/cf-book-pack-descobertos-duplos-garfos-v1.json](packs/cf-book-pack-descobertos-duplos-garfos-v1.json) — *Caderno Tático II: Descobertos, Xeques Duplos e Garfos* (6 posições 100% originais `CF-TAC02-P1..P6` e 6 exercícios interativos `CF-TAC02-EX01..EX06` validados por `cozy-chess` e Stockfish 19 MultiPV).
 
 ---
 

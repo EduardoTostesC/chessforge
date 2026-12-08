@@ -675,3 +675,67 @@ fn original_tactical_foundations_pack_imports_probes_syzygy_and_grades_all_six_e
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn original_tactical_pack_ii_discovered_and_fork_exercises_are_graded() {
+    let dir = temp_dir_for("tactical_pack_ii");
+    let db = dir.join("chessforge.sqlite3");
+    let pack_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../docs/books/packs/cf-book-pack-descobertos-duplos-garfos-v1.json");
+    let raw_json = fs::read_to_string(&pack_path).expect("Pacote tático II deve existir");
+
+    let imported = import_book_pack_json(&db, &raw_json).unwrap();
+    assert_eq!(imported.status, "completed");
+    assert_eq!(imported.items_validated, 6);
+    let book_id = imported.target_book_id.clone();
+    assert_eq!(book_id, "book-descobertos-duplos-garfos");
+
+    let make = |n: usize, mv: &str, sq: &str, hints: i64| SubmitBookAttemptRequest {
+        book_id: book_id.clone(),
+        unit_id: format!("unit-tac02-{n:02}"),
+        exercise_id: format!("ex-tac02-{n:02}"),
+        study_mode: "training".into(),
+        submitted_move: mv.into(),
+        submitted_line: String::new(),
+        submitted_choice: String::new(),
+        submitted_verdict: String::new(),
+        submitted_target_square: sq.into(),
+        submitted_reasoning: String::new(),
+        hints_used: hints,
+        elapsed_ms: 3000,
+    };
+
+    // Alternativas decisivas verificadas pelo motor também são aceitas
+    assert!(
+        submit_book_attempt(&db, make(1, "Nc6+", "", 0))
+            .unwrap()
+            .passed
+    );
+    assert!(
+        submit_book_attempt(&db, make(2, "Nc3+", "", 0))
+            .unwrap()
+            .passed
+    );
+    // Lance inferior é reprovado
+    assert!(
+        !submit_book_attempt(&db, make(3, "Bb3", "f7", 0))
+            .unwrap()
+            .passed
+    );
+
+    for (n, mv, sq) in [
+        (1, "Ng6+", ""),
+        (2, "Nf6+", ""),
+        (3, "Bxf7+", "f7"),
+        (4, "Bb5+", "b5"),
+        (5, "Qd8+", ""),
+        (6, "Nc7+", ""),
+    ] {
+        let res = submit_book_attempt(&db, make(n, mv, sq, 0)).unwrap();
+        assert!(res.passed, "exercício {n} deveria ser aprovado");
+    }
+
+    let detail = get_book_detail(&db, &book_id).unwrap();
+    assert_eq!(detail.summary.progress.exercises_completed, 6);
+    let _ = fs::remove_dir_all(&dir);
+}

@@ -61,6 +61,7 @@
             "pgn_replay",
             "notation_replay",
             "vision_board_cv",
+            "font_glyph_decode",
             "ocr_assisted"
           ]
         },

@@ -1,0 +1,776 @@
+{
+  "formatVersion": "cf-book-pack-v1",
+  "packageId": "cf-book-pack-descobertos-duplos-garfos-v1",
+  "packageVersion": "1.0.0",
+  "bookId": "book-descobertos-duplos-garfos",
+  "slug": "caderno-tatico-2-descobertos-xeques-duplos-garfos",
+  "title": "Caderno Tático II: Descobertos, Xeques Duplos e Garfos",
+  "subtitle": "Atividades Interativas Originais sobre Ataques Descobertos e Garfos",
+  "authorName": "Equipe Editorial ChessForge",
+  "editionLabel": "1ª Edição Digital Interativa Original ChessForge (2026)",
+  "publicationYear": "2026",
+  "language": "pt-BR",
+  "description": "Caderno interativo 100% original (CC-BY-4.0) sobre ataque descoberto, xeque descoberto, xeque duplo e garfos de bispo, dama e cavalo, com posições inéditas validadas por Stockfish 19.",
+  "category": "Táticas",
+  "recommendedLevel": "intermediate",
+  "bibliographicId": "CF-BOOK-2026-TAC-02",
+  "originLabel": "Produção Editorial Original ChessForge (CC-BY-4.0)",
+  "permissionLevel": "public_with_attribution",
+  "licenseLabel": "CC-BY-4.0 — Equipe Editorial ChessForge",
+  "allowPublicExport": true,
+  "allowAuthorQuote": false,
+  "copyrightHolder": "Equipe Editorial ChessForge",
+  "jurisdictionNote": "Posições, enunciados, dicas e comentários 100% originais compostos pela Equipe Editorial ChessForge; nenhum PDF privado, diagrama comercial ou texto protegido de terceiros foi incluído.",
+  "containsPrivatePdf": false,
+  "containsUnauthorizedProtectedText": false,
+  "sections": [
+    {
+      "id": "sec-tac02-01",
+      "sectionNumber": "Seção 1",
+      "title": "Ataques Descobertos, Xeques Descobertos e Xeques Duplos",
+      "summary": "Peça de longo alcance em tocaia, xeque que libera a linha e xeque duplo em que apenas o rei responde.",
+      "printedPageStart": "",
+      "printedPageEnd": "",
+      "sortOrder": 1
+    },
+    {
+      "id": "sec-tac02-02",
+      "sectionNumber": "Seção 2",
+      "title": "Garfos de Bispo, Dama e Cavalo",
+      "summary": "Um único lance atacando duas peças: xeque mais peça desprotegida e garfos em finais.",
+      "printedPageStart": "",
+      "printedPageEnd": "",
+      "sortOrder": 2
+    }
+  ],
+  "units": [
+    {
+      "id": "unit-tac02-01",
+      "sectionId": "sec-tac02-01",
+      "unitCode": "UNIT-TAC02-01",
+      "title": "Xeque Descoberto: Quando a Peça da Frente Cria Ameaça Própria",
+      "unitType": "move_choice",
+      "conceptualExplanationOriginal": "No xeque descoberto, a peça da frente sai do caminho e, ao mesmo tempo, o xeque da peça de trás obriga o adversário a responder. A jogada ganha força quando a peça que se move também ataca algo valioso.",
+      "authorCommentaryAuthorized": "",
+      "authorQuoteSourcePage": "",
+      "engineAnalysisSummary": "Stockfish 19 (prof. 18, MultiPV): melhor lance Ng6+ (e5g6, aval. +870 cp).",
+      "concepts": [
+        "xeque_descoberto",
+        "peca_em_tocaia"
+      ],
+      "crossLinks": [
+        {
+          "targetModule": "tactics",
+          "targetSlug": "discovered-check",
+          "relationLabel": "Treinar Xeques Descobertos"
+        }
+      ],
+      "sortOrder": 1,
+      "estimatedMinutes": 7,
+      "positions": [
+        {
+          "id": "pos-tac02-01",
+          "positionCode": "CF-TAC02-P1",
+          "title": "Xeque Descoberto que Captura a Dama",
+          "originalFen": "3qk3/pppp1ppp/8/4N3/8/8/PPP2PPP/4R1K1 w - - 0 1",
+          "fenHasExplicitCastling": true,
+          "fenHasExplicitEp": true,
+          "fenHasExplicitClocks": true,
+          "knownMoveHistoryUci": "",
+          "boardOrientation": "white",
+          "mainlineSan": [
+            "Ng6+",
+            "Qe7",
+            "Nxe7"
+          ],
+          "variations": [],
+          "arrows": [
+            {
+              "from": "e1",
+              "to": "e8",
+              "label": "Linha da torre"
+            },
+            {
+              "from": "e5",
+              "to": "g6",
+              "label": "Cavalo salta com xeque"
+            }
+          ],
+          "highlights": [
+            "e1",
+            "e5",
+            "d8"
+          ],
+          "pieceCallouts": [
+            {
+              "square": "e5",
+              "pieceLabel": "Peça da frente",
+              "roleNote": "Ao sair, abre a coluna e e ainda cria ameaça própria."
+            }
+          ],
+          "moveComments": [
+            {
+              "ply": 1,
+              "authorAuthorized": "",
+              "pageReference": "",
+              "chessforgeEditorial": "O cavalo se move com ameaça enquanto a torre dá xeque: o adversário só resolve o xeque e perde a dama.",
+              "engineAnalysis": "Stockfish 19 (prof. 18, MultiPV): melhor lance Ng6+ (e5g6, aval. +870 cp)."
+            }
+          ],
+          "printedPage": "",
+          "diagramIdentifier": "CF-ORIG-E01",
+          "solutionUci": [
+            "e5g6"
+          ],
+          "alternativesUci": [
+            "e5c6"
+          ],
+          "reuseLibraryGameId": null
+        }
+      ],
+      "exercises": [
+        {
+          "id": "ex-tac02-01",
+          "positionId": "pos-tac02-01",
+          "exerciseCode": "CF-TAC02-EX01",
+          "activityType": "move_choice",
+          "promptText": "Encontre o movimento do cavalo que descobre o xeque da torre e ganha a dama.",
+          "evaluationCriteria": {
+            "mode": "exact_or_alt_uci",
+            "targetSquare": "",
+            "expectedChoice": "",
+            "expectedVerdict": "",
+            "minLinePlies": 1,
+            "disallowHints": false,
+            "hideEvalDuringAttempt": true
+          },
+          "options": [],
+          "expectedMovesUci": [
+            "e5g6"
+          ],
+          "acceptedAlternativesUci": [
+            "e5c6"
+          ],
+          "refutationLineSan": "1. Ng6+ Qe7 2. Nxe7 (a dama é capturada)",
+          "progressiveHints": [
+            "O xeque vem da torre em e1, não do cavalo.",
+            "Procure uma casa do cavalo que também restrinja a fuga do rei."
+          ],
+          "solutionExplanationOriginal": "O cavalo se move com ameaça enquanto a torre dá xeque; a dama só pode bloquear e é capturada. 1. Nc6+ também vence a dama.",
+          "isUnseenTransfer": false,
+          "difficulty": 1450,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "id": "unit-tac02-02",
+      "sectionId": "sec-tac02-01",
+      "unitCode": "UNIT-TAC02-02",
+      "title": "Xeque Duplo: Só o Rei Pode Responder",
+      "unitType": "threat_identification",
+      "conceptualExplanationOriginal": "O xeque duplo ataca o rei com duas peças ao mesmo tempo. Não existe captura nem bloqueio que resolva as duas ameaças: o rei precisa se mover, o que libera o restante do ataque.",
+      "authorCommentaryAuthorized": "",
+      "authorQuoteSourcePage": "",
+      "engineAnalysisSummary": "Stockfish 19 (prof. 18, MultiPV): melhor lance Nf6+ (e4f6, aval. +1239 cp).",
+      "concepts": [
+        "xeque_duplo"
+      ],
+      "crossLinks": [
+        {
+          "targetModule": "tactics",
+          "targetSlug": "double-check",
+          "relationLabel": "Praticar Xeque Duplo"
+        }
+      ],
+      "sortOrder": 2,
+      "estimatedMinutes": 7,
+      "positions": [
+        {
+          "id": "pos-tac02-02",
+          "positionCode": "CF-TAC02-P2",
+          "title": "Xeque Duplo: Ataque de Duas Peças ao Rei",
+          "originalFen": "r1b1k2r/ppp2ppp/8/3q4/4N3/8/PPPP1PPP/R1BQR1K1 w kq - 0 1",
+          "fenHasExplicitCastling": true,
+          "fenHasExplicitEp": true,
+          "fenHasExplicitClocks": true,
+          "knownMoveHistoryUci": "",
+          "boardOrientation": "white",
+          "mainlineSan": [
+            "Nf6+",
+            "Kd8",
+            "Nxd5"
+          ],
+          "variations": [],
+          "arrows": [
+            {
+              "from": "e4",
+              "to": "f6",
+              "label": "Xeque duplo"
+            },
+            {
+              "from": "f6",
+              "to": "d5",
+              "label": "Alvo adicional"
+            }
+          ],
+          "highlights": [
+            "e1",
+            "f6",
+            "e8"
+          ],
+          "pieceCallouts": [
+            {
+              "square": "e8",
+              "pieceLabel": "Rei atacado duas vezes",
+              "roleNote": "Não dá para capturar nem bloquear dois xeques ao mesmo tempo: só o rei se move."
+            }
+          ],
+          "moveComments": [
+            {
+              "ply": 1,
+              "authorAuthorized": "",
+              "pageReference": "",
+              "chessforgeEditorial": "No xeque duplo apenas o rei pode responder; a dama preta fica sem defesa e cai em seguida.",
+              "engineAnalysis": "Stockfish 19 (prof. 18, MultiPV): melhor lance Nf6+ (e4f6, aval. +1239 cp)."
+            }
+          ],
+          "printedPage": "",
+          "diagramIdentifier": "CF-ORIG-E02",
+          "solutionUci": [
+            "e4f6"
+          ],
+          "alternativesUci": [
+            "e4c3"
+          ],
+          "reuseLibraryGameId": null
+        }
+      ],
+      "exercises": [
+        {
+          "id": "ex-tac02-02",
+          "positionId": "pos-tac02-02",
+          "exerciseCode": "CF-TAC02-EX02",
+          "activityType": "threat_identification",
+          "promptText": "Qual lance cria um xeque duplo e deixa a dama preta sem defesa? Jogue-o.",
+          "evaluationCriteria": {
+            "mode": "exact_or_alt_uci",
+            "targetSquare": "",
+            "expectedChoice": "",
+            "expectedVerdict": "",
+            "minLinePlies": 1,
+            "disallowHints": false,
+            "hideEvalDuringAttempt": true
+          },
+          "options": [
+            "Cavalo com xeque duplo",
+            "Dama dá xeque na coluna d",
+            "Troca de peças na coluna e"
+          ],
+          "expectedMovesUci": [
+            "e4f6"
+          ],
+          "acceptedAlternativesUci": [
+            "e4c3"
+          ],
+          "refutationLineSan": "1. Nf6+ Kd8 2. Nxd5",
+          "progressiveHints": [
+            "Conte quantas peças atacam o rei após o lance.",
+            "O cavalo também ataca a dama preta."
+          ],
+          "solutionExplanationOriginal": "1. Nf6+ ataca o rei com cavalo e torre; depois do movimento do rei, 2. Nxd5 ganha a dama. 1. Nc3+ também descobre ataque à dama.",
+          "isUnseenTransfer": false,
+          "difficulty": 1500,
+          "sortOrder": 2
+        }
+      ]
+    },
+    {
+      "id": "unit-tac02-03",
+      "sectionId": "sec-tac02-01",
+      "unitCode": "UNIT-TAC02-03",
+      "title": "Ataque Descoberto Forçando o Rei: Captura com Xeque",
+      "unitType": "pattern_recognition",
+      "conceptualExplanationOriginal": "Quando o ataque descoberto mira uma peça grande, a peça da frente deve se mover com uma ameaça maior ainda — de preferência um xeque. Assim o adversário não tem tempo de salvar o alvo exposto.",
+      "authorCommentaryAuthorized": "",
+      "authorQuoteSourcePage": "",
+      "engineAnalysisSummary": "Stockfish 19 (prof. 18, MultiPV): melhor lance Bxf7+ (d5f7, aval. +851 cp).",
+      "concepts": [
+        "ataque_descoberto",
+        "captura_com_xeque"
+      ],
+      "crossLinks": [
+        {
+          "targetModule": "tactics",
+          "targetSlug": "discovered-attack",
+          "relationLabel": "Ataques Descobertos"
+        }
+      ],
+      "sortOrder": 3,
+      "estimatedMinutes": 8,
+      "positions": [
+        {
+          "id": "pos-tac02-03",
+          "positionCode": "CF-TAC02-P3",
+          "title": "Captura com Xeque que Libera a Torre",
+          "originalFen": "3q2k1/ppp2pp1/8/3B4/8/8/PPP2PPP/3R2K1 w - - 0 1",
+          "fenHasExplicitCastling": true,
+          "fenHasExplicitEp": true,
+          "fenHasExplicitClocks": true,
+          "knownMoveHistoryUci": "",
+          "boardOrientation": "white",
+          "mainlineSan": [
+            "Bxf7+",
+            "Kxf7",
+            "Rxd8"
+          ],
+          "variations": [
+            {
+              "id": "var-tac02-p3-slow",
+              "label": "Lance tranquilo (1. Bb3?)",
+              "anchorPly": 0,
+              "movesUci": [
+                "d5b3",
+                "d8d1"
+              ],
+              "movesSan": [
+                "Bb3",
+                "Qxd1+"
+              ],
+              "explanationOriginal": "Sem xeque, a dama preta captura a torre desprotegida com tempo."
+            }
+          ],
+          "arrows": [
+            {
+              "from": "d5",
+              "to": "f7",
+              "label": "Captura com xeque"
+            },
+            {
+              "from": "d1",
+              "to": "d8",
+              "label": "Torre em tocaia"
+            }
+          ],
+          "highlights": [
+            "d1",
+            "d5",
+            "d8",
+            "f7"
+          ],
+          "pieceCallouts": [
+            {
+              "square": "d1",
+              "pieceLabel": "Torre em tocaia",
+              "roleNote": "Mira a dama preta assim que o bispo deixa a coluna d."
+            }
+          ],
+          "moveComments": [
+            {
+              "ply": 1,
+              "authorAuthorized": "",
+              "pageReference": "",
+              "chessforgeEditorial": "O bispo só pode se mover com xeque: o rei é obrigado a responder e a torre capturada a dama.",
+              "engineAnalysis": "Stockfish 19 (prof. 18, MultiPV): melhor lance Bxf7+ (d5f7, aval. +851 cp)."
+            }
+          ],
+          "printedPage": "",
+          "diagramIdentifier": "CF-ORIG-E03",
+          "solutionUci": [
+            "d5f7"
+          ],
+          "alternativesUci": [],
+          "reuseLibraryGameId": null
+        }
+      ],
+      "exercises": [
+        {
+          "id": "ex-tac02-03",
+          "positionId": "pos-tac02-03",
+          "exerciseCode": "CF-TAC02-EX03",
+          "activityType": "pattern_recognition",
+          "promptText": "Indique a casa de captura com xeque que libera a torre e execute o lance.",
+          "evaluationCriteria": {
+            "mode": "pattern_square_and_move",
+            "targetSquare": "f7",
+            "expectedChoice": "",
+            "expectedVerdict": "",
+            "minLinePlies": 1,
+            "disallowHints": false,
+            "hideEvalDuringAttempt": true
+          },
+          "options": [],
+          "expectedMovesUci": [
+            "d5f7"
+          ],
+          "acceptedAlternativesUci": [],
+          "refutationLineSan": "1. Bxf7+ Kf8 2. Rxd8+",
+          "progressiveHints": [
+            "A dama preta está na mesma coluna da torre.",
+            "O bispo precisa deixar a coluna d com xeque."
+          ],
+          "solutionExplanationOriginal": "1. Bxf7+! obriga o rei a responder e a torre captura a dama preta depois.",
+          "isUnseenTransfer": false,
+          "difficulty": 1530,
+          "sortOrder": 3
+        }
+      ]
+    },
+    {
+      "id": "unit-tac02-04",
+      "sectionId": "sec-tac02-02",
+      "unitCode": "UNIT-TAC02-04",
+      "title": "Garfo de Bispo: Xeque Mais Torre Desprotegida",
+      "unitType": "pattern_recognition",
+      "conceptualExplanationOriginal": "O garfo é um ataque duplo a duas peças. O bispo executa garfos em diagonais que se cruzam: o xeque ao rei força a resposta e a segunda peça cai.",
+      "authorCommentaryAuthorized": "",
+      "authorQuoteSourcePage": "",
+      "engineAnalysisSummary": "Stockfish 19 (prof. 18, MultiPV): melhor lance Bb5+ (d3b5, aval. +833 cp).",
+      "concepts": [
+        "garfo_de_bispo",
+        "peca_solta"
+      ],
+      "crossLinks": [
+        {
+          "targetModule": "tactics",
+          "targetSlug": "fork-bishop",
+          "relationLabel": "Garfos de Bispo"
+        }
+      ],
+      "sortOrder": 4,
+      "estimatedMinutes": 6,
+      "positions": [
+        {
+          "id": "pos-tac02-04",
+          "positionCode": "CF-TAC02-P4",
+          "title": "Garfo de Bispo: Xeque e Torre Solta",
+          "originalFen": "4k3/pp3ppp/8/8/r7/3B4/PP3PPP/2R3K1 w - - 0 1",
+          "fenHasExplicitCastling": true,
+          "fenHasExplicitEp": true,
+          "fenHasExplicitClocks": true,
+          "knownMoveHistoryUci": "",
+          "boardOrientation": "white",
+          "mainlineSan": [
+            "Bb5+",
+            "Ke7",
+            "Re1+"
+          ],
+          "variations": [],
+          "arrows": [
+            {
+              "from": "d3",
+              "to": "b5",
+              "label": "Garfo"
+            },
+            {
+              "from": "b5",
+              "to": "a4",
+              "label": "Alvo"
+            }
+          ],
+          "highlights": [
+            "b5",
+            "a4",
+            "e8"
+          ],
+          "pieceCallouts": [
+            {
+              "square": "a4",
+              "pieceLabel": "Torre sem defesa",
+              "roleNote": "Peça não-peão desprotegida: alvo ideal para o garfo."
+            }
+          ],
+          "moveComments": [
+            {
+              "ply": 1,
+              "authorAuthorized": "",
+              "pageReference": "",
+              "chessforgeEditorial": "Um bispo ataca o rei e uma torre desprotegida pela mesma jogada: o rei se move e a torre cai.",
+              "engineAnalysis": "Stockfish 19 (prof. 18, MultiPV): melhor lance Bb5+ (d3b5, aval. +833 cp)."
+            }
+          ],
+          "printedPage": "",
+          "diagramIdentifier": "CF-ORIG-E04",
+          "solutionUci": [
+            "d3b5"
+          ],
+          "alternativesUci": [],
+          "reuseLibraryGameId": null
+        }
+      ],
+      "exercises": [
+        {
+          "id": "ex-tac02-04",
+          "positionId": "pos-tac02-04",
+          "exerciseCode": "CF-TAC02-EX04",
+          "activityType": "pattern_recognition",
+          "promptText": "Indique a casa do garfo de bispo e jogue o lance.",
+          "evaluationCriteria": {
+            "mode": "pattern_square_and_move",
+            "targetSquare": "b5",
+            "expectedChoice": "",
+            "expectedVerdict": "",
+            "minLinePlies": 1,
+            "disallowHints": false,
+            "hideEvalDuringAttempt": true
+          },
+          "options": [],
+          "expectedMovesUci": [
+            "d3b5"
+          ],
+          "acceptedAlternativesUci": [],
+          "refutationLineSan": "1. Bb5+ Ke7 2. Bxa4",
+          "progressiveHints": [
+            "A torre preta em a4 não tem proteção.",
+            "Procure uma casa que alcance a4 e e8 pela mesma diagonal."
+          ],
+          "solutionExplanationOriginal": "1. Bb5+ ataca rei e torre ao mesmo tempo; depois que o rei sai do xeque, 2. Bxa4 ganha a torre.",
+          "isUnseenTransfer": false,
+          "difficulty": 1470,
+          "sortOrder": 4
+        }
+      ]
+    },
+    {
+      "id": "unit-tac02-05",
+      "sectionId": "sec-tac02-02",
+      "unitCode": "UNIT-TAC02-05",
+      "title": "Garfo de Dama após Xeque Forçado",
+      "unitType": "move_choice",
+      "conceptualExplanationOriginal": "A dama combina os movimentos da torre e do bispo, por isso seus garfos são os mais poderosos. Um xeque forçado muitas vezes reposiciona a dama para a casa do garfo.",
+      "authorCommentaryAuthorized": "",
+      "authorQuoteSourcePage": "",
+      "engineAnalysisSummary": "Stockfish 19 (prof. 18, MultiPV): melhor lance Qd8+ (d2d8, aval. +912 cp).",
+      "concepts": [
+        "garfo_de_dama",
+        "xeque_forcado"
+      ],
+      "crossLinks": [
+        {
+          "targetModule": "tactics",
+          "targetSlug": "fork-queen",
+          "relationLabel": "Garfos de Dama"
+        }
+      ],
+      "sortOrder": 5,
+      "estimatedMinutes": 7,
+      "positions": [
+        {
+          "id": "pos-tac02-05",
+          "positionCode": "CF-TAC02-P5",
+          "title": "Garfo de Dama após Xeque Forçado",
+          "originalFen": "6k1/1r4pp/8/8/8/8/3Q1PPP/6K1 w - - 0 1",
+          "fenHasExplicitCastling": true,
+          "fenHasExplicitEp": true,
+          "fenHasExplicitClocks": true,
+          "knownMoveHistoryUci": "",
+          "boardOrientation": "white",
+          "mainlineSan": [
+            "Qd8+",
+            "Kf7",
+            "Qd5+"
+          ],
+          "variations": [],
+          "arrows": [
+            {
+              "from": "d2",
+              "to": "d8",
+              "label": "Xeque"
+            },
+            {
+              "from": "d8",
+              "to": "d5",
+              "label": "Segundo xeque com garfo"
+            }
+          ],
+          "highlights": [
+            "d2",
+            "d8",
+            "b7"
+          ],
+          "pieceCallouts": [
+            {
+              "square": "b7",
+              "pieceLabel": "Torre alvo",
+              "roleNote": "Será atacada pela dama ao mesmo tempo que o rei recebe xeque."
+            }
+          ],
+          "moveComments": [
+            {
+              "ply": 1,
+              "authorAuthorized": "",
+              "pageReference": "",
+              "chessforgeEditorial": "A dama combina a força da torre e do bispo: o xeque forçado prepara o garfo na diagonal contra a torre.",
+              "engineAnalysis": "Stockfish 19 (prof. 18, MultiPV): melhor lance Qd8+ (d2d8, aval. +912 cp)."
+            }
+          ],
+          "printedPage": "",
+          "diagramIdentifier": "CF-ORIG-E05",
+          "solutionUci": [
+            "d2d8"
+          ],
+          "alternativesUci": [
+            "h2h4",
+            "d2d5",
+            "g2g4",
+            "d2a2",
+            "g2g3"
+          ],
+          "reuseLibraryGameId": null
+        }
+      ],
+      "exercises": [
+        {
+          "id": "ex-tac02-05",
+          "positionId": "pos-tac02-05",
+          "exerciseCode": "CF-TAC02-EX05",
+          "activityType": "move_choice",
+          "promptText": "Encontre o xeque que conduz ao garfo de dama contra a torre.",
+          "evaluationCriteria": {
+            "mode": "exact_or_alt_uci",
+            "targetSquare": "",
+            "expectedChoice": "",
+            "expectedVerdict": "",
+            "minLinePlies": 1,
+            "disallowHints": false,
+            "hideEvalDuringAttempt": true
+          },
+          "options": [],
+          "expectedMovesUci": [
+            "d2d8"
+          ],
+          "acceptedAlternativesUci": [
+            "h2h4",
+            "d2d5",
+            "g2g4",
+            "d2a2",
+            "g2g3"
+          ],
+          "refutationLineSan": "1. Qd8+ Kf7 2. Qd5+ e 3. Qxb7",
+          "progressiveHints": [
+            "Existe um xeque na oitava fileira.",
+            "Depois do xeque a dama alcança a torre por uma diagonal."
+          ],
+          "solutionExplanationOriginal": "1. Qd8+ e 2. Qd5+ criam o garfo à torre; outros lances também vencem pelo material extra, mas este é o mais rápido.",
+          "isUnseenTransfer": false,
+          "difficulty": 1440,
+          "sortOrder": 5
+        }
+      ]
+    },
+    {
+      "id": "unit-tac02-06",
+      "sectionId": "sec-tac02-02",
+      "unitCode": "UNIT-TAC02-06",
+      "title": "Transferência Inédita: Garfo de Cavalo em Final de 6 Peças",
+      "unitType": "unseen_transfer_exercise",
+      "conceptualExplanationOriginal": "Os garfos em finais têm o mesmo valor que no meio-jogo: o cavalo ataca rei e torre numa só jogada. Reconhecer a casa exata convence mais do que decorar padrões.",
+      "authorCommentaryAuthorized": "",
+      "authorQuoteSourcePage": "",
+      "engineAnalysisSummary": "Stockfish 19 (prof. 18, MultiPV): melhor lance Nc7+ (d5c7, aval. +602 cp).",
+      "concepts": [
+        "garfo_de_cavalo",
+        "transferencia_finais"
+      ],
+      "crossLinks": [
+        {
+          "targetModule": "endgames",
+          "targetSlug": "tactical-endgame-motifs",
+          "relationLabel": "Motivos Táticos em Finais"
+        }
+      ],
+      "sortOrder": 6,
+      "estimatedMinutes": 6,
+      "positions": [
+        {
+          "id": "pos-tac02-06",
+          "positionCode": "CF-TAC02-P6",
+          "title": "Transferência: Garfo de Cavalo em Final de 6 Peças",
+          "originalFen": "r3k3/8/8/3N4/8/8/6PP/6K1 w - - 0 1",
+          "fenHasExplicitCastling": true,
+          "fenHasExplicitEp": true,
+          "fenHasExplicitClocks": true,
+          "knownMoveHistoryUci": "",
+          "boardOrientation": "white",
+          "mainlineSan": [
+            "Nc7+",
+            "Kd7",
+            "Nxa8"
+          ],
+          "variations": [],
+          "arrows": [
+            {
+              "from": "d5",
+              "to": "c7",
+              "label": "Garfo real"
+            },
+            {
+              "from": "c7",
+              "to": "a8",
+              "label": "Torre atacada"
+            }
+          ],
+          "highlights": [
+            "d5",
+            "c7",
+            "a8",
+            "e8"
+          ],
+          "pieceCallouts": [
+            {
+              "square": "c7",
+              "pieceLabel": "Casa do garfo",
+              "roleNote": "Única casa que ataca rei e torre simultaneamente."
+            }
+          ],
+          "moveComments": [
+            {
+              "ply": 1,
+              "authorAuthorized": "",
+              "pageReference": "",
+              "chessforgeEditorial": "Em finais, o garfo de cavalo ganha a torre pelo cavalo e converte o final em vitória.",
+              "engineAnalysis": "Stockfish 19 (prof. 18, MultiPV): melhor lance Nc7+ (d5c7, aval. +602 cp)."
+            }
+          ],
+          "printedPage": "",
+          "diagramIdentifier": "CF-ORIG-E06",
+          "solutionUci": [
+            "d5c7"
+          ],
+          "alternativesUci": [],
+          "reuseLibraryGameId": null
+        }
+      ],
+      "exercises": [
+        {
+          "id": "ex-tac02-06",
+          "positionId": "pos-tac02-06",
+          "exerciseCode": "CF-TAC02-EX06",
+          "activityType": "unseen_transfer_exercise",
+          "promptText": "Exercício inédito sem dicas: encontre o garfo de cavalo vencedor.",
+          "evaluationCriteria": {
+            "mode": "exact_or_alt_uci",
+            "targetSquare": "",
+            "expectedChoice": "",
+            "expectedVerdict": "",
+            "minLinePlies": 1,
+            "disallowHints": true,
+            "hideEvalDuringAttempt": true
+          },
+          "options": [],
+          "expectedMovesUci": [
+            "d5c7"
+          ],
+          "acceptedAlternativesUci": [],
+          "refutationLineSan": "1. Nc7+ Ke7 2. Nxa8",
+          "progressiveHints": [],
+          "solutionExplanationOriginal": "1. Nc7+ ataca o rei e a torre; depois da captura o cavalo e os dois peões decidem o final.",
+          "isUnseenTransfer": true,
+          "difficulty": 1540,
+          "sortOrder": 6
+        }
+      ]
+    }
+  ],
+  "contentSha256": "57394f257865cba451a4237518b54e616888715e5513f44620793a8998846723"
+}

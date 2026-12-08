@@ -11,6 +11,7 @@ import cv2
 import numpy as np
 import pypdfium2 as pdfium
 from pypdf import PdfReader
+from pypdf.generic import ByteStringObject, ContentStream
 
 from .chess_rules import START_FEN, normalize_and_replay_moves, validate_fen_record
 
@@ -267,6 +268,10 @@ def infer_side_to_move_from_context(context_text: str) -> str:
         "brancas jogam",
         "jogam as brancas",
         "vez das brancas",
+        "e a vez das brancas",
+        "é a vez das brancas",
+        "estou com as brancas e é minha vez",
+        "estou com as brancas e e minha vez",
         "white to play",
         "white to move",
         "1.",
@@ -277,6 +282,10 @@ def infer_side_to_move_from_context(context_text: str) -> str:
         "jogam as pretas",
         "jogam as negras",
         "vez das pretas",
+        "e a vez das pretas",
+        "é a vez das pretas",
+        "estou com as pretas e é minha vez",
+        "estou com as pretas e e minha vez",
         "black to play",
         "black to move",
         "1...",
@@ -288,6 +297,430 @@ def infer_side_to_move_from_context(context_text: str) -> str:
     if has_b and not has_w:
         return "b"
     return "unknown"
+
+
+_MERIDA_RANKS = {
+    "/ccedilla": 8,
+    "/ae": 7,
+    "/aring": 6,
+    "/adieresis": 5,
+    "/atilde": 4,
+    "/acircumflex": 3,
+    "/aacute": 2,
+    "/agrave": 1,
+}
+
+_MERIDA_SQUARES = {
+    "/space": ".",
+    "/plus": ".",
+    "/P": "P",
+    "/p": "P",
+    "/N": "N",
+    "/n": "N",
+    "/B": "B",
+    "/b": "B",
+    "/R": "R",
+    "/r": "R",
+    "/Q": "Q",
+    "/q": "Q",
+    "/K": "K",
+    "/k": "K",
+    "/O": "p",
+    "/o": "p",
+    "/M": "n",
+    "/m": "n",
+    "/V": "b",
+    "/v": "b",
+    "/T": "r",
+    "/t": "r",
+    "/W": "q",
+    "/w": "q",
+    "/L": "k",
+    "/l": "k",
+}
+
+_CHESSOLE_RANKS = {f"/.00{48 + r}": r for r in range(1, 9)}
+
+_CHESSOLE_SQUARES = {
+    "/space": ".",
+    "/plus": ".",
+    "/.0045": ".",
+    "/FL0050h": "P",
+    "/P": "P",
+    "/FL004Eh": "N",
+    "/N": "N",
+    "/FL004Ch": "B",
+    "/L": "B",
+    "/FL0052h": "R",
+    "/R": "R",
+    "/FL0051h": "Q",
+    "/Q": "Q",
+    "/FL004Bh": "K",
+    "/K": "K",
+    "/FL0070h": "p",
+    "/p": "p",
+    "/FL006Eh": "n",
+    "/n": "n",
+    "/FL006Ch": "b",
+    "/l": "b",
+    "/FL0072h": "r",
+    "/r": "r",
+    "/FL0071h": "q",
+    "/q": "q",
+    "/FL006Bh": "k",
+    "/k": "k",
+}
+
+
+def _mat_mult_pdf(m1: list[float], m2: list[float]) -> list[float]:
+    a1, b1, c1, d1, e1, f1 = m1
+    a2, b2, c2, d2, e2, f2 = m2
+    return [
+        a1 * a2 + b1 * c2,
+        a1 * b2 + b1 * d2,
+        c1 * a2 + d1 * c2,
+        c1 * b2 + d1 * d2,
+        e1 * a2 + f1 * c2 + e2,
+        e1 * b2 + f1 * d2 + f2,
+    ]
+
+
+def _raw_pdf_bytes(operand: Any) -> bytes:
+    if hasattr(operand, "original_bytes"):
+        return bytes(operand.original_bytes)
+    if isinstance(operand, (bytes, ByteStringObject)):
+        return bytes(operand)
+    return str(operand).encode("latin1", "ignore")
+
+
+def _build_page_chess_font_decoders(page: Any) -> dict[str, dict[str, Any]]:
+    res = page.get("/Resources", {})
+    if hasattr(res, "get_object"):
+        res = res.get_object()
+    fdict = res.get("/Font", {})
+    if hasattr(fdict, "get_object"):
+        fdict = fdict.get_object()
+
+    decoders: dict[str, dict[str, Any]] = {}
+    for fk, fv in fdict.items():
+        fo = fv.get_object() if hasattr(fv, "get_object") else fv
+        enc = fo.get("/Encoding") if isinstance(fo, dict) else None
+        if not enc or not hasattr(enc, "get_object"):
+            continue
+        enc_obj = enc.get_object()
+        if not isinstance(enc_obj, dict) or "/Differences" not in enc_obj:
+            continue
+
+        diffs = enc_obj["/Differences"]
+        fc = int(fo.get("/FirstChar", 1))
+        widths = [int(w) for w in fo.get("/Widths", [])]
+        code_to_glyph: dict[int, tuple[str, int]] = {}
+        cur = fc
+        for item in diffs:
+            if isinstance(item, int):
+                cur = item
+            else:
+                w = widths[cur - fc] if 0 <= (cur - fc) < len(widths) else 1000
+                code_to_glyph[cur] = (str(item), w)
+                cur += 1
+
+        glyph_names = {g for g, _ in code_to_glyph.values()}
+        if "/ccedilla" in glyph_names and "/agrave" in glyph_names:
+            decoders[str(fk)] = {"family": "merida", "map": code_to_glyph}
+        elif "/.0056" in glyph_names and "/.0049" in glyph_names:
+            decoders[str(fk)] = {"family": "chessole", "map": code_to_glyph}
+    return decoders
+
+
+def _collect_numbered_test_prompts(
+    pdfium_doc: pdfium.PdfDocument, physical_page: int
+) -> dict[str, str]:
+    """Coleta enunciados numerados 'TESTE N.' na página atual e imediatamente anterior (sem vazar fora)."""
+    prompts: dict[str, str] = {}
+    start_idx = max(0, physical_page - 2)
+    end_idx = min(len(pdfium_doc) - 1, physical_page - 1)
+    combined_chunks: list[str] = []
+    for p_idx in range(start_idx, end_idx + 1):
+        pg = pdfium_doc[p_idx]
+        tp = pg.get_textpage()
+        raw = tp.get_text_range() or ""
+        tp.close()
+        pg.close()
+        clean_lines = [
+            ln.strip()
+            for ln in raw.splitlines()
+            if ln.strip() and not any(c in ln for c in ("\x0e", "\x13", "\x14", "\x15", '"""'))
+        ]
+        combined_chunks.append(" ".join(clean_lines))
+
+    joined = " ".join(combined_chunks)
+    matches = list(re.finditer(r"\bTESTE\s+(\d+[A-Za-z]?)\.", joined))
+    for i, m in enumerate(matches):
+        t_id = m.group(1).upper()
+        end_pos = (
+            matches[i + 1].start() if i + 1 < len(matches) else min(len(joined), m.start() + 550)
+        )
+        prompts[t_id] = joined[m.start() : min(end_pos, m.start() + 550)].strip()
+    return prompts
+
+
+def extract_chess_font_diagrams(
+    reader: PdfReader,
+    pdfium_doc: pdfium.PdfDocument,
+    physical_page: int,
+) -> list[dict[str, Any]]:
+    """Reconstrói determinísticamente diagramas vetoriais/tipográficos (Merida / Chessole) no PDF."""
+    idx0 = physical_page - 1
+    if idx0 < 0 or idx0 >= len(reader.pages):
+        return []
+    page = reader.pages[idx0]
+    decoders = _build_page_chess_font_decoders(page)
+    if not decoders:
+        return []
+
+    contents = page.get_contents()
+    if contents is None:
+        return []
+
+    try:
+        cs = ContentStream(contents, reader)
+    except (ValueError, KeyError, TypeError, OSError):
+        return []
+
+    mb = page.mediabox
+    pw = max(1.0, float(mb.width))
+    ph = max(1.0, float(mb.height))
+
+    cur_font = ""
+    tm = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]
+    tlm = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]
+    leading = 0.0
+    chess_spans: list[dict[str, Any]] = []
+
+    for operands, op in cs.operations:
+        if op == b"BT":
+            tm = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]
+            tlm = list(tm)
+        elif op == b"Tf" and len(operands) >= 2:
+            cur_font = str(operands[0])
+        elif op == b"TL" and operands:
+            leading = float(operands[0])
+        elif op == b"Tm" and len(operands) == 6:
+            tm = [float(v) for v in operands]
+            tlm = list(tm)
+        elif op in (b"Td", b"TD") and len(operands) == 2:
+            tx, ty = float(operands[0]), float(operands[1])
+            if op == b"TD":
+                leading = -ty
+            tlm = _mat_mult_pdf([1.0, 0.0, 0.0, 1.0, tx, ty], tlm)
+            tm = list(tlm)
+        elif op == b"T*":
+            tlm = _mat_mult_pdf([1.0, 0.0, 0.0, 1.0, 0.0, -leading], tlm)
+            tm = list(tlm)
+        elif op in (b"Tj", b"TJ", b"'", b'"') and cur_font in decoders:
+            if op in (b"'", b'"'):
+                tlm = _mat_mult_pdf([1.0, 0.0, 0.0, 1.0, 0.0, -leading], tlm)
+                tm = list(tlm)
+            raw = b""
+            if op == b"TJ" and operands:
+                for el in operands[0]:
+                    if not isinstance(el, (int, float)):
+                        raw += _raw_pdf_bytes(el)
+            elif operands:
+                raw = _raw_pdf_bytes(operands[-1])
+            dec = decoders[cur_font]
+            cmap = dec["map"]
+            glyphs = [cmap.get(b, (f"/raw_{b}", 1000)) for b in raw]
+            chess_spans.append(
+                {
+                    "x": round(tm[4], 2),
+                    "y": round(tm[5], 2),
+                    "family": dec["family"],
+                    "glyphs": glyphs,
+                }
+            )
+
+    rows_by_line: list[dict[str, Any]] = []
+    for sp in chess_spans:
+        merged = False
+        for prev in reversed(rows_by_line[-6:]):
+            if (
+                prev["family"] == sp["family"]
+                and abs(prev["y"] - sp["y"]) <= 1.5
+                and 0 <= (sp["x"] - prev["x"]) <= 145
+            ):
+                prev["glyphs"].extend(sp["glyphs"])
+                merged = True
+                break
+        if not merged:
+            rows_by_line.append(
+                {
+                    "x": sp["x"],
+                    "y": sp["y"],
+                    "family": sp["family"],
+                    "glyphs": list(sp["glyphs"]),
+                }
+            )
+
+    rank_rows: list[dict[str, Any]] = []
+    for rl in rows_by_line:
+        fam = rl["family"]
+        rmap = _MERIDA_RANKS if fam == "merida" else _CHESSOLE_RANKS
+        smap = _MERIDA_SQUARES if fam == "merida" else _CHESSOLE_SQUARES
+        cur_rank: int | None = None
+        squares: list[str] = []
+        for gname, width in rl["glyphs"]:
+            if width == 0:
+                continue
+            if gname in rmap:
+                cur_rank = rmap[gname]
+                squares = []
+            elif cur_rank is not None and len(squares) < 8 and gname in smap:
+                squares.append(smap[gname])
+                if len(squares) == 8:
+                    rank_rows.append(
+                        {
+                            "x": rl["x"],
+                            "y": rl["y"],
+                            "rank": cur_rank,
+                            "squares": list(squares),
+                        }
+                    )
+                    cur_rank = None
+                    squares = []
+
+    used = [False] * len(rank_rows)
+    raw_boards: list[dict[str, Any]] = []
+    for i, r8 in enumerate(rank_rows):
+        if used[i] or r8["rank"] != 8:
+            continue
+        collected = {8: (i, r8)}
+        last_y = r8["y"]
+        for target_rk in range(7, 0, -1):
+            best_j = None
+            for j in range(i + 1, len(rank_rows)):
+                if used[j] or rank_rows[j]["rank"] != target_rk:
+                    continue
+                if (
+                    abs(rank_rows[j]["x"] - r8["x"]) <= 14.0
+                    and 0 < (last_y - rank_rows[j]["y"]) <= 35.0
+                ):
+                    best_j = j
+                    break
+            if best_j is None:
+                break
+            collected[target_rk] = (best_j, rank_rows[best_j])
+            last_y = rank_rows[best_j]["y"]
+
+        if len(collected) == 8:
+            for idx_used, _ in collected.values():
+                used[idx_used] = True
+            fen_ranks: list[str] = []
+            for rk in range(8, 0, -1):
+                sq_list = collected[rk][1]["squares"]
+                fen_row = ""
+                empty_run = 0
+                for sq in sq_list:
+                    if sq == ".":
+                        empty_run += 1
+                    else:
+                        if empty_run:
+                            fen_row += str(empty_run)
+                            empty_run = 0
+                        fen_row += sq
+                if empty_run:
+                    fen_row += str(empty_run)
+                fen_ranks.append(fen_row)
+            raw_boards.append(
+                {
+                    "x": r8["x"],
+                    "topY": collected[8][1]["y"],
+                    "botY": collected[1][1]["y"],
+                    "placement": "/".join(fen_ranks),
+                }
+            )
+
+    if not raw_boards:
+        return []
+
+    raw_boards.sort(key=lambda b: (-round(b["topY"] / 25.0), b["x"]))
+    test_prompts = _collect_numbered_test_prompts(pdfium_doc, physical_page)
+
+    pdfium_pg = pdfium_doc[idx0]
+    tp = pdfium_pg.get_textpage()
+    decoded_out: list[dict[str, Any]] = []
+    try:
+        for idx_b, b in enumerate(raw_boards):
+            bx, top_y, bot_y = b["x"], b["topY"], b["botY"]
+            bw = max(115.0, (top_y - bot_y) * 1.12)
+            above = (
+                tp.get_text_bounded(
+                    left=max(0.0, bx - 12.0),
+                    bottom=max(0.0, top_y - 4.0),
+                    right=min(pw, bx + bw + 18.0),
+                    top=min(ph, top_y + 34.0),
+                )
+                or ""
+            )
+            below = (
+                tp.get_text_bounded(
+                    left=max(0.0, bx - 12.0),
+                    bottom=max(0.0, bot_y - 54.0),
+                    right=min(pw, bx + bw + 24.0),
+                    top=min(ph, bot_y + 4.0),
+                )
+                or ""
+            )
+            above_clean = " ".join(above.split())
+            below_clean = " ".join(below.split())
+            combined_cap = " | ".join(p for p in (above_clean, below_clean) if p)
+
+            m_lbl = (
+                re.search(r"\b(Teste)\s+(\d+[A-Za-z]?)\b", above_clean, re.IGNORECASE)
+                or re.search(
+                    r"\b(Diagrama|Digrama|Teste)\s+(\d+[A-Za-z]?)\b", below_clean, re.IGNORECASE
+                )
+                or re.search(
+                    r"\b(Diagrama|Digrama|Teste)\s+(\d+[A-Za-z]?)\b", above_clean, re.IGNORECASE
+                )
+            )
+            is_test = False
+            num_token = ""
+            if m_lbl:
+                is_test = m_lbl.group(1).lower().startswith("test")
+                num_token = m_lbl.group(2).upper()
+                diag_id = f"teste-{num_token.lower()}" if is_test else f"diag-{num_token.lower()}"
+                display_label = f"{'Teste' if is_test else 'Diagrama'} {num_token}"
+            else:
+                diag_id = f"p{physical_page}-font-{idx_b + 1}"
+                display_label = diag_id
+
+            turn_context = combined_cap
+            if is_test and num_token in test_prompts:
+                turn_context = test_prompts[num_token]
+
+            side = infer_side_to_move_from_context(turn_context)
+            bbox_norm = [
+                round(max(0.0, min(1.0, bx / pw)), 4),
+                round(max(0.0, min(1.0, (ph - top_y - 14.0) / ph)), 4),
+                round(max(0.0, min(1.0, (bx + bw) / pw)), 4),
+                round(max(0.0, min(1.0, (ph - bot_y + 8.0) / ph)), 4),
+            ]
+            decoded_out.append(
+                {
+                    "diagramId": diag_id,
+                    "displayLabel": display_label,
+                    "placement": b["placement"],
+                    "sideToMove": side,
+                    "bboxNorm": bbox_norm,
+                    "captionClean": f"{display_label} [placement={b['placement']}]",
+                }
+            )
+    finally:
+        tp.close()
+        pdfium_pg.close()
+
+    return decoded_out
 
 
 def classify_page(
@@ -565,9 +998,69 @@ def extract_single_page(
             }
         )
 
+    # 3b2) Diagramas tipográficos (fontes Merida/Chessole) decodificados de forma determinística
+    font_diags: list[dict[str, Any]] = []
+    try:
+        font_diags = extract_chess_font_diagrams(reader, pdfium_doc, physical_page)
+    except (ValueError, KeyError, TypeError, OSError, IndexError, AttributeError):
+        font_diags = []
+    for fd in font_diags:
+        side = fd["sideToMove"]
+        fen_in = f"{fd['placement']} {side}" if side in ("w", "b") else fd["placement"]
+        val = validate_fen_record(
+            fen_in,
+            explicit_turn=side in ("w", "b"),
+            explicit_castling=False,
+            explicit_ep=False,
+            explicit_clocks=False,
+        )
+        reasons = list(val["reviewReasons"])
+        if side not in ("w", "b"):
+            reasons.append(
+                "Lado a jogar não identificado de forma inequívoca no enunciado; confirmação humana necessária."
+            )
+        positions.append(
+            {
+                "positionId": f"{doc_record['docId']}-p{physical_page}-pos{len(positions)+1}",
+                "documentRef": {
+                    "docId": doc_record["docId"],
+                    "fileName": doc_record["fileName"],
+                    "documentSha256": doc_record["sha256"],
+                    "sectionTitle": section_title,
+                },
+                "physicalPage": physical_page,
+                "printedPage": printed_page,
+                "sourceDiagram": {
+                    "diagramId": fd["diagramId"],
+                    "extractionMethod": "font_glyph_decode",
+                    "bboxNorm": fd["bboxNorm"],
+                    "rotationAppliedDeg": 0.0,
+                    "captionRaw": fd["captionClean"][:240],
+                },
+                "fen": val["fen"],
+                "sideToMove": val["sideToMove"],
+                "confidence": {
+                    "score": val["confidenceScore"],
+                    "level": val["confidenceLevel"],
+                },
+                "validationStatus": val["validationStatus"],
+                "knownHistory": {
+                    "movesUci": [],
+                    "movesSan": [],
+                    "explicitCastling": False,
+                    "explicitEnPassant": False,
+                    "explicitClocks": False,
+                    "missingFenFields": val["missingFenFields"],
+                },
+                "permissions": base_permissions(),
+                "stockfishAnalysis": None,
+                "reviewReasons": reasons,
+            }
+        )
+
     # 3c) Diagramas visuais detectados por visão computacional sem FEN textual correspondente:
     # NUNCA inventa peças; registra caixa delimitadora e encaminha à fila de revisão!
-    if len(visual_diagrams) > len(fen_matches):
+    if not font_diags and len(visual_diagrams) > len(fen_matches):
         for extra_idx in range(len(fen_matches), len(visual_diagrams)):
             vdiag = visual_diagrams[extra_idx]
             cap_raw = vdiag.get("captionOcr") or section_title

@@ -192,3 +192,27 @@ def test_tactical_foundations_original_pack_and_companion_landmarks(
     )
     refs_summary = json.loads(capsys.readouterr().out)
     assert refs_summary["referencesCount"] >= 1
+
+
+def test_tactical_pack_ii_imports_and_side_to_move_phrases(tmp_path: Path) -> None:
+    from tools.book_pipeline.pdf_pages import infer_side_to_move_from_context
+
+    assert infer_side_to_move_from_context("Diagrama 20. Jogam as pretas") == "b"
+    assert infer_side_to_move_from_context("TESTE 4. Jogam as brancas. Seu Bispo") == "w"
+    assert infer_side_to_move_from_context("Estou com as pretas e é minha vez de jogar") == "b"
+    # Enunciado sem lado explícito nunca é inventado
+    assert infer_side_to_move_from_context("É minha vez de jogar e estou dois peões à frente") == "unknown"
+
+    pack_path = (
+        REPO_ROOT / "docs" / "books" / "packs" / "cf-book-pack-descobertos-duplos-garfos-v1.json"
+    )
+    db_path = tmp_path / "tac_pack_ii.sqlite3"
+    conn = sqlite3.connect(str(db_path))
+    for idx, sql_f in enumerate(sorted((REPO_ROOT / "src-tauri" / "migrations").glob("*.sql")), 1):
+        conn.executescript(sql_f.read_text(encoding="utf-8"))
+        conn.execute(f"PRAGMA user_version = {idx}")
+    conn.commit()
+    conn.close()
+    res = import_pack_into_sqlite_v18(pack_path, db_path)
+    assert res["bookId"] == "book-descobertos-duplos-garfos"
+    assert res["validatedPositions"] == 6
