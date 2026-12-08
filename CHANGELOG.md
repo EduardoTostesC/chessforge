@@ -4,13 +4,32 @@ Todas as alterações relevantes do ChessForge estão registradas neste document
 
 ---
 
-## [Não publicado — evolução sobre `1.0.0-rc.1` (`SQLite v18`)] — 2026-12-02 a 2026-12-07
+## [1.0.0-rc.2] — 2026-12-08 *(Release Candidata Tudo-em-Um — Windows x64 + Android `arm64-v8a`)*
 
 ### Adicionado
-- **Book Content Processor — Complemento 16-B.1 (`2026-12-07`, [BOOK_PIPELINE.md](BOOK_PIPELINE.md)):**
+- **Distribuição Tudo-em-Um com Stockfish 19 Oficial Embarcado (`Zero Config`):**
+  - Scripts reproduzíveis [`scripts/prepare-bundled-stockfish.ps1`](scripts/prepare-bundled-stockfish.ps1) e [`scripts/prepare-bundled-stockfish.sh`](scripts/prepare-bundled-stockfish.sh) com verificação estrita de SHA-256 dos binários oficiais **Stockfish 19 (`sf_19`)** para Windows x64 (`stockfish-windows-x86-64.exe`) e Android `arm64-v8a` (`jniLibs/arm64-v8a/libstockfish.so`).
+  - Conformidade GPLv3 completa para sidecar isolado: inclusão de [`licenses/stockfish/COPYING.txt`](licenses/stockfish/COPYING.txt), [`licenses/stockfish/AUTHORS.txt`](licenses/stockfish/AUTHORS.txt), referência ao código-fonte oficial `sf_19` e atualização integral de [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
+  - Autodescoberta automática da engine embarcada (`detect_bundled_stockfish()` em `src-tauri/src/engine.rs`, fallback transparente em `persistence.rs` e `engines_hub.rs`, `android:extractNativeLibs="true"` no `AndroidManifest.xml`), permitindo analisar posições no 1º clique sem downloads adicionais, preservando suporte opcional a engines UCI externas no Windows.
+- **Conteúdo Inicial Pré-Instalado (13 Livros Offline):**
+  - Pré-embutimento via `include_str!` dos dois cadernos autorais verificados (`Caderno Tático I — Fundamentos e Reconhecimento Tático` e `Caderno Tático II — Ataques Descobertos, Duplos e Garfos`) em `src-tauri/src/books/seed.rs`, somando **13 livros interativos** prontos offline desde a instalação.
+- **Painel Real de Visão Geral & Diagnóstico Técnico:**
+  - Novo comando nativo `load_dashboard_snapshot` exibindo métricas reais do SQLite em [`OverviewView.tsx`](src/components/OverviewView.tsx) (ratings por plataforma, precisão média, V/E/D, top aberturas, revisões FSRS-5, livros, torneios e próxima ação sugerida).
+  - Novo comando nativo `get_technical_diagnostics` e painel de diagnóstico/licenças com exportação sanitizada em JSON em [`SettingsView.tsx`](src/components/SettingsView.tsx).
+- **Release Automation, Templates e Documentação de Lançamento:**
+  - Workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) para compilação e publicação automática de releases tudo-em-um (Windows NSIS + Portátil ZIP + Android `arm64-v8a` APK + checksums SHA-256) ao publicar tags `v*`, e atualização de `windows.yml` e `android.yml`.
+  - 6 templates de issue em [`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/) (`bug-windows.md`, `bug-android.md`, `chess-validation.md`, `engine-analysis.md`, `book-content.md`, `feature-request.md`).
+  - Novos documentos: [`FEATURE_MATRIX.md`](FEATURE_MATRIX.md), [`TEST_REPORT.md`](TEST_REPORT.md), [`BOOKS_AUDIT_REPORT.md`](BOOKS_AUDIT_REPORT.md), [`BOOKS_COVERAGE_REPORT.md`](BOOKS_COVERAGE_REPORT.md), [`CHAMPIONSHIP_MODE.md`](CHAMPIONSHIP_MODE.md), [`USER_TESTING_CHECKLIST.md`](USER_TESTING_CHECKLIST.md), [`RELEASE_NOTES.md`](RELEASE_NOTES.md), [`FINAL_RELEASE_REPORT.md`](FINAL_RELEASE_REPORT.md) e capturas reais da interface em [`docs/screenshots/`](docs/screenshots/).
+- **Book Content Processor — Complemento 16-B.1 (`2026-12-07` a `2026-12-08`, [BOOK_PIPELINE.md](BOOK_PIPELINE.md)):**
   - Pipeline modular em Python ([`tools/book_pipeline/`](tools/book_pipeline/)) com **0 dependências GPL/AGPL** (`pypdf` BSD-3-Clause, `pypdfium2` BSD-3-Clause/Apache-2.0, `opencv-python-headless` Apache-2.0, `rapidocr-onnxruntime` Apache-2.0 + `onnxruntime` MIT e motor FIDE próprio em [`chess_rules.py`](tools/book_pipeline/chess_rules.py), descartando `PyMuPDF` AGPL-3.0 e `python-chess` GPL-3.0+).
   - Esquemas formais JSON Schema 2020-12 em [`schemas/books/`](schemas/books/) (`book-inventory`, `extracted-position`, `batch-checkpoint` e `cf-book-pack-v1`) e guias de curadoria em [`docs/books/`](docs/books/).
-  - CLI incremental com 10 comandos (`inventory`, `select-book`, `select-pages`, `process-batch`, `validate-positions`, `status`, `resume`, `export-authorized`, `import-app`, `report`), limite estrito de lotes (`<= 10` páginas) com redução adaptativa automática, correção de rotação OpenCV, detecção de diagramas 8×8, OCR localizado, Stockfish externo via UCI, fila de revisão para posições ambíguas e integração direta com `cf-book-pack-v1` e SQLite `v18`.
+  - CLI incremental com 10 comandos (`inventory`, `select-book`, `select-pages`, `process-batch`, `validate-positions`, `status`, `resume`, `export-authorized`, `import-app`, `report`), limite estrito de lotes (`<= 10` páginas), correção de rotação OpenCV, grade 8×8, OCR localizado, decodificação determinística `font_glyph_decode` (Merida/Chessole) e curadoria inicial de *Xadrez Vitorioso: Táticas* (págs. físicas `1–40`, `40/212 = 18,87%`).
+
+### Corrigido e Atualizado na `1.0.0-rc.2`
+- **Segurança (`cargo audit`):** atualizado `serde_json` `1.0.154 → 1.0.157` (corrigindo `RUSTSEC-2026-0649` e `RUSTSEC-2026-0650`) e `pin-project-lite` `0.2.18 → 0.2.19`, com SBOM CycloneDX 1.5 regenerado (`659` componentes, `0` vulnerabilidades e `0` GPL/AGPL em runtime).
+- **Resiliência da UI:** degradação graciosa em `OverviewView.tsx` quando `load_dashboard_snapshot` não está disponível no modo navegador/mock (`29/29` Playwright E2E).
+
+### Alterações Consolidadas desde `1.0.0-rc.1` (`SQLite v12 → v18`)
 - **Consolidação de Contexto, Governança Documental e Blindagem Git/CI (`2026-12-04`):**
   - Sincronização integral de [PROJECT_STATE.md](PROJECT_STATE.md), [HANDOFF.md](HANDOFF.md), [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), [ROADMAP.md](ROADMAP.md), [TESTING.md](TESTING.md), [PLATFORM_PARITY.md](PLATFORM_PARITY.md) e [README.md](README.md) com o estado real verificado (`SQLite v18`, 14 módulos).
   - Blindagem preventiva em [`.gitignore`](.gitignore) contra inclusão acidental de PDFs comerciais/privados (`*.pdf`, `private_library_pdfs/`), bancos SQLite pessoais (`*.sqlite*`, `*.db`), backups `.cfbackup`, chaves criptográficas e temporários.

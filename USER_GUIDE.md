@@ -1,50 +1,86 @@
-# Guia do Usuário — ChessForge (`1.0.0-rc.1`)
+# Guia do Usuário — ChessForge (`USER_GUIDE.md`)
 
-O **ChessForge** é um estúdio de xadrez **100% local-first** em português brasileiro para Windows x64 e Android, projetado exclusivamente para **estudo, revisão pós-partida, treinamento e preparação prévia** (sem assistência durante partidas competitivas em andamento).
+Bem-vindo ao **ChessForge** (`1.0.0-rc.2`), sua plataforma completa e offline de estudo, análise e preparação competitiva de xadrez em português brasileiro para **Windows** e **Android**.
 
----
-
-## 1. Primeiros passos
-
-1. **Configurações → Stockfish (Windows):** clique em **Selecionar executável** e aponte para o executável oficial `.exe` do Stockfish. Ajuste os tetos de threads e memória Hash conforme seu computador.
-2. **Integrações (opcional):** crie seu **Perfil local**, vincule uma ou mais contas públicas do **Chess.com** e/ou **Lichess** e clique em sincronizar. A cor do usuário e a modalidade (`Clássica`, `Rápida`, `Blitz`, etc.) são detectadas automaticamente.
-3. **Banco de partidas:** importe arquivos `.pgn` locais (processados em lotes via Web Worker sem travar a interface) ou explore as partidas sincronizadas com filtros combináveis.
+> **Tudo incluído na instalação:** você **não precisa baixar nem instalar nada por fora**. O motor **Stockfish 19**, o banco de dados SQLite, os cursos das 4 Academias, as 3.865 linhas ECO de aberturas, a Biblioteca dos 12 Grandes Mestres e os 13 Livros Interativos já vêm incluídos no aplicativo tanto no Windows quanto no Android.
 
 ---
 
-## 2. Módulos principais
+## 1. Como Instalar no Windows
 
-### Visão geral e Análise de partidas
-- **Tabuleiro interativo:** suporta clique (*tap-to-move*), arraste com mouse ou dedo (*Pointer Events*), atalhos de teclado, inversão (`F`), marcações com botão direito (setas/casas), saldo material, barra de avaliação e barra WDL.
-- **Linha de exploração:** clique em qualquer variação principal (PV) do Stockfish ou teste lances no meio da partida sem alterar o PGN original.
-- **Análise em tempo real:** usa sessão Stockfish persistente com streaming progressivo e cancelamento automático ao trocar de posição.
+1. Baixe o instalador na página de **Releases do GitHub**:
+   - **Instalador recomendado:** `ChessForge-v1.0.0-rc.2-windows-x64-setup.exe`
+   - **Alternativa portátil (sem instalação):** `ChessForge-v1.0.0-rc.2-windows-x64-portable.zip` (basta extrair a pasta inteira mantendo `ChessForge.exe` junto da subpasta `stockfish/` e abrir `ChessForge.exe`).
+2. Ao executar o instalador `.exe`, se o Windows SmartScreen exibir um aviso por ser uma versão de testes sem assinatura comercial paga, clique em **Mais informações → Executar assim mesmo**.
+3. Conclua o assistente e clique em **Iniciar ChessForge**.
+4. **Pronto!** O Stockfish 19 embutido já é detectado automaticamente no primeiro clique.
 
-### Revisão e fila de análise
-- Enfileire partidas individuais ou todas as partidas não analisadas (priorizando as mais recentes). A fila sobrevive a reinícios e cede prioridade automaticamente quando você analisa manualmente no tabuleiro.
-- Visualize gráfico de avaliação, momentos críticos, precisão individual (`cf-eval-v1`), ACPL, contagem de erros/blunders, relógios `[%clk]` e exporte **PGN anotado** sem modificar o PGN original.
-
-### Player Intelligence
-- Diagnóstico verificável baseado nas suas partidas pessoais analisadas: identifica 19 padrões enxadrísticos (peças penduradas, garfos, cravadas, espetos, ataques descobertos, mates perdidos, finais, gestão de tempo, conversão e defesa), mantendo ratings Chess.com e Lichess estritamente separados e exibindo cobertura de análise e IC 95% de Wilson.
-- Clique em qualquer evidência para abrir a posição exata diretamente na tela de **Revisão**.
-
-### Aberturas e Repertório (`Opening Intelligence`)
-- Explorador local com identificação por sequência e **transposições** sobre a base oficial CC0 `lichess-org/chess-openings` (3.865 linhas).
-- Crie repertórios separados de Brancas e Pretas em grafo persistente (unificando transposições), importe/exporte PGN com variantes aninhadas `(...)` e treine com repetição espaçada **FSRS-5**.
-
-### ChessForge Academy e Treinador Adaptativo
-- **Academia:** importe subconjuntos locais (`.csv`/`.csv.zst`) ou remotos da base **Lichess Puzzles CC0**, gere exercícios a partir dos seus próprios erros (auditados por 7 critérios de qualidade) e pratique nos laboratórios de **Tática**, **Cálculo sem mover peças**, **Finais**, **Defesa**, **Conversão** e **Prática vs. Stockfish**.
-- **Treinador Adaptativo:** configure seu tempo diário, dias de treino, modalidade foco e próximo torneio para receber rotinas diárias, semanais e marcos mensais baseados nas suas evidências reais (sem promessas artificiais de ganho de rating).
-
-### Preparação Competitiva Pro
-- **Banco Profissional:** clique em **Indexar incrementalmente** e busque por posição exata (FEN), estrutura de peões, sequência de lances (SAN ou UCI), abertura/ECO e busca textual ultrarrápida via **SQLite FTS5**.
-- **Torneios:** cadastre seu torneio, acompanhe o plano pré-torneio em 6 frentes e registre a revisão pós-rodada.
-- **Adversários:** cadastre adversários e importe partidas públicas deles estritamente isoladas (`opponent`), gerando relatórios por cor/modalidade com tamanho da amostra e aviso de incerteza.
-- **Engines UCI e Syzygy:** no Windows, configure múltiplas engines UCI para comparar posições ou fazer sparring com `UCI_Elo` / `Skill Level`; em **Syzygy**, aponte pastas locais com pacotes compactos (ex.: 3–5 peças) e consulte posições diferenciando WDL, DTZ, Mate e Regra dos 50 lances.
-- **Relatórios:** gere e exporte relatórios em Markdown, HTML ou JSON com data, filtros, cobertura, metodologia e procedência dos dados.
+> *Requisito Windows:* Windows 10 ou Windows 11 (64 bits) com WebView2 (já presente nativamente no Windows 10/11 atualizado).
 
 ---
 
-## 3. Backup Portátil e Intercâmbio Windows ↔ Android
-Em **Configurações → Backup Portátil e Intercâmbio (`cf-backup-v1`)**:
-1. **Exportar:** ative a criptografia opcional com senha (**Argon2id + XChaCha20-Poly1305**) e gere um arquivo `.cfbackup`. O caminho local do Stockfish e credenciais nunca são exportados.
-2. **Importar / Mesclar / Restaurar:** abra o `.cfbackup` no dispositivo de destino, revise a prévia verificada por **SHA-256**, escolha **Mesclar (recomendado)**, **Importar apenas novos** ou **Restaurar completo** (que grava snapshot `.pre-restore.bak` automático) e marque a confirmação explícita antes de aplicar.
+## 2. Como Instalar no Android
+
+1. No celular Android (`arm64-v8a`, padrão de praticamente todos os aparelhos modernos com Android 7.0+), baixe o arquivo:
+   - `ChessForge-v1.0.0-rc.2-android-arm64-v8a-debug.apk`
+2. Toque no arquivo baixado no gerenciador de arquivos do celular.
+3. Se o Android solicitar permissão, habilite **Instalar apps desconhecidos** para o navegador ou gerenciador de arquivos utilizado.
+4. Conclua a instalação e abra o **ChessForge**.
+5. **Pronto!** O Stockfish 19 nativo (`libstockfish.so`) já está embutido dentro do próprio APK e pronto para análise offline sem downloads extras.
+
+---
+
+## 3. Primeiro Acesso: Perfil e Contas Chess.com / Lichess (Opcional)
+
+Você pode usar todas as academias, livros e análise imediatamente **sem criar conta nenhuma**. Quando quiser importar suas partidas online:
+
+1. Abra a aba **Integrações**.
+2. Cadastre seu **Perfil local** (ex.: seu nome).
+3. Adicione uma ou mais contas públicas do **Chess.com** e/ou **Lichess** informando apenas seu nome de usuário público (não é necessário informar senha).
+4. Escolha se deseja sincronizar todo o histórico ou apenas partidas novas (**Sincronização incremental**), e clique em **Sincronizar**.
+5. O ChessForge importa suas partidas públicas concluídas (Bullet, Blitz, Rápidas, Pensadas, Diárias/Correspondência), elimina duplicatas e organiza tudo no seu banco offline.
+
+---
+
+## 4. Como Usar o Stockfish 19 e Analisar Partidas
+
+- **Análise livre:** abra a aba **Análise**, mova peças no tabuleiro (clique ou arraste), cole um PGN/FEN pelo botão **PGN / FEN** e clique em **Analisar**. A barra de avaliação, as melhores variantes (MultiPV) e o WDL aparecem em tempo real.
+- **Revisão de partidas completas:** abra a aba **Banco de partidas** ou **Revisões**, selecione uma partida importada e inicie a revisão lance a lance com gráfico de avaliação, momentos críticos e classificação de lances (`cf-eval-v1`).
+- **Ajustes de CPU/Memória:** em **Configurações → Stockfish 19**, você pode ajustar threads e memória Hash (no Android os limites protegem bateria e temperatura). No Windows, usuários avançados também podem escolher outra engine UCI e voltar ao Stockfish 19 embutido quando quiserem.
+
+---
+
+## 5. Como Aproveitar Cada Módulo
+
+| Aba | Para que serve no dia a dia |
+| --- | --- |
+| **Visão geral** | Resumo do seu perfil, ratings por modalidade, precisão média, revisões FSRS-5 pendentes, livros prontos, campeonatos e partidas recentes. |
+| **Táticas** | 31 trilhas do Básico ao Competitivo, ciclos intensivos de repetição, cálculo sem mover peças, defesa tática e exercícios extraídos dos seus próprios erros. |
+| **Aberturas** | 37 famílias ECO, explicações de planos e armadilhas, explorador de transposições, repertório pessoal por modalidade e revisão espaçada FSRS-5. |
+| **Meio-jogo** | 28 conceitos estratégicos, Laboratório de Cálculo (9 categorias) e 28 partidas modelo no modo *Adivinhe o Lance*. |
+| **Finais** | 40 módulos (mates, peões, Lucena, Philidor, Vancura, fortalezas, Saavedra/Réti), prática contra o Stockfish e consulta ao Oráculo / Syzygy. |
+| **Livros** | **13 livros interativos prontos** (incluindo *Caderno Tático I* e *Caderno Tático II* originais), 4 modos de estudo, anotações pessoais e leitura acompanhada de PDFs privados locais. |
+| **Biblioteca** | Partidas históricas verificadas de 12 Grandes Mestres, estudos clássicos, coleções, favoritos e conversor de notação EN/PT. |
+| **Campeonatos** | Cadastro de torneios (Blitz, Rápidas e Pensadas), cronograma adaptativo, registro de rodadas, preparação contra adversários públicos e revisão pós-torneio. |
+| **Banco de partidas** | Catálogo SQLite offline com busca por texto completo (FTS5), estrutura de peões, posição no tabuleiro e exportação PGN. |
+| **Treinador pessoal** | Diagnóstico dos seus 19 padrões reais de erro (*Player Intelligence*) e plano diário/semanal recomendando atividades concretas do app. |
+| **Revisões** | Fila de análise de partidas e fila unificada de revisão espaçada FSRS-5. |
+
+---
+
+## 6. Como Fazer Backup e Transportar Progresso (Windows ↔ Android)
+
+O ChessForge é **100% local-first** (não envia seus dados para nuvem automaticamente). Para levar todo o seu progresso entre o computador e o celular:
+
+1. Abra **Configurações → Backup portátil criptografado (`cf-backup-v1`)**.
+2. Defina uma senha segura e clique em **Exportar backup** — será gerado um arquivo `.cfbackup` criptografado com Argon2id + XChaCha20-Poly1305.
+3. Transfira o arquivo `.cfbackup` para o outro dispositivo (cabo USB, pen drive, nuvem pessoal ou mensageiro).
+4. No outro dispositivo, abra **Configurações → Backup portátil**, selecione o arquivo `.cfbackup`, informe a senha e clique em **Restaurar**.
+5. Partidas, análises, repertórios, progresso dos cursos, livros, revisões, anotações e planos de campeonato são restaurados sem duplicação e sem quebrar o caminho local do Stockfish.
+
+---
+
+## 7. Como Reportar Erros ou Sugerir Melhorias
+
+1. Abra **Configurações → Diagnóstico técnico e licenças** e clique em **Exportar diagnóstico técnico (JSON)**. Esse arquivo contém apenas versão, sistema, tamanho do banco e contadores — **nenhuma partida pessoal, senha ou PDF é incluída**.
+2. Acesse [GitHub Issues do ChessForge](https://github.com/EduardoTostesC/chessforge/issues/new/choose), escolha o modelo adequado (Bug, Android, Windows, Conteúdo Enxadrístico ou Desempenho) e anexe o diagnóstico JSON.

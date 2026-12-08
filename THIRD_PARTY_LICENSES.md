@@ -1,6 +1,6 @@
 # Licenças de terceiros
 
-> **Pendência jurídica do código-fonte próprio do ChessForge:** na release candidata `1.0.0-rc.1`, ainda não há arquivo `LICENSE` na raiz do repositório nem campo `license` declarado em `package.json` ou `src-tauri/Cargo.toml`. A definição da licença do projeto próprio permanece bloqueio obrigatório de escolha expressa pelo proprietário do repositório antes da distribuição pública da `1.0.0` definitiva.
+> **Pendência jurídica do código-fonte próprio do ChessForge:** na release candidata `1.0.0-rc.2`, ainda não há arquivo `LICENSE` na raiz do repositório nem campo `license` declarado em `package.json` ou `src-tauri/Cargo.toml`. A definição da licença do projeto próprio permanece bloqueio obrigatório de escolha expressa pelo proprietário do repositório antes da distribuição pública da `1.0.0` definitiva.
 
 > **SBOM automatizado (CycloneDX 1.5):** gerado por [scripts/generate-sbom.mjs](scripts/generate-sbom.mjs) em [sbom/chessforge-sbom.cdx.json](sbom/chessforge-sbom.cdx.json) cobrindo **524 crates Rust + 135 pacotes npm = 659 componentes**, com **0 dependências GPL/AGPL de runtime**.
 
@@ -50,6 +50,13 @@ Os avisos completos de todas as dependências diretas de runtime e das dependên
 | [Open Spaced Repetition — FSRS-5](https://github.com/open-spaced-repetition) | Algoritmo de repetição espaçada implementado localmente em Rust puro (`src-tauri/src/openings/fsrs.rs`, versão `fsrs-5-v1`) | Especificação FSRS-5 (19 parâmetros padrão) | **MIT** (compatível) |
 | Conteúdo Didático Original ChessForge | Exercícios autorais e guias de estudo em `src-tauri/src/academy/curriculum.rs` (sem cópia de cursos comerciais) | Autoral do projeto | Conteúdo original ChessForge |
 
-## Stockfish (executável externo)
+## Stockfish 19 (processo sidecar UCI isolado — incluído nas distribuições Windows e Android)
 
-O Stockfish é usado exclusivamente como executável externo sob **GPLv3**, instalado separadamente pelo usuário. O instalador atual não inclui a engine. Se o Stockfish vier a ser distribuído junto ao aplicativo (Windows ou Mobile), os avisos, o texto da GPLv3 e os meios de obter o código-fonte correspondente do binário exato deverão acompanhar a entrega. [Stockfish](https://github.com/official-stockfish/Stockfish) · [Uso e redistribuição](https://official-stockfish.github.io/docs/stockfish-wiki/Developers.html)
+A partir da versão `1.0.0-rc.2`, os instaladores Windows x64 e o APK Android (`arm64-v8a`) distribuem o binário oficial **Stockfish 19 (`sf_19`)** como **processo externo isolado comunicado exclusivamente via protocolo UCI (`stdin`/`stdout`)**, sem vinculação estática ou dinâmica ao código Rust/TypeScript do ChessForge ("aggregate" sob a seção 5 da GNU GPLv3):
+
+- **Licença:** GNU General Public License v3.0 (GPL-3.0-or-later) — texto integral incluído em [licenses/stockfish/COPYING.txt](licenses/stockfish/COPYING.txt) e lista de autores em [licenses/stockfish/AUTHORS.txt](licenses/stockfish/AUTHORS.txt), ambos empacotados nos artefatos distribuídos.
+- **Código-fonte correspondente exato (tag oficial `sf_19`):** [https://github.com/official-stockfish/Stockfish/releases/tag/sf_19](https://github.com/official-stockfish/Stockfish/releases/tag/sf_19) (sem modificações pelo ChessForge).
+- **Verificação criptográfica SHA-256 dos binários oficiais distribuídos (`scripts/prepare-bundled-stockfish.ps1` / `.sh`):**
+  - Windows x64 (`stockfish-windows-x86-64-universal.exe` empacotado como `stockfish/stockfish-windows-x86-64.exe`): `45bc8e4969147db9c2eb533810637994619bff0eacc81ccfd9854394901bcbd0`
+  - Android `arm64-v8a` (`stockfish-android-arm64-universal` empacotado como `lib/arm64-v8a/libstockfish.so`): `ffd8fc2004d3d19f9fdab95d84c92709aea92e8d3af405eda0b281b23cf1daf8`
+- **Documentação oficial:** [Stockfish](https://github.com/official-stockfish/Stockfish) · [Uso e redistribuição](https://official-stockfish.github.io/docs/stockfish-wiki/Developers.html)

@@ -24,10 +24,11 @@ Este guia documenta os pré-requisitos, comandos exatos testados com `@tauri-app
 # 1. Instalar dependências web
 npm ci
 
-# 2. (Apenas na primeira vez, caso src-tauri/gen/android não exista)
-npm run tauri -- android init --ci --config src-tauri/tauri.android.conf.json
+# 2. Preparar Stockfish 19 oficial arm64-v8a em jniLibs/arm64-v8a/libstockfish.so (verificado por SHA-256)
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/prepare-bundled-stockfish.ps1 -Target android
+# (ou em Linux/CI: bash scripts/prepare-bundled-stockfish.sh)
 
-# 3. Gerar APK arm64-v8a de desenvolvimento (assinado automaticamente com debug keystore)
+# 3. Gerar APK arm64-v8a de testes all-in-one (assinado automaticamente com debug keystore)
 npm run tauri -- android build --apk --target aarch64 --debug --config src-tauri/tauri.android.conf.json
 
 # 4. Gerar APK e AAB arm64-v8a de release (requer variáveis de ambiente de assinatura abaixo)
@@ -56,15 +57,13 @@ O arquivo `src-tauri/gen/android/app/build.gradle.kts` lê a configuração de a
 
 **Nunca versione arquivos `.jks`, `.keystore`, `key.properties` ou senhas no Git.**
 
-## Empacotamento opcional de Stockfish nativo arm64-v8a e conformidade GPLv3
+## Empacotamento padrão de Stockfish 19 nativo arm64-v8a e conformidade GPLv3
 
-O backend Rust `AndroidNativeLibraryBackend` (`src-tauri/src/engine.rs`) procura automaticamente `libstockfish.so` em `applicationInfo.nativeLibraryDir` (`CHESSFORGE_ANDROID_NATIVE_LIB_DIR`), cumprindo integralmente as políticas Android 10+ W^X e SELinux (`packaging.jniLibs.useLegacyPackaging = true` em `build.gradle.kts`).
+A partir da versão `1.0.0-rc.2`, o APK Android `arm64-v8a` **inclui por padrão o binário oficial Stockfish 19 (`sf_19`)** em `src-tauri/gen/android/app/src/main/jniLibs/arm64-v8a/libstockfish.so`, detectado automaticamente pelo `AndroidNativeLibraryBackend` (`src-tauri/src/engine.rs`) em `applicationInfo.nativeLibraryDir` (`CHESSFORGE_ANDROID_NATIVE_LIB_DIR`), cumprindo integralmente as políticas Android 10+ W^X e SELinux (`packaging.jniLibs.useLegacyPackaging = true` em `build.gradle.kts` e `android:extractNativeLibs="true"` no `AndroidManifest.xml`).
 
-Para gerar um APK com Stockfish embarcado:
-1. Compile o Stockfish oficial a partir do código-fonte exato com o NDK `27.2.12479018` (`ARCH=armv8` / `aarch64-linux-android24-clang++`).
-2. Copie o binário resultante para `src-tauri/gen/android/app/src/main/jniLibs/arm64-v8a/libstockfish.so`.
-3. **Obrigações GPLv3 obrigatórias antes de distribuir o APK:** inclua o texto integral da GPLv3, os avisos de direitos autorais do Stockfish e forneça o código-fonte correspondente exato (mesmo commit + flags de compilação NDK) conforme [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+1. Execute `scripts/prepare-bundled-stockfish.ps1 -Target android` (Windows) ou `scripts/prepare-bundled-stockfish.sh` (Linux/CI) para baixar/posicionar e validar criptograficamente o binário oficial `stockfish-android-arm64-universal` (`SHA-256: ffd8fc2004d3d19f9fdab95d84c92709aea92e8d3af405eda0b281b23cf1daf8`).
+2. **Obrigações GPLv3 atendidas:** o texto integral da GPLv3 (`licenses/stockfish/COPYING.txt`), autores (`licenses/stockfish/AUTHORS.txt`) e referência exata ao código-fonte oficial `sf_19` acompanham todos os artefatos conforme [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
-## Pipeline CI (`.github/workflows/android.yml`)
+## Pipeline CI (`.github/workflows/android.yml` e `release.yml`)
 
-O workflow executa `npm ci`, `npm audit`, `npm run build`, `npm test`, `cargo fmt --check`, `cargo test --locked`, compila o APK `arm64-v8a` com SDK 35 + NDK 27 e publica o artefato `ChessForge-v0.4.1-android-arm64-v8a-debug-apk` com checksum `SHA256SUMS-android-arm64-v8a-debug.txt` e licenças.
+O workflow executa `npm ci`, `npm audit`, `npm run build`, `npm test`, `cargo fmt --check`, `cargo test --locked`, posiciona e valida o Stockfish 19 `arm64-v8a` via `scripts/prepare-bundled-stockfish.sh`, compila o APK `arm64-v8a` com SDK 36 + NDK 27.2.12479018 e publica `ChessForge-v1.0.0-rc.2-android-arm64-v8a-debug.apk` com checksum SHA-256 e licenças.
