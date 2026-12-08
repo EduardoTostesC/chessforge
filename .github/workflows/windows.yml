@@ -103,6 +103,8 @@ jobs:
           key: ${{ runner.os }}-tauri-nsis-3.13-utils-0.6.1-ba63dffc-83aede92
       - name: Preparar e validar criptograficamente ferramentas NSIS
         run: pwsh -NoProfile -File scripts/prepare-nsis-tools.ps1
+      - name: Preparar e validar Stockfish 19 Windows x64 embutido (SHA-256)
+        run: pwsh -NoProfile -File scripts/prepare-bundled-stockfish.ps1 -Target windows
       - name: Gerar instalador NSIS
         run: |
           $env:NSIS_PATH = Join-Path $env:LOCALAPPDATA "tauri\NSIS-3.13"
