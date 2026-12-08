@@ -47,7 +47,7 @@ fn shelf_categories_permissions_and_all_20_unit_types_verified() {
 
     let shelf = list_books_shelf_overview(&db, BooksShelfFilter::default()).unwrap();
     assert_eq!(shelf.categories.len(), 11);
-    assert_eq!(shelf.books.len(), 11);
+    assert_eq!(shelf.books.len(), 13);
     assert_eq!(shelf.training_methods.len(), 6);
 
     let conn = Connection::open(&db).unwrap();

@@ -750,8 +750,63 @@ export const defaultSettings: Settings = {
 }
 export const desktopAvailable = isTauri()
 
+export type TechnicalDiagnosticsView = {
+  appVersion: string
+  os: string
+  arch: string
+  sqliteSchemaVersion: number
+  databaseBytes: number
+  totalGames: number
+  personalProfiles: number
+  linkedAccounts: number
+  analyzedGames: number
+  booksInstalled: number
+  tournamentsCount: number
+  dueReviewsCount: number
+  embeddedEngineAvailable: boolean
+  engineConfigured: boolean
+  engineBackend: string
+  engineName: string | null
+  privacyNotice: string
+}
+
+export type DashboardRatingRow = {
+  platform: string
+  modality: string
+  latestRating: number
+  gamesCount: number
+}
+
+export type DashboardOpeningRow = {
+  eco: string
+  name: string
+  gamesCount: number
+}
+
+export type DashboardSnapshotView = {
+  activeProfileName: string | null
+  linkedAccountsCount: number
+  personalGamesCount: number
+  wins: number
+  draws: number
+  losses: number
+  avgAccuracyPct: number | null
+  analyzedGamesCount: number
+  ratings: DashboardRatingRow[]
+  topOpenings: DashboardOpeningRow[]
+  dueReviewsTotal: number
+  booksInstalled: number
+  booksReadUnits: number
+  eduCompletedLessons: number
+  tournamentsCount: number
+  nextTournamentName: string | null
+  recommendedAction: string
+}
+
 export const desktop = {
   load: () => invoke<LocalData>('load_local'),
+  getTechnicalDiagnostics: () => invoke<TechnicalDiagnosticsView>('get_technical_diagnostics'),
+  loadDashboardSnapshot: () => invoke<DashboardSnapshotView>('load_dashboard_snapshot'),
   saveWorkspace: (workspace: Workspace) => invoke<void>('save_workspace', { workspace }),
   importCatalogGames: (games: GameInput[]) => invoke<ImportCounts>('import_catalog_games', { games }),
   listCatalogGames: (query: GameQuery) => invoke<GamePage>('list_catalog_games', { query }),

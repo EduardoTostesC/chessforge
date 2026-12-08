@@ -7,6 +7,9 @@
     }
   },
   "bundle": {
+    "resources": {
+      "bundled-stockfish/": null
+    },
     "android": {
       "minSdkVersion": 24
     }

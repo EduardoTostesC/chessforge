@@ -717,6 +717,7 @@ export function App() {
             cursor={cursor}
             saved={saved}
             settings={settings}
+            platformInfo={platformInfo}
             onNavigate={navigate}
             onOpenNotation={() => { navigate('analysis'); setShowNotation(true) }}
             onOpenGame={(pgn) => {

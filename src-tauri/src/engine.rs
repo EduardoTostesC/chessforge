@@ -3,12 +3,12 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
     io::{BufRead, BufReader, Write},
-    path::Path,
+    path::{Path, PathBuf},
     process::{Child, ChildStdin, Command, Stdio},
     sync::{
         atomic::{AtomicBool, AtomicU64, Ordering},
         mpsc::{self, Receiver, RecvTimeoutError},
-        Arc, Condvar, Mutex, MutexGuard,
+        Arc, Condvar, Mutex, MutexGuard, OnceLock,
     },
     thread::{self, JoinHandle},
     time::{Duration, Instant},
@@ -192,6 +192,98 @@ impl EngineBackend for DesktopProcessBackend {
         let session = ProcessSession::start(&config.executable)?;
         Ok(Box::new(session))
     }
+}
+
+static BUNDLED_RESOURCE_DIR: OnceLock<Mutex<Option<PathBuf>>> = OnceLock::new();
+
+/// Registra o diretório de recursos da instalação Tauri para autodetecção zero-config do Stockfish embutido.
+pub fn register_bundled_resource_dir(dir: Option<PathBuf>) {
+    let slot = BUNDLED_RESOURCE_DIR.get_or_init(|| Mutex::new(None));
+    *lock_or_recover(slot) = dir;
+}
+
+fn find_stockfish_in_dir(dir: &Path) -> Option<String> {
+    if !dir.is_dir() {
+        return None;
+    }
+    let exact_names: &[&str] = if cfg!(windows) {
+        &[
+            "stockfish-windows-x86-64.exe",
+            "stockfish-windows-x86-64-universal.exe",
+            "stockfish.exe",
+        ]
+    } else {
+        &["stockfish", "libstockfish.so"]
+    };
+    for name in exact_names {
+        let candidate = dir.join(name);
+        if candidate.is_file() {
+            return Some(candidate.to_string_lossy().into_owned());
+        }
+    }
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !path.is_file() {
+                continue;
+            }
+            let lower = path
+                .file_name()
+                .and_then(|s| s.to_str())
+                .unwrap_or_default()
+                .to_ascii_lowercase();
+            let valid_ext = if cfg!(windows) {
+                lower.ends_with(".exe")
+            } else {
+                !lower.ends_with(".txt") && !lower.ends_with(".md")
+            };
+            if lower.starts_with("stockfish") && valid_ext {
+                return Some(path.to_string_lossy().into_owned());
+            }
+        }
+    }
+    None
+}
+
+/// Localiza automaticamente o binário oficial do Stockfish embutido na instalação
+/// (Windows `resources/stockfish/` ou Android `nativeLibraryDir/libstockfish.so`),
+/// permitindo uso imediato no primeiro clique sem downloads externos.
+pub fn detect_bundled_stockfish() -> Option<String> {
+    if cfg!(target_os = "android") {
+        return AndroidNativeLibraryBackend::detect_embedded_library();
+    }
+    if let Some(android_override) = AndroidNativeLibraryBackend::detect_embedded_library() {
+        return Some(android_override);
+    }
+    if let Ok(env_path) = std::env::var("CHESSFORGE_BUNDLED_STOCKFISH") {
+        let p = Path::new(env_path.trim());
+        if p.is_file() {
+            return Some(p.to_string_lossy().into_owned());
+        }
+    }
+    if let Some(slot) = BUNDLED_RESOURCE_DIR.get() {
+        if let Some(res_dir) = lock_or_recover(slot).clone() {
+            for sub in [res_dir.join("stockfish"), res_dir.clone()] {
+                if let Some(found) = find_stockfish_in_dir(&sub) {
+                    return Some(found);
+                }
+            }
+        }
+    }
+    if let Ok(exe_path) = std::env::current_exe() {
+        if let Some(exe_dir) = exe_path.parent() {
+            for sub in [
+                exe_dir.join("stockfish"),
+                exe_dir.join("resources").join("stockfish"),
+                exe_dir.join("bundled-stockfish"),
+            ] {
+                if let Some(found) = find_stockfish_in_dir(&sub) {
+                    return Some(found);
+                }
+            }
+        }
+    }
+    None
 }
 
 /// Backend Android compatível com W^X e SELinux: executa exclusivamente a biblioteca nativa

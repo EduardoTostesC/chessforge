@@ -40,3 +40,8 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .venv*/
+
+# Binários pesados de engine posicionados em tempo de build e pastas de empacotamento de release
+src-tauri/bundled-stockfish/*.exe
+dist-release/
+dist-android/

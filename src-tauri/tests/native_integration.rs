@@ -369,3 +369,36 @@ fn native_stockfish_workspace_and_analysis_integration() {
     assert_eq!(serialized["lines"].as_array().map(Vec::len), Some(2));
     assert!(serialized["bestMove"].as_str().is_some());
 }
+
+#[test]
+fn bundled_stockfish_auto_discovery_populates_settings_without_manual_config() {
+    let dir =
+        std::env::temp_dir().join(format!("chessforge_bundled_sf_test_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let sf_dir = dir.join("stockfish");
+    std::fs::create_dir_all(&sf_dir).unwrap();
+    let fake_bin = if cfg!(windows) {
+        sf_dir.join("stockfish-windows-x86-64.exe")
+    } else {
+        sf_dir.join("stockfish")
+    };
+    std::fs::write(&fake_bin, b"dummy").unwrap();
+
+    engine::register_bundled_resource_dir(Some(dir.clone()));
+    let detected = engine::detect_bundled_stockfish();
+    assert_eq!(
+        detected.as_deref(),
+        Some(fake_bin.to_string_lossy().as_ref())
+    );
+
+    let db = dir.join("fresh.sqlite3");
+    let loaded = persistence::settings(&db).unwrap();
+    assert_eq!(
+        loaded.engine_path.as_deref(),
+        Some(fake_bin.to_string_lossy().as_ref())
+    );
+
+    // Restaura estado limpo para não interferir em testes paralelos
+    engine::register_bundled_resource_dir(None);
+    let _ = std::fs::remove_dir_all(&dir);
+}

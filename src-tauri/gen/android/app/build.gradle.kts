@@ -53,6 +53,8 @@ android {
             val ksPath = System.getenv("CHESSFORGE_KEYSTORE_PATH")
             if (!ksPath.isNullOrBlank() && file(ksPath).exists()) {
                 signingConfig = signingConfigs.getByName("release")
+            } else if (System.getenv("CHESSFORGE_TEST_SIGN_RELEASE") == "1") {
+                signingConfig = signingConfigs.getByName("debug")
             }
             isMinifyEnabled = true
             proguardFiles(

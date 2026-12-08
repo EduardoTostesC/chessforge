@@ -335,7 +335,9 @@ pub(crate) fn resolve_primary_engine_path(db_path: &Path) -> AppResult<Option<St
         )
         .optional()
         .map_err(db_error)?
-        .flatten();
+        .flatten()
+        .filter(|s: &String| !s.trim().is_empty())
+        .or_else(crate::engine::detect_bundled_stockfish);
     Ok(fallback)
 }
 

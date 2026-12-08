@@ -1694,6 +1694,24 @@ pub fn builtin_book_packs() -> Vec<(PortableBookPack, bool, i64)> {
         ),
         // 11. Pacote demonstrativo original instalável/exportável
         (build_demo_competitive_book_pack(), false, 11),
+        // 12. Caderno Tático I original (CC-BY-4.0, validado com Stockfish 19 e sonda KRBvKR)
+        (
+            serde_json::from_str(include_str!(
+                "../../../docs/books/packs/cf-book-pack-fundamentos-reconhecimento-tatico-v1.json"
+            ))
+            .expect("Pacote autoral Caderno Tático I deve ser JSON válido"),
+            true,
+            12,
+        ),
+        // 13. Caderno Tático II original (CC-BY-4.0, validado com Stockfish 19 MultiPV)
+        (
+            serde_json::from_str(include_str!(
+                "../../../docs/books/packs/cf-book-pack-descobertos-duplos-garfos-v1.json"
+            ))
+            .expect("Pacote autoral Caderno Tático II deve ser JSON válido"),
+            true,
+            13,
+        ),
     ]
 }
 

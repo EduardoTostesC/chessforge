@@ -1496,8 +1496,8 @@ mod tests {
         let packs = builtin_book_packs();
         assert_eq!(
             packs.len(),
-            11,
-            "Deve haver 11 livros cobrindo as 11 categorias"
+            13,
+            "Deve haver 13 livros embutidos (11 base + 2 cadernos táticos pré-instalados) cobrindo as 11 categorias"
         );
 
         let mut seen_cats = HashSet::new();

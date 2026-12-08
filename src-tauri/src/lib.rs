@@ -750,9 +750,70 @@ pub struct PlatformInfo {
     pub backend_name: String,
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TechnicalDiagnosticsView {
+    pub app_version: &'static str,
+    pub os: &'static str,
+    pub arch: &'static str,
+    pub sqlite_schema_version: i32,
+    pub database_bytes: u64,
+    pub total_games: i64,
+    pub personal_profiles: i64,
+    pub linked_accounts: i64,
+    pub analyzed_games: i64,
+    pub books_installed: i64,
+    pub tournaments_count: i64,
+    pub due_reviews_count: i64,
+    pub embedded_engine_available: bool,
+    pub engine_configured: bool,
+    pub engine_backend: String,
+    pub engine_name: Option<String>,
+    pub privacy_notice: &'static str,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DashboardRatingRow {
+    pub platform: String,
+    pub modality: String,
+    pub latest_rating: i64,
+    pub games_count: i64,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DashboardOpeningRow {
+    pub eco: String,
+    pub name: String,
+    pub games_count: i64,
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DashboardSnapshotView {
+    pub active_profile_name: Option<String>,
+    pub linked_accounts_count: i64,
+    pub personal_games_count: i64,
+    pub wins: i64,
+    pub draws: i64,
+    pub losses: i64,
+    pub avg_accuracy_pct: Option<f64>,
+    pub analyzed_games_count: i64,
+    pub ratings: Vec<DashboardRatingRow>,
+    pub top_openings: Vec<DashboardOpeningRow>,
+    pub due_reviews_total: i64,
+    pub books_installed: i64,
+    pub books_read_units: i64,
+    pub edu_completed_lessons: i64,
+    pub tournaments_count: i64,
+    pub next_tournament_name: Option<String>,
+    pub recommended_action: String,
+}
+
 #[tauri::command]
 fn get_platform_info(slot: State<'_, engine::EngineSlot>) -> PlatformInfo {
-    let embedded = engine::AndroidNativeLibraryBackend::detect_embedded_library();
+    let embedded = engine::detect_bundled_stockfish();
     let is_android = cfg!(target_os = "android");
     let is_ios = cfg!(target_os = "ios");
     let is_windows = cfg!(target_os = "windows");
@@ -768,6 +829,258 @@ fn get_platform_info(slot: State<'_, engine::EngineSlot>) -> PlatformInfo {
         embedded_engine_path: embedded,
         backend_name: slot.status().backend,
     }
+}
+
+#[tauri::command]
+async fn get_technical_diagnostics(
+    app: AppHandle,
+    slot: State<'_, engine::EngineSlot>,
+) -> AppResult<TechnicalDiagnosticsView> {
+    let path = database(&app)?;
+    let status = slot.status();
+    background(move || {
+        let conn = persistence::connect(&path)?;
+        let _ = books::seed::ensure_books_seeded(&conn);
+        let sqlite_schema_version: i32 = conn
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .unwrap_or(0);
+        let database_bytes = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+        let q_count = |sql: &str| -> i64 {
+            conn.query_row(sql, [], |r| r.get(0)).unwrap_or(0)
+        };
+        let cfg = persistence::settings(&path).ok();
+        let embedded = engine::detect_bundled_stockfish();
+        let now_ms = analysis::cache::now_ms();
+        let due_books: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM book_review_schedule WHERE srs_due_at_ms <= ?1",
+                [now_ms],
+                |r| r.get(0),
+            )
+            .unwrap_or(0);
+        let due_edu: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM edu_review_schedule WHERE srs_due_at_ms <= ?1",
+                [now_ms],
+                |r| r.get(0),
+            )
+            .unwrap_or(0);
+        Ok(TechnicalDiagnosticsView {
+            app_version: env!("CARGO_PKG_VERSION"),
+            os: std::env::consts::OS,
+            arch: std::env::consts::ARCH,
+            sqlite_schema_version,
+            database_bytes,
+            total_games: q_count("SELECT COUNT(*) FROM games"),
+            personal_profiles: q_count("SELECT COUNT(*) FROM player_profiles"),
+            linked_accounts: q_count("SELECT COUNT(*) FROM player_accounts"),
+            analyzed_games: q_count("SELECT COUNT(*) FROM game_analyses"),
+            books_installed: q_count("SELECT COUNT(*) FROM books WHERE is_installed = 1"),
+            tournaments_count: q_count("SELECT COUNT(*) FROM tournaments"),
+            due_reviews_count: due_books + due_edu,
+            embedded_engine_available: embedded.is_some(),
+            engine_configured: cfg.and_then(|c| c.engine_path).is_some(),
+            engine_backend: status.backend,
+            engine_name: status.engine_name.or_else(|| {
+                if embedded.is_some() {
+                    Some("Stockfish 19 (embutido)".into())
+                } else {
+                    None
+                }
+            }),
+            privacy_notice: "Relatório 100% local e sanitizado: nenhum PGN pessoal, credencial, token ou PDF privado foi incluído.",
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+async fn load_dashboard_snapshot(app: AppHandle) -> AppResult<DashboardSnapshotView> {
+    let path = database(&app)?;
+    background(move || {
+        let conn = persistence::connect(&path)?;
+        let _ = books::seed::ensure_books_seeded(&conn);
+        let now_ms = analysis::cache::now_ms();
+
+        let active_profile_name: Option<String> = conn
+            .query_row(
+                "SELECT display_name FROM player_profiles ORDER BY is_primary DESC, id ASC LIMIT 1",
+                [],
+                |r| r.get(0),
+            )
+            .ok();
+        let linked_accounts_count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM player_accounts", [], |r| r.get(0))
+            .unwrap_or(0);
+        let personal_games_count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM games WHERE ownership = 'personal'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap_or(0);
+
+        let (wins, draws, losses): (i64, i64, i64) = conn
+            .query_row(
+                "SELECT
+                    COALESCE(SUM(CASE WHEN (player_color='white' AND result='1-0') OR (player_color='black' AND result='0-1') THEN 1 ELSE 0 END), 0),
+                    COALESCE(SUM(CASE WHEN result='1/2-1/2' THEN 1 ELSE 0 END), 0),
+                    COALESCE(SUM(CASE WHEN (player_color='white' AND result='0-1') OR (player_color='black' AND result='1-0') THEN 1 ELSE 0 END), 0)
+                 FROM games WHERE ownership = 'personal'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap_or((0, 0, 0));
+
+        let analyzed_games_count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM game_analyses", [], |r| r.get(0))
+            .unwrap_or(0);
+        let avg_accuracy_pct: Option<f64> = conn
+            .query_row(
+                "SELECT AVG(CASE
+                    WHEN g.player_color='white' THEN a.white_accuracy
+                    WHEN g.player_color='black' THEN a.black_accuracy
+                    ELSE (a.white_accuracy + a.black_accuracy) / 2.0
+                 END)
+                 FROM game_analyses a
+                 JOIN games g ON g.id = a.game_id",
+                [],
+                |r| r.get(0),
+            )
+            .ok()
+            .flatten();
+
+        let mut ratings = Vec::new();
+        if let Ok(mut st) = conn.prepare(
+            "SELECT
+                CASE WHEN gs.source = 'chesscom' THEN 'Chess.com' WHEN gs.source = 'lichess' THEN 'Lichess' ELSE 'PGN' END AS plat,
+                COALESCE(NULLIF(g.modality, ''), 'unknown') AS modl,
+                MAX(CASE WHEN g.player_color='black' THEN g.black_rating ELSE g.white_rating END) AS latest_elo,
+                COUNT(DISTINCT g.id) AS cnt
+             FROM games g
+             LEFT JOIN game_sources gs ON gs.game_id = g.id
+             WHERE g.ownership = 'personal'
+               AND COALESCE(CASE WHEN g.player_color='black' THEN g.black_rating ELSE g.white_rating END, 0) > 0
+             GROUP BY plat, modl
+             ORDER BY cnt DESC
+             LIMIT 6",
+        ) {
+            if let Ok(rows) = st.query_map([], |r| {
+                Ok(DashboardRatingRow {
+                    platform: r.get(0)?,
+                    modality: r.get(1)?,
+                    latest_rating: r.get(2)?,
+                    games_count: r.get(3)?,
+                })
+            }) {
+                for row in rows.flatten() {
+                    ratings.push(row);
+                }
+            }
+        }
+
+        let mut top_openings = Vec::new();
+        if let Ok(mut st) = conn.prepare(
+            "SELECT COALESCE(NULLIF(eco, ''), '—'), COALESCE(NULLIF(opening, ''), 'Sem abertura'), COUNT(*) AS cnt
+             FROM games
+             WHERE ownership = 'personal' AND (eco != '' OR opening != '')
+             GROUP BY eco, opening
+             ORDER BY cnt DESC
+             LIMIT 3",
+        ) {
+            if let Ok(rows) = st.query_map([], |r| {
+                Ok(DashboardOpeningRow {
+                    eco: r.get(0)?,
+                    name: r.get(1)?,
+                    games_count: r.get(2)?,
+                })
+            }) {
+                for row in rows.flatten() {
+                    top_openings.push(row);
+                }
+            }
+        }
+
+        let due_books: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM book_review_schedule WHERE srs_due_at_ms <= ?1",
+                [now_ms],
+                |r| r.get(0),
+            )
+            .unwrap_or(0);
+        let due_edu: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM edu_review_schedule WHERE srs_due_at_ms <= ?1",
+                [now_ms],
+                |r| r.get(0),
+            )
+            .unwrap_or(0);
+        let books_installed: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM books WHERE is_installed = 1",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap_or(0);
+        let books_read_units: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM book_attempts WHERE passed = 1",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap_or(0);
+        let edu_completed_lessons: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM edu_lesson_progress WHERE mastery_status = 'mastered'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap_or(0);
+        let tournaments_count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM tournaments", [], |r| r.get(0))
+            .unwrap_or(0);
+        let next_tournament_name: Option<String> = conn
+            .query_row(
+                "SELECT name FROM tournaments WHERE status != 'completed' ORDER BY start_date ASC LIMIT 1",
+                [],
+                |r| r.get(0),
+            )
+            .ok();
+
+        let recommended_action = if due_books + due_edu > 0 {
+            format!(
+                "Concluir {} revisão(ões) espaçada(s) FSRS-5 pendente(s) na aba Revisões ou Livros.",
+                due_books + due_edu
+            )
+        } else if personal_games_count == 0 {
+            "Conecte sua conta Chess.com/Lichess em Integrações ou inicie os Cadernos Táticos na aba Livros.".into()
+        } else if analyzed_games_count == 0 {
+            "Analise suas partidas recentes com o Stockfish 19 embutido para ativar o Diagnóstico Pessoal.".into()
+        } else {
+            "Siga seu plano diário no Treinador Pessoal com base nas partidas já analisadas.".into()
+        };
+
+        Ok(DashboardSnapshotView {
+            active_profile_name,
+            linked_accounts_count,
+            personal_games_count,
+            wins,
+            draws,
+            losses,
+            avg_accuracy_pct: avg_accuracy_pct.map(|v| (v * 10.0).round() / 10.0),
+            analyzed_games_count,
+            ratings,
+            top_openings,
+            due_reviews_total: due_books + due_edu,
+            books_installed,
+            books_read_units,
+            edu_completed_lessons,
+            tournaments_count,
+            next_tournament_name,
+            recommended_action,
+        })
+    })
+    .await
 }
 
 #[tauri::command]
@@ -2023,6 +2336,10 @@ pub fn run() {
     let analysis_queue = analysis::AnalysisQueueState::new(engine_slot.clone());
 
     tauri::Builder::default()
+        .setup(|app| {
+            engine::register_bundled_resource_dir(app.path().resource_dir().ok());
+            Ok(())
+        })
         .manage(engine_slot)
         .manage(analysis_queue)
         .manage(online::SyncState::default())
@@ -2030,6 +2347,8 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             get_platform_info,
+            get_technical_diagnostics,
+            load_dashboard_snapshot,
             load_local,
             save_workspace,
             import_catalog_games,

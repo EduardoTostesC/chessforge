@@ -614,9 +614,13 @@ fn read_settings(connection: &Connection) -> AppResult<Settings> {
              FROM application_settings WHERE id = 1",
             [],
             |row| {
+                let stored_engine: Option<String> = row.get(0)?;
+                let engine_path = stored_engine
+                    .filter(|s| !s.trim().is_empty())
+                    .or_else(crate::engine::detect_bundled_stockfish);
                 let theme: String = row.get(1)?;
                 Ok(Settings {
-                    engine_path: row.get(0)?,
+                    engine_path,
                     theme: if theme == "light" {
                         Theme::Light
                     } else {
