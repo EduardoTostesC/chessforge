@@ -4,6 +4,28 @@ Todas as alterações relevantes do ChessForge estão registradas neste document
 
 ---
 
+## [1.0.0-rc.3] — 2026-12-09 *(Confiabilidade da Engine em Variantes, Maturidade UX/UI e Correção de CI Android/Release)*
+
+### Corrigido (Etapa 18.1 — Confiabilidade Analítica)
+- **Bug crítico da barra de avaliação em variantes (`GameReview.tsx` / `EvalBar.tsx` / `evaluation.ts`):**
+  - Extraído controlador compartilhado [`src/hooks/useInteractiveAnalysis.ts`](src/hooks/useInteractiveAnalysis.ts) com `nextEngineRequestId()` global, identidade composta por histórico completo (`rootFen|uciMoves|fen`), preempção interativa, cancelamento idempotente, detecção determinística de xeque-mate/empate e controle térmico Android.
+  - Introduzido contrato explícito de perspectiva `WhiteEval` (`uciLineToWhiteEval`, `evalSnapshotToWhiteEval`, `terminalWhiteEval`), eliminando inversões duplicadas e congelamentos em `~0,1` ao alternar turnos ou inverter o tabuleiro.
+  - Separados estritamente **Modo Revisão da Partida** (usando `evalBefore` em `cursor === 0` e `evalAfter` em `cursor > 0`) e **Modo Exploração de Variantes** (análise Stockfish ao vivo a cada lance alternativo, sem vazar diagnóstico histórico nem desenhar setas ilegais de `fenBefore` sobre `fenAfter`).
+  - Proteção contra respostas atrasadas em `loadGameAnalysis`, preservação de cursor/variante ao concluir jobs de outras partidas na fila e compatibilidade total com engine embarcada (`embeddedEngineAvailable`).
+  - Nova suíte de regressão E2E [`tests/variant-analysis-regression.spec.ts`](tests/variant-analysis-regression.spec.ts), novos testes unitários em [`src/domain/evaluation.test.ts`](src/domain/evaluation.test.ts) e nova regressão nativa com **Stockfish 19 real** em [`src-tauri/tests/analysis_subsystem.rs`](src-tauri/tests/analysis_subsystem.rs) ([ENGINE_REGRESSION_REPORT.md](ENGINE_REGRESSION_REPORT.md)).
+- **Workflows Android & Release Unificada (CI/CD):**
+  - Corrigida falha do `android-actions/setup-android@v3` no `ubuntu-26.04` (pacote legado `tools`) declarando explicitamente `packages: 'platform-tools platforms;android-36 build-tools;36.0.0 ndk;27.2.12479018'` em [`.github/workflows/android.yml`](.github/workflows/android.yml) e [`.github/workflows/release.yml`](.github/workflows/release.yml).
+  - Endurecimento de [`release.yml`](.github/workflows/release.yml): permissão `contents: write` restrita apenas ao job de publicação, validação estrita de tag sem interpolação de shell, verificação de ABI/assinatura/`0 .exe` no APK antes do upload e `sha256sum -c` antes de criar a GitHub Release.
+  - Definido `"versionCode": 1000003` explícito em [`src-tauri/tauri.android.conf.json`](src-tauri/tauri.android.conf.json) garantindo atualização contínua sobre `1.0.0-rc.2`.
+
+### Aprimorado (Etapas 18.2–18.4 — Design System, Navegação e Experiência do Jogador)
+- **Navegação por intenção do jogador:** reorganização da barra lateral desktop (`Início`, `Jogar e Analisar`, `Treinar`, `Estudar`, `Evoluir`, `Preferências`), renomeação `Banco de partidas → Minhas partidas`, remoção de "Módulos planejados" da barra operacional e nova navegação inferior mobile (`Início`, `Treinar`, `Analisar`, `Estudar`, `Mais`) com gaveta categorizada e proteção contra sobreposição por safe-area.
+- **Visão Geral orientada à ação ([`OverviewView.tsx`](src/components/OverviewView.tsx)):** foco em *Continuar de onde parou*, *Treinamento recomendado*, *Treinar e estudar agora*, *Sua evolução* e *Partidas recentes* (com botão direto **Revisar**), removendo detalhes técnicos de SQLite/UCI da tela inicial.
+- **Divulgação progressiva, métricas legíveis e Modo de concentração:** métricas em português natural (`Avaliação antes`, `Avaliação depois`, `Mudança na avaliação`, `Precisão do lance`, `Perda estimada de chance de vitória` em `p.p.`, `Erro grave` como padrão + opção informal `Capivarada` em Configurações), detalhes técnicos recolhidos em `<details>`, Configurações organizadas em 5 categorias e **Modo de concentração** na Análise e na Revisão.
+- **Documentação de maturidade de produto:** [`UX_AUDIT.md`](UX_AUDIT.md), [`UX_FEATURE_MIGRATION.md`](UX_FEATURE_MIGRATION.md), [`DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md), [`UX_GUIDELINES.md`](UX_GUIDELINES.md) e [`ENGINE_REGRESSION_REPORT.md`](ENGINE_REGRESSION_REPORT.md).
+
+---
+
 ## [1.0.0-rc.2] — 2026-12-08 *(Release Candidata Tudo-em-Um — Windows x64 + Android `arm64-v8a`)*
 
 ### Adicionado

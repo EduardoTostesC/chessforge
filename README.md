@@ -4,9 +4,9 @@
 
 Construído com **Tauri 2**, **React 19**, **TypeScript**, **Rust**, **SQLite (WAL + FTS5)** e **Stockfish 19 oficial embarcado de fábrica**, em arquitetura compartilhada para **Windows x64** e **Android (`arm64-v8a`)**.
 
-> **Versão atual:** `1.0.0-rc.2` *(release candidata tudo-em-um — `SQLite v18`, 14 módulos, 13 livros offline)* · **Plataformas:** Windows x64 (Instalador NSIS + Portátil ZIP) e Android `arm64-v8a` (APK) · **Engine:** Stockfish 19 oficial incluso de fábrica · **Dados:** 100% locais e offline por padrão
+> **Versão atual:** `1.0.0-rc.3` *(release candidata tudo-em-um — `SQLite v18`, 14 módulos, 13 livros offline)* · **Plataformas:** Windows x64 (Instalador NSIS + Portátil ZIP) e Android `arm64-v8a` (APK) · **Engine:** Stockfish 19 oficial incluso de fábrica · **Dados:** 100% locais e offline por padrão
 
-[![Release](https://img.shields.io/badge/release-v1.0.0--rc.2-84cc16)](https://github.com/EduardoTostesC/chessforge/releases/tag/v1.0.0-rc.2)
+[![Release](https://img.shields.io/badge/release-v1.0.0--rc.3-84cc16)](https://github.com/EduardoTostesC/chessforge/releases/tag/v1.0.0-rc.3)
 [![Windows x64](https://img.shields.io/badge/Windows-x64%20(NSIS%20%2B%20ZIP)-0078D6)](BUILD_WINDOWS.md)
 [![Android arm64-v8a](https://img.shields.io/badge/Android-arm64--v8a%20(APK)-3DDC84)](BUILD_ANDROID.md)
 [![Stockfish 19](https://img.shields.io/badge/Stockfish-19%20Embarcado%20(GPLv3)-1f2937)](THIRD_PARTY_LICENSES.md)
@@ -19,15 +19,15 @@ Construído com **Tauri 2**, **React 19**, **TypeScript**, **Rust**, **SQLite (W
 Você **não** precisa baixar Stockfish separadamente, nem instalar dependências extras, nem criar conta em servidor algum. Basta instalar e abrir:
 
 ### Windows x64
-1. Acesse [**GitHub Releases (`v1.0.0-rc.2`)**](https://github.com/EduardoTostesC/chessforge/releases/tag/v1.0.0-rc.2) e baixe:
-   - **Instalador recomendado:** `ChessForge-v1.0.0-rc.2-windows-x64-setup.exe` *(NSIS, inclui Stockfish 19 + 13 livros offline + licenças)*, **ou**
-   - **Versão portátil:** `ChessForge-v1.0.0-rc.2-windows-x64-portable.zip` *(basta extrair e abrir `ChessForge.exe`)*.
-2. *(Opcional)* Confira a integridade com `SHA256SUMS-windows.txt` (`Get-FileHash -Algorithm SHA256 <arquivo>`).
+1. Acesse [**GitHub Releases (`v1.0.0-rc.3`)**](https://github.com/EduardoTostesC/chessforge/releases/tag/v1.0.0-rc.3) e baixe:
+   - **Instalador recomendado:** `ChessForge-v1.0.0-rc.3-windows-x64-setup.exe` *(NSIS, inclui Stockfish 19 + 13 livros offline + licenças)*, **ou**
+   - **Versão portátil:** `ChessForge-v1.0.0-rc.3-windows-x64-portable.zip` *(basta extrair e abrir `ChessForge.exe`)*.
+2. *(Opcional)* Confira a integridade com `SHA256SUMS.txt` (`Get-FileHash -Algorithm SHA256 <arquivo>`).
 3. Ao executar o instalador pela primeira vez (binário ainda sem assinatura Authenticode comercial), caso o Windows SmartScreen apareça, clique em **Mais informações → Executar assim mesmo**.
 4. Abra o **ChessForge**: o **Stockfish 19 embarcado** já é detectado automaticamente no primeiro clique! *(Conectar Chess.com ou Lichess dentro do app é 100% opcional.)*
 
 ### Android (`arm64-v8a`)
-1. Baixe `ChessForge-v1.0.0-rc.2-android-arm64-v8a-debug.apk` em [**GitHub Releases (`v1.0.0-rc.2`)**](https://github.com/EduardoTostesC/chessforge/releases/tag/v1.0.0-rc.2).
+1. Baixe `ChessForge-v1.0.0-rc.3-android-arm64-v8a-debug.apk` em [**GitHub Releases (`v1.0.0-rc.3`)**](https://github.com/EduardoTostesC/chessforge/releases/tag/v1.0.0-rc.3).
 2. *(Opcional)* Verifique o hash em `SHA256SUMS-android.txt`.
 3. No celular Android (ARM64), habilite **Instalar apps desconhecidos** para o gerenciador de arquivos/navegador, toque no APK e conclua a instalação.
 4. Abra o **ChessForge**: a biblioteca nativa `libstockfish.so` (Stockfish 19 oficial) e os 13 livros iniciais já estão embutidos no APK e funcionam offline.
@@ -36,13 +36,13 @@ Você **não** precisa baixar Stockfish separadamente, nem instalar dependência
 
 ---
 
-## Capturas Reais da Interface (`1.0.0-rc.2`)
+## Capturas Reais da Interface (`1.0.0-rc.3`)
 
-| Análise com Tabuleiro Staunton SVG & UCI | Academia de Táticas (31 Trilhas · 12 Modos) |
+| Visão Geral Orientada à Ação | Mesa de Análise & Stockfish 19 |
 | :---: | :---: |
-| ![Mesa de Análise ChessForge](docs/screenshots/desktop-analysis.png) | ![Academia de Táticas ChessForge](docs/screenshots/desktop-tactics.png) |
+| ![Visão Geral ChessForge](docs/screenshots/desktop-overview.png) | ![Mesa de Análise ChessForge](docs/screenshots/desktop-analysis.png) |
 
-| Livros Interativos (13 Livros · 4 Modos) | Interface Android Mobile (`390×844`) |
+| Livros Interativos (13 Livros · 4 Modos) | Interface Mobile Android (`390×844`) |
 | :---: | :---: |
 | ![Estante de Livros Interativos](docs/screenshots/desktop-books.png) | ![Interface Mobile Android ChessForge](docs/screenshots/android-mobile.png) |
 
@@ -116,8 +116,8 @@ Guia completo em [BUILD_ANDROID.md](BUILD_ANDROID.md).
 
 ## Índice da Documentação
 
-- **Lançamento & Qualidade:** [RELEASE_NOTES.md](RELEASE_NOTES.md) · [FINAL_RELEASE_REPORT.md](FINAL_RELEASE_REPORT.md) · [FEATURE_MATRIX.md](FEATURE_MATRIX.md) · [TEST_REPORT.md](TEST_REPORT.md) · [CHANGELOG.md](CHANGELOG.md) · [ROADMAP.md](ROADMAP.md)
-- **Uso & Testes Reais:** [USER_GUIDE.md](USER_GUIDE.md) · [USER_TESTING_CHECKLIST.md](USER_TESTING_CHECKLIST.md) · [INSTALL.md](INSTALL.md) · [CHAMPIONSHIP_MODE.md](CHAMPIONSHIP_MODE.md) · [PLATFORM_PARITY.md](PLATFORM_PARITY.md)
+- **Lançamento & Qualidade:** [RELEASE_NOTES.md](RELEASE_NOTES.md) · [FINAL_RELEASE_REPORT.md](FINAL_RELEASE_REPORT.md) · [ENGINE_REGRESSION_REPORT.md](ENGINE_REGRESSION_REPORT.md) · [FEATURE_MATRIX.md](FEATURE_MATRIX.md) · [TEST_REPORT.md](TEST_REPORT.md) · [CHANGELOG.md](CHANGELOG.md) · [ROADMAP.md](ROADMAP.md)
+- **UX, Design System & Uso:** [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) · [UX_GUIDELINES.md](UX_GUIDELINES.md) · [UX_AUDIT.md](UX_AUDIT.md) · [UX_FEATURE_MIGRATION.md](UX_FEATURE_MIGRATION.md) · [USER_GUIDE.md](USER_GUIDE.md) · [USER_TESTING_CHECKLIST.md](USER_TESTING_CHECKLIST.md) · [CHAMPIONSHIP_MODE.md](CHAMPIONSHIP_MODE.md) · [PLATFORM_PARITY.md](PLATFORM_PARITY.md)
 - **Build & Desenvolvimento:** [BUILD_WINDOWS.md](BUILD_WINDOWS.md) · [BUILD_ANDROID.md](BUILD_ANDROID.md) · [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md) · [ENGINE_PROTOCOL.md](ENGINE_PROTOCOL.md) · [TESTING.md](TESTING.md)
 - **Livros & Pipeline Editorial:** [INTERACTIVE_BOOKS.md](INTERACTIVE_BOOKS.md) · [BOOKS_ARCHITECTURE.md](BOOKS_ARCHITECTURE.md) · [BOOK_PIPELINE.md](BOOK_PIPELINE.md) · [BOOKS_AUDIT_REPORT.md](BOOKS_AUDIT_REPORT.md) · [BOOKS_COVERAGE_REPORT.md](BOOKS_COVERAGE_REPORT.md) · [CONTENT_POLICY.md](CONTENT_POLICY.md)
 - **Continuidade:** [PROJECT_STATE.md](PROJECT_STATE.md) · [HANDOFF.md](HANDOFF.md) · [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) · [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)

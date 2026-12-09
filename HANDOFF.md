@@ -1,56 +1,36 @@
 # Guia Compacto de Continuidade (`HANDOFF.md`)
 
-Documento enxuto para recuperar 100% do contexto operacional do **ChessForge** em novas conversas sem desperdício de tokens. Detalhes completos em [PROJECT_STATE.md](PROJECT_STATE.md) e [FINAL_RELEASE_REPORT.md](FINAL_RELEASE_REPORT.md).
+Documento enxuto para recuperar 100% do contexto operacional do **ChessForge** em novas conversas. Detalhes em [PROJECT_STATE.md](PROJECT_STATE.md), [ENGINE_REGRESSION_REPORT.md](ENGINE_REGRESSION_REPORT.md) e [FINAL_RELEASE_REPORT.md](FINAL_RELEASE_REPORT.md).
 
 ---
 
-## 1. Identificação Técnica Atual (`2026-12-08`)
+## 1. Identificação Técnica Atual (`2026-12-09`)
 
 - **Workspace:** `c:\Users\Eduardo Tostes\Desktop\chessforge\chessforge`
-- **Repositório:** `https://github.com/EduardoTostesC/chessforge` (branch `main` sincronizada + tag `v1.0.0-rc.2`)
-- **Versão / Banco:** `1.0.0-rc.2` (`versionCode=1000002`) · **SQLite `v18`** (`001_initial.sql` → `018_interactive_books.sql`, WAL + FTS5, 14 módulos em `pt-BR`, 13 livros interativos offline)
-- **Empacotamento Tudo-em-Um:** **Stockfish 19 oficial embarcado** no Windows (`stockfish/stockfish-windows-x86-64.exe`) e no Android (`jniLibs/arm64-v8a/libstockfish.so`), com staging reproduzível via `scripts/prepare-bundled-stockfish.{ps1,sh}` e conformidade GPLv3 em `licenses/stockfish/` + [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
-- **Pasta privada de livros (fora do Git):** `C:\ChessForge-Private\Books` (com `_pipeline/` ativo; *Xadrez Vitorioso: Táticas* em `40/212` págs. = `18,87%`).
-- **Artefatos locais prontos (fora do Git):** `dist-release/` (`ChessForge-v1.0.0-rc.2-windows-x64-setup.exe` `78,04 MiB`, `ChessForge-v1.0.0-rc.2-windows-x64-portable.zip` `86,84 MiB`, `ChessForge-v1.0.0-rc.2-android-arm64-v8a-debug.apk` `89,67 MiB`, `SHA256SUMS.txt`).
+- **Repositório:** `https://github.com/EduardoTostesC/chessforge` (`main` + tag `v1.0.0-rc.3`)
+- **Versão / Banco:** `1.0.0-rc.3` (`versionCode=1000003`) · **SQLite `v18`** (WAL + FTS5, 14 módulos em `pt-BR`, 13 livros offline)
+- **Tudo-em-Um:** **Stockfish 19 oficial embarcado** no Windows (`stockfish/stockfish-windows-x86-64.exe`) e no Android (`jniLibs/arm64-v8a/libstockfish.so`), conformidade GPLv3 em `licenses/stockfish/`.
+- **Artefatos locais (`dist-release/`, fora do Git):**
+  - `ChessForge-v1.0.0-rc.3-windows-x64-setup.exe` (`78,06 MiB`, SHA-256 `D8186CB6D673A7834314CB95D9E990FF28F7E23C4E5A7A074C3AF2E8A1333743`)
+  - `ChessForge-v1.0.0-rc.3-windows-x64-portable.zip` (`86,84 MiB`, SHA-256 `178318228FAA1147D97996015FFA40BEBB435F571F5E304843068E8980E8E9B9`)
+  - `ChessForge-v1.0.0-rc.3-android-arm64-v8a-debug.apk` (`89,67 MiB`, `versionCode 1000003`, SHA-256 `19D7A77F6FC1836E3A5FE3DB313B777AFDF7824F72D9BE81FE8B7B676A6FDD46`)
+- **Pasta privada de livros (fora do Git):** `C:\ChessForge-Private\Books` (*Xadrez Vitorioso: Táticas* em `40/212` = `18,87%`; próximo lote `41–50`).
 
 ---
 
 ## 2. Onde Paramos e Próximas Etapas
 
-- **Concluído:** Prompts `00` a `17` (incluindo `16-A`, `16-B.1`, págs. `1–40` de *Xadrez Vitorioso: Táticas*, auditoria global, empacotamento tudo-em-um Windows x64 + Android `arm64-v8a` com Stockfish 19, documentação completa, workflows CI/CD + `release.yml` e publicação `v1.0.0-rc.2`).
-- **Próximas ações recomendadas:**
-  1. **Coletar feedback dos testes reais do proprietário** no Windows x64 e no smartphone Android `arm64-v8a` físico ([USER_TESTING_CHECKLIST.md](USER_TESTING_CHECKLIST.md)) e corrigir eventuais achados antes de promover para `v1.0.0` estável.
-  2. **Retomar processamento incremental de *Xadrez Vitorioso: Táticas*** pelo intervalo físico **`41 a 50`** (Cap. 3 — *A cravada*, a partir do *Diagrama 29*), mantendo **1 livro por tarefa**, lotes `<= 10` páginas e zero arquivos privados no Git.
-  3. **Pré-`1.0.0`:** definir `LICENSE` raiz, assinatura Authenticode (Windows) e keystore de produção (Android).
+- **Concluído na Etapa 18 (`1.0.0-rc.3`):**
+  1. Bug crítico da `EvalBar` em variantes corrigido via controlador compartilhado [`src/hooks/useInteractiveAnalysis.ts`](src/hooks/useInteractiveAnalysis.ts) + contrato `WhiteEval` + separação Modo Revisão / Modo Exploração em `GameReview.tsx` + regressão real Stockfish 19.
+  2. Refinamento UX/UI com preservação de 100% das funcionalidades (`UX_AUDIT.md`, `UX_FEATURE_MIGRATION.md`, `DESIGN_SYSTEM.md`, `UX_GUIDELINES.md`), nova navegação desktop/mobile, Visão Geral orientada à ação, Configurações em 5 categorias, Modo de concentração e linguagem natural em `pt-BR`.
+  3. Workflows CI/CD `.github/workflows/android.yml` e `.github/workflows/release.yml` corrigidos (sem pacote legado `tools`, `contents: write` mínimo, verificação de APK e `sha256sum -c`) + `versionCode=1000003`.
+- **Próximas etapas:**
+  1. Validar testes reais do proprietário no Windows x64 e smartphone Android físico ([USER_TESTING_CHECKLIST.md](USER_TESTING_CHECKLIST.md)).
+  2. Retomar curadoria incremental de *Xadrez Vitorioso: Táticas* (`págs. físicas 41–50`, Cap. 3 — *A cravada*).
+  3. Pré-`1.0.0` estável: `LICENSE` raiz, Authenticode, Play App Signing e alinhamento ELF 16 KiB no Android 15+.
 
 ---
 
-## 3. Ambientes e Comandos Essenciais (Windows PowerShell 5.1)
+## 3. Baseline Verificada (`2026-12-09`)
 
-*(PowerShell 5.1 — use `;` e `$LASTEXITCODE`, nunca `&&`.)*
-
-```powershell
-# Frontend, Rust, Auditoria e Stockfish
-$env:PATH = "$env:LOCALAPPDATA\ChessForgeDev\node-v24.22.3-win-x64;$env:LOCALAPPDATA\ChessForgeDev\audit\bin;$env:PATH"
-$env:CHESSFORGE_TEST_STOCKFISH = "$env:LOCALAPPDATA\ChessForgeDev\stockfish\stockfish-windows-x86-64-universal.exe"
-
-# Android SDK 36 + NDK 27.2.12479018 + JDK 17
-$env:JAVA_HOME = "$env:LOCALAPPDATA\ChessForgeDev\android\jdk17"
-$env:ANDROID_HOME = "$env:LOCALAPPDATA\ChessForgeDev\android\sdk"
-$env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
-$env:NDK_HOME = "$env:ANDROID_HOME\ndk\27.2.12479018"
-$env:CHESSFORGE_TEST_SIGN_RELEASE = "1"
-
-# Book Content Processor (Python 3.12 venv isolado — 0 GPL/AGPL)
-$Py = "$env:LOCALAPPDATA\ChessForgeDev\book-pipeline-venv\Scripts\python.exe"
-```
-
-**Baseline verificada (`2026-12-08`, `1.0.0-rc.2`):** `npm audit` `0` · `cargo audit` `0` (`serde_json 1.0.157`) · SBOM `659` (`0` GPL/AGPL runtime) · `npm run build` OK · Vitest **`38/38`** · Playwright **`29/29`** · Clippy **`0`** · Rust **`134/134`** + Stockfish 19 real **`2/2`** · `ruff` **`0`** · `pytest` **`9/9`** · NSIS (`78,04 MiB`) + Portátil ZIP (`86,84 MiB`) + APK Android (`89,67 MiB`, `apksigner` OK).
-
----
-
-## 4. Documentos-Chave de Referência
-
-- **Lançamento & Qualidade:** [FINAL_RELEASE_REPORT.md](FINAL_RELEASE_REPORT.md) · [RELEASE_NOTES.md](RELEASE_NOTES.md) · [TEST_REPORT.md](TEST_REPORT.md) · [FEATURE_MATRIX.md](FEATURE_MATRIX.md) · [ROADMAP.md](ROADMAP.md)
-- **Guias & Testes Reais:** [USER_GUIDE.md](USER_GUIDE.md) · [USER_TESTING_CHECKLIST.md](USER_TESTING_CHECKLIST.md) · [CHAMPIONSHIP_MODE.md](CHAMPIONSHIP_MODE.md) · [BUILD_WINDOWS.md](BUILD_WINDOWS.md) · [BUILD_ANDROID.md](BUILD_ANDROID.md) · [PLATFORM_PARITY.md](PLATFORM_PARITY.md)
-- **Livros & Pipeline:** [BOOK_PIPELINE.md](BOOK_PIPELINE.md) · [BOOKS_AUDIT_REPORT.md](BOOKS_AUDIT_REPORT.md) · [BOOKS_COVERAGE_REPORT.md](BOOKS_COVERAGE_REPORT.md)
+`npm audit` `0` · `cargo audit` `0` · SBOM `659` (`0` GPL/AGPL runtime) · `npm run build` OK · Vitest **`40/40`** · Playwright **`30/30`** (7 resoluções) · Clippy **`0`** · Rust **`134/134`** + Stockfish 19 real **`3/3`** · `ruff` **`0`** · `pytest` **`9/9`**.

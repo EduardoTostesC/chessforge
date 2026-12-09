@@ -1,10 +1,10 @@
-# Estado da Implementação — ChessForge (`1.0.0-rc.2`)
+# Estado da Implementação — ChessForge (`1.0.0-rc.3`)
 
-## Plataforma Consolidada `1.0.0-rc.2` (`SQLite v18`, 14 Módulos, Tudo-em-Um Windows x64 + Android `arm64-v8a`)
+## Plataforma Consolidada `1.0.0-rc.3` (`SQLite v18`, 14 Módulos, Tudo-em-Um Windows x64 + Android `arm64-v8a`)
 
-Primeira versão completa e autossuficiente para testes reais do proprietário, empacotada com **Stockfish 19 oficial embarcado de fábrica** e **13 livros interativos pré-instalados** em **Windows x64** (instalador NSIS + pacote portátil ZIP) e **Android (`arm64-v8a` APK)**, sem exigir downloads externos nem configuração manual prévia.
+Release candidata autossuficiente para testes reais do proprietário, empacotada com **Stockfish 19 oficial embarcado de fábrica**, **13 livros interativos pré-instalados**, controlador compartilhado de análise de variantes (`useInteractiveAnalysis` + `WhiteEval`, Etapa `18.1`) e interface refinada por intenção do jogador com divulgação progressiva (`Etapas 18.2–18.4`).
 
-Relatórios detalhados: [FEATURE_MATRIX.md](FEATURE_MATRIX.md) · [TEST_REPORT.md](TEST_REPORT.md) · [FINAL_RELEASE_REPORT.md](FINAL_RELEASE_REPORT.md) · [PROJECT_STATE.md](PROJECT_STATE.md).
+Relatórios detalhados: [ENGINE_REGRESSION_REPORT.md](ENGINE_REGRESSION_REPORT.md) · [UX_AUDIT.md](UX_AUDIT.md) · [UX_FEATURE_MIGRATION.md](UX_FEATURE_MIGRATION.md) · [FEATURE_MATRIX.md](FEATURE_MATRIX.md) · [TEST_REPORT.md](TEST_REPORT.md) · [FINAL_RELEASE_REPORT.md](FINAL_RELEASE_REPORT.md) · [PROJECT_STATE.md](PROJECT_STATE.md).
 
 | Área | Implementado e Verificado na `1.0.0-rc.2` |
 | --- | --- |
@@ -17,13 +17,13 @@ Relatórios detalhados: [FEATURE_MATRIX.md](FEATURE_MATRIX.md) · [TEST_REPORT.m
 | **Preparação Competitiva, Player Intelligence & Adaptive Coach (`v8`–`v11`)** | Busca posicional (`pos_hash`), estrutura de peões (`pawn_hash`), sequências SAN/UCI e FTS5; planos pré-torneio em 6 frentes ([CHAMPIONSHIP_MODE.md](CHAMPIONSHIP_MODE.md)); preparação contra adversários isolados (`ownership='opponent'`); multi-engine UCI; Syzygy; 7 relatórios exportáveis; 19 padrões com IC 95% de Wilson e Treinador Adaptativo `cf-coach-v1`. |
 | **Backup Portátil & Segurança (`cf-backup-v1`, SBOM, CI/CD)** | Snapshot consistente SQLite Online Backup API + Argon2id + XChaCha20-Poly1305 com AAD, `android:allowBackup="false"`, `npm audit = 0`, `cargo audit = 0` (`serde_json 1.0.157`), SBOM CycloneDX 1.5 (`659` componentes, `0` GPL/AGPL em runtime), workflows `windows.yml`, `android.yml` e `release.yml`, e 6 templates de issue no GitHub. |
 
-## Verificações Executadas (`2026-12-08`, `1.0.0-rc.2`)
+## Verificações Executadas (`2026-12-09`, `1.0.0-rc.3`)
 
 - **Segurança & SBOM:** `npm audit --audit-level=low` (`0` vulnerabilidades) · `cargo audit --file src-tauri/Cargo.lock` (`0` vulnerabilidades) · SBOM CycloneDX (`659` componentes, `0` GPL/AGPL runtime).
-- **Frontend:** `npm run build` (`0` erros TS) · Vitest **`38/38`** · Playwright **`29/29`** (14 módulos em desktop `1440×900`, Android `390×844` / `844×390`, temas claro/escuro e modo offline).
-- **Backend Rust:** `cargo fmt --check` OK · `cargo clippy --locked --all-targets -- -D warnings` (`0` avisos) · `cargo test --locked` **`134/134`** + Stockfish 19 real **`2/2`**.
+- **Frontend:** `npm run build` (`0` erros TS) · Vitest **`40/40`** · Playwright **`30/30`** (14 módulos em 7 resoluções desktop/Android, regressão completa de variantes `variant-analysis-regression.spec.ts`, temas claro/escuro, Configurações categorizadas, Modo de concentração e offline).
+- **Backend Rust:** `cargo fmt --check` OK · `cargo clippy --locked --all-targets -- -D warnings` (`0` avisos) · `cargo test --locked` **`134/134`** + Stockfish 19 real **`3/3`**.
 - **Book Pipeline Python:** `ruff check tools/book_pipeline` (`0` avisos) · `pytest` **`9/9`**.
-- **Detalhes completos:** [TEST_REPORT.md](TEST_REPORT.md).
+- **Detalhes completos:** [TEST_REPORT.md](TEST_REPORT.md) e [ENGINE_REGRESSION_REPORT.md](ENGINE_REGRESSION_REPORT.md).
 
 ## Limites Conhecidos e Pendências Reais para `1.0.0` Estável
 

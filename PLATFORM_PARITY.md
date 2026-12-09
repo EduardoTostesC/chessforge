@@ -1,6 +1,6 @@
 # Paridade Multiplataforma Windows ↔ Android (`PLATFORM_PARITY.md`)
 
-Matriz arquitetural e funcional que assegura paridade entre **Windows x64** e **Android (`arm64-v8a`)** em todos os **14 módulos** do **ChessForge `1.0.0-rc.2`**, incluindo **Stockfish 19 embarcado de fábrica** e **13 livros interativos pré-instalados** (uso imediato offline sem instalações externas).
+Matriz arquitetural e funcional que assegura paridade entre **Windows x64** e **Android (`arm64-v8a`)** em todos os **14 módulos** do **ChessForge `1.0.0-rc.3`**, incluindo **Stockfish 19 embarcado de fábrica**, controlador compartilhado de variantes (`useInteractiveAnalysis`) e **13 livros interativos pré-instalados** (uso imediato offline sem instalações externas).
 
 ---
 
@@ -11,7 +11,7 @@ Matriz arquitetural e funcional que assegura paridade entre **Windows x64** e **
 | **Instalação Tudo-em-Um (Zero Config)** | Instalador NSIS (`.exe`) + Portátil (`.zip`) com **Stockfish 19** incluso (`stockfish/stockfish-windows-x86-64.exe`) | APK `arm64-v8a` com **Stockfish 19** incluso (`lib/arm64-v8a/libstockfish.so`, `extractNativeLibs="true"` + `useLegacyPackaging = true`) | `detect_bundled_stockfish()` autodescobre a engine nativa no 1º clique sem exigir download adicional do usuário; avisos GPLv3 em `licenses/stockfish/`. |
 | **Banco SQLite `v18` (WAL + FTS5)** | Sim (`%LOCALAPPDATA%\app.chessforge.desktop`) | Sim (`app_local_data_dir` Android) | Mesmo crate `rusqlite` (`bundled` + `backup`) e mesmas 18 migrações transacionais (`001_initial.sql` → `018_interactive_books.sql`). |
 | **Validação de Regras Enxadrísticas** | Sim (`chess.js` + `cozy-chess`) | Sim (`chess.js` + `cozy-chess`) | Dupla validação independente antes de persistência ou envio à engine. |
-| **Navegação nos 14 Módulos** | Barra lateral expansível (`Sidebar.tsx`) | Barra inferior (`Início`, `Táticas`, `Aberturas`, `Finais`) + gaveta tátil `Mais` (`MobileBottomNav.tsx`) | Todas as 14 rotas acessíveis em 1–2 toques, suporte ao botão físico/gestual **Voltar** (`popstate`) e `0px` de overflow horizontal em `390×844` e `844×390`. |
+| **Navegação nos 14 Módulos** | Barra lateral por intenção em 6 grupos (`Sidebar.tsx`, sem itens futuros) | Barra inferior (`Início`, `Treinar`, `Analisar`, `Estudar`, `Mais`) + gaveta categorizada (`MobileBottomNav.tsx`) + safe-area | Todas as 14 rotas acessíveis em 1–2 toques, botão **Voltar** (`popstate`) e `0px` de overflow horizontal em 7 resoluções (`360×800` a `1920×1080`). |
 | **Visão Geral (`OverviewView.tsx`)** | Painel real SQLite (ratings, precisão, V/E/D, aberturas, FSRS-5, livros, torneios, próxima ação) | Idêntico com layout responsivo vertical | Comando nativo `load_dashboard_snapshot` consultando SQLite local em tempo real. |
 | **Aba Independente `Livros` (4 Modos)** | **13 livros pré-instalados** (11 categorias + *Caderno Tático I* e *Caderno Tático II*) | **13 livros pré-instalados** 100% offline | Estante com 11 categorias, Curso Interativo, Treinamento (20 tipos pedagógicos) e Revisão FSRS-5 100% compartilhados. |
 | **Modo 1 — Leitura Acompanhada** | **Lado a lado** (`books-companion-split`: PDF à esquerda, tabuleiro à direita) | **Painéis alternáveis adaptativos** (`Página Original & Referências` ↔ `Tabuleiro Interativo & Notas`) | Layout responsivo automático sem comprimir o tabuleiro tátil em telas verticais. |
@@ -26,10 +26,10 @@ Matriz arquitetural e funcional que assegura paridade entre **Windows x64** e **
 
 ---
 
-## 2. Evidências Automatizadas de Paridade (`2026-12-08`, `1.0.0-rc.2`)
+## 2. Evidências Automatizadas de Paridade (`2026-12-09`, `1.0.0-rc.3`)
 
-- **Suíte E2E Multi-Viewport (`29/29` Playwright):** valida todos os 14 módulos em desktop (`1440×900`) e mobile retrato/paisagem (`390×844` e `844×390`) com `0px` de overflow horizontal, gaveta `Mais`, botão `Voltar` (`popstate`), gestos *Pointer Events* (`tap-to-move`, arraste e `pointercancel`), painéis alternáveis em `Livros`, acessibilidade e continuidade em modo `offline`.
-- **Testes Nativos Multiplataforma (`134/134` Rust + `2/2` Stockfish 19 real):** validam `detect_bundled_stockfish()`, `AndroidNativeLibraryBackend` (rejeitando `.exe` e exigindo `libstockfish*.so` em `nativeLibraryDir`), throttle térmico/bateria (`mobile-engine.test.ts`), pré-instalação dos `13` livros, migrações `v1 → v18` e round-trip criptografado `.cfbackup` Windows ↔ Android.
+- **Suíte E2E Multi-Viewport (`30/30` Playwright):** valida todos os 14 módulos em 7 resoluções (`1280×720`, `1366×768`, `1920×1080`, `360×800`, `390×844`, `412×915`, `844×390`) com `0px` de overflow horizontal, nova barra mobile `Início / Treinar / Analisar / Estudar / Mais`, gaveta categorizada, Modo de concentração, análise ao vivo de variantes na Revisão (`variant-analysis-regression.spec.ts`) e continuidade offline.
+- **Testes Nativos Multiplataforma (`134/134` Rust + `3/3` Stockfish 19 real + `40/40` Vitest):** validam `detect_bundled_stockfish()`, `AndroidNativeLibraryBackend`, throttle térmico/bateria, contratos `WhiteEval`, regressão real de variantes no Stockfish 19, `versionCode=1000003`, migrações `v1 → v18` e backup `.cfbackup`.
 
 ---
 
