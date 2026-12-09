@@ -22,13 +22,15 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Configurar Android SDK e NDK 27
+      - name: Configurar Android SDK 36 e NDK 27.2.12479018 (sem pacote legado 'tools')
         uses: android-actions/setup-android@v3
-      - name: Instalar componentes SDK 36 e NDK 27.2.12479018
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0 ndk;27.2.12479018'
+      - name: Exportar NDK_HOME e validar ferramentas Android
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018"
           echo "NDK_HOME=${ANDROID_HOME}/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          test -d "${ANDROID_HOME}/ndk/27.2.12479018"
+          test -x "${ANDROID_HOME}/build-tools/36.0.0/apksigner"
       - name: Rust estável + target aarch64-linux-android
         run: |
           rustup toolchain install stable --profile minimal --component rustfmt --component clippy

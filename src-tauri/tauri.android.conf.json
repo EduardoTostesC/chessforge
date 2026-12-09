@@ -11,7 +11,8 @@
       "bundled-stockfish/": null
     },
     "android": {
-      "minSdkVersion": 24
+      "minSdkVersion": 24,
+      "versionCode": 1000003
     }
   }
 }

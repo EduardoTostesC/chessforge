@@ -1,4 +1,4 @@
-﻿# Prepara e valida criptograficamente (SHA-256) os binários oficiais Stockfish 19
+# Prepara e valida criptograficamente (SHA-256) os binários oficiais Stockfish 19
 # para empacotamento all-in-one no Windows x64 e Android arm64-v8a (processo UCI isolado, GPLv3).
 param(
   [ValidateSet("all", "windows", "android")]
