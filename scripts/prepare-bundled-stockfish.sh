@@ -26,8 +26,10 @@ TAR_PATH="${TMP_DIR}/stockfish-android-arm64-universal.tar.gz"
 curl -fsSL "${AND_URL}" -o "${TAR_PATH}"
 echo "${AND_TAR_SHA}  ${TAR_PATH}" | sha256sum -c -
 
-tar -xzf "${TAR_PATH}" -C "${TMP_DIR}"
-BIN_PATH="$(find "${TMP_DIR}" -type f -name 'stockfish-android*' | head -n 1)"
+EXTRACT_DIR="${TMP_DIR}/extracted"
+mkdir -p "${EXTRACT_DIR}"
+tar -xzf "${TAR_PATH}" -C "${EXTRACT_DIR}"
+BIN_PATH="$(find "${EXTRACT_DIR}" -type f -name 'stockfish-android*' ! -name '*.tar*' | head -n 1)"
 if [ -z "${BIN_PATH}" ]; then
   echo "[ERRO] Binário Stockfish Android não encontrado após extração." >&2
   exit 1
