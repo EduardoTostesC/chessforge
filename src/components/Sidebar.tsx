@@ -3,10 +3,8 @@ import {
   BookMarked,
   BookOpen,
   ChartNoAxesCombined,
-  ChevronDown,
   CloudDownload,
   Compass,
-  Crosshair,
   Crown,
   Database,
   Flame,
@@ -37,7 +35,54 @@ export type View =
   | 'integrations'
   | 'settings'
 
-const plannedModules = ['Sincronização LAN P2P', 'Versão iOS', 'Pacotes comunitários assinados']
+type NavItem = { key: View; label: string; Icon: typeof LayoutDashboard }
+
+const NAV_GROUPS: { group: string; items: NavItem[] }[] = [
+  {
+    group: 'Início',
+    items: [
+      { key: 'overview', label: 'Visão geral', Icon: LayoutDashboard },
+    ],
+  },
+  {
+    group: 'Jogar e Analisar',
+    items: [
+      { key: 'analysis', label: 'Análise', Icon: ChartNoAxesCombined },
+      { key: 'catalog', label: 'Minhas partidas', Icon: Database },
+    ],
+  },
+  {
+    group: 'Treinar',
+    items: [
+      { key: 'tactics', label: 'Táticas', Icon: Swords },
+      { key: 'openings', label: 'Aberturas', Icon: BookOpen },
+      { key: 'middlegame', label: 'Meio-jogo', Icon: Shield },
+      { key: 'endgames', label: 'Finais', Icon: Crown },
+    ],
+  },
+  {
+    group: 'Estudar',
+    items: [
+      { key: 'books', label: 'Livros', Icon: BookMarked },
+      { key: 'library', label: 'Biblioteca', Icon: Library },
+    ],
+  },
+  {
+    group: 'Evoluir',
+    items: [
+      { key: 'coach', label: 'Treinador pessoal', Icon: Compass },
+      { key: 'reviews', label: 'Revisões', Icon: Activity },
+      { key: 'tournaments', label: 'Campeonatos', Icon: Trophy },
+    ],
+  },
+  {
+    group: 'Preferências',
+    items: [
+      { key: 'integrations', label: 'Integrações', Icon: CloudDownload },
+      { key: 'settings', label: 'Configurações', Icon: Settings2 },
+    ],
+  },
+]
 
 export function Sidebar({
   view,
@@ -50,26 +95,6 @@ export function Sidebar({
   collapsed: boolean
   toggle: () => void
 }) {
-  const academyButtons = [
-    { key: 'overview', label: 'Visão geral', Icon: LayoutDashboard, priority: false },
-    { key: 'tactics', label: 'Táticas', Icon: Swords, priority: true },
-    { key: 'openings', label: 'Aberturas', Icon: BookOpen, priority: true },
-    { key: 'middlegame', label: 'Meio-jogo', Icon: Shield, priority: false },
-    { key: 'endgames', label: 'Finais', Icon: Crown, priority: true },
-    { key: 'books', label: 'Livros', Icon: BookMarked, priority: true },
-    { key: 'library', label: 'Biblioteca', Icon: Library, priority: false },
-    { key: 'tournaments', label: 'Campeonatos', Icon: Trophy, priority: true },
-  ] as const
-
-  const studioButtons = [
-    { key: 'analysis', label: 'Análise', Icon: ChartNoAxesCombined },
-    { key: 'catalog', label: 'Banco de partidas', Icon: Database },
-    { key: 'coach', label: 'Treinador pessoal', Icon: Compass },
-    { key: 'reviews', label: 'Revisões', Icon: Activity },
-    { key: 'integrations', label: 'Integrações', Icon: CloudDownload },
-    { key: 'settings', label: 'Configurações', Icon: Settings2 },
-  ] as const
-
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -78,64 +103,37 @@ export function Sidebar({
         </span>
         <span className="brand-type">
           Chess<span>Forge</span>
-          <small>Academia de xadrez</small>
+          <small>Estúdio de xadrez</small>
         </span>
       </div>
       <nav aria-label="Navegação principal">
-        <p className="sidebar-label">Academia</p>
-        {academyButtons.map(({ key, label, Icon }) => (
-          <button
-            key={key}
-            type="button"
-            className="nav-item"
-            title={label}
-            aria-label={label}
-            aria-current={view === key ? 'page' : undefined}
-            onClick={() => setView(key)}
-          >
-            <Icon size={18} />
-            <span>{label}</span>
-          </button>
-        ))}
-
-        <p className="sidebar-label">Estúdio e Dados</p>
-        {studioButtons.map(({ key, label, Icon }) => (
-          <button
-            key={key}
-            type="button"
-            className="nav-item"
-            title={label}
-            aria-label={label}
-            aria-current={view === key ? 'page' : undefined}
-            onClick={() => setView(key)}
-          >
-            <Icon size={18} />
-            <span>{label}</span>
-          </button>
-        ))}
-
-        <details className="roadmap-menu">
-          <summary>
-            <Crosshair size={17} />
-            <span>Módulos planejados</span>
-            <ChevronDown size={14} className="menu-chevron" />
-          </summary>
-          <ul>
-            {plannedModules.map((module) => (
-              <li key={module}>{module}</li>
+        {NAV_GROUPS.map(({ group, items }) => (
+          <div key={group} className="sidebar-group">
+            <p className="sidebar-label">{group}</p>
+            {items.map(({ key, label, Icon }) => (
+              <button
+                key={key}
+                type="button"
+                className="nav-item"
+                title={label}
+                aria-label={label}
+                aria-current={view === key ? 'page' : undefined}
+                onClick={() => setView(key)}
+              >
+                <Icon size={18} />
+                <span>{label}</span>
+              </button>
             ))}
-          </ul>
-        </details>
+          </div>
+        ))}
       </nav>
-      <div className="sidebar-bottom">
-        <span className="version">
-          ChessForge <span>v{pkg.version}</span>
-        </span>
+      <div className="sidebar-foot">
+        <span className="version">ChessForge v{pkg.version}</span>
         <button
           type="button"
-          className="icon-button sidebar-toggle"
+          className="icon-button"
           onClick={toggle}
-          aria-label={collapsed ? 'Expandir menu' : 'Recolher menu'}
+          aria-label={collapsed ? 'Expandir barra lateral' : 'Recolher barra lateral'}
         >
           {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
         </button>

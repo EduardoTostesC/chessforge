@@ -1,14 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, BookOpen, ChartNoAxesCombined, CloudDownload, Cpu, Crown, Database, FileUp, GraduationCap, History, Library, Settings2, Swords, Trophy } from 'lucide-react'
+import {
+  Activity,
+  ArrowRight,
+  BookMarked,
+  BookOpen,
+  ChartNoAxesCombined,
+  CloudDownload,
+  Compass,
+  Crown,
+  FileUp,
+  History,
+  Library,
+  Shield,
+  Swords,
+  Trophy,
+} from 'lucide-react'
 import { formatModality, formatResultBadge, formatTimeControl, type StudioOverview } from '../domain/catalog'
 import type { Study } from '../domain/chess'
 import { describeError, desktop, desktopAvailable, type DashboardSnapshotView, type PlatformInfo, type Settings, type Workspace } from '../infrastructure/desktop'
 import type { View } from './Sidebar'
-
-function executableBasename(path: string): string {
-  const parts = path.split(/[\\/]/)
-  return parts.at(-1) || path
-}
 
 export function OverviewView({
   active,
@@ -16,11 +26,10 @@ export function OverviewView({
   study,
   cursor,
   saved,
-  settings,
-  platformInfo = null,
   onNavigate,
   onOpenNotation,
   onOpenGame,
+  onReviewGame,
 }: {
   active: boolean
   revision: number
@@ -32,6 +41,7 @@ export function OverviewView({
   onNavigate: (view: View) => void
   onOpenNotation: () => void
   onOpenGame: (pgn: string) => void
+  onReviewGame?: (gameId: number) => void
 }) {
   const [overview, setOverview] = useState<StudioOverview | null>(null)
   const [snapshot, setSnapshot] = useState<DashboardSnapshotView | null>(null)
@@ -75,49 +85,22 @@ export function OverviewView({
     ? `${study.white || 'Brancas'} × ${study.black || 'Pretas'}`
     : study.moves.length > 0
       ? `Sessão aberta (${study.moves.length} ${study.moves.length === 1 ? 'meio-lance' : 'meios-lances'})`
-      : 'Posição inicial'
+      : 'Tabuleiro livre pronto para jogar'
 
   return (
     <div className="overview-layout">
       {error && <p className="feedback error" role="alert">{error}</p>}
-      <section className="panel" aria-label="Academia Profissional ChessForge">
-        <header className="panel-heading">
-          <div className="panel-title">
-            <span className="panel-symbol"><GraduationCap size={19} /></span>
-            <div>
-              <h2>Academia ChessForge · Módulos prioritários</h2>
-              <p>Evolua do nível Básico ao Competitivo/Especialista com verificação real de domínio e retenção FSRS-5.</p>
-            </div>
-          </div>
-          <button type="button" className="control subtle compact" onClick={() => onNavigate('library')}>
-            <Library size={15} /> Diagnóstico & Biblioteca
-          </button>
-        </header>
-        <div className="panel-body edu-overview-shortcuts">
-          <button type="button" className="edu-shortcut-card" onClick={() => onNavigate('tactics')}>
-            <Swords size={18} />
-            <div><strong>Táticas</strong><small>Cursos, laboratório e cálculo</small></div>
-          </button>
-          <button type="button" className="edu-shortcut-card" onClick={() => onNavigate('openings')}>
-            <BookOpen size={18} />
-            <div><strong>Aberturas</strong><small>Cursos, explorador ECO e repertório</small></div>
-          </button>
-          <button type="button" className="edu-shortcut-card" onClick={() => onNavigate('endgames')}>
-            <Crown size={18} />
-            <div><strong>Finais</strong><small>Técnica, laboratório e Syzygy local</small></div>
-          </button>
-          <button type="button" className="edu-shortcut-card" onClick={() => onNavigate('tournaments')}>
-            <Trophy size={18} />
-            <div><strong>Campeonatos</strong><small>Planos de torneio e adversários</small></div>
-          </button>
-        </div>
-      </section>
-      <div className="overview-cards">
-        <section className="panel">
+
+      {/* Linha principal orientada à ação: Continuar + Próximo passo recomendado */}
+      <div className="overview-hero-grid">
+        <section className="panel" aria-label="Continuar de onde parou">
           <header className="panel-heading">
             <div className="panel-title">
               <span className="panel-symbol"><ChartNoAxesCombined size={19} /></span>
-              <div><h2>Estudo salvo</h2><p>Mesa de análise local</p></div>
+              <div>
+                <h2>Continuar de onde parou</h2>
+                <p>Seu tabuleiro e estudos recentes</p>
+              </div>
             </div>
           </header>
           <div className="panel-body overview-card-body">
@@ -125,140 +108,172 @@ export function OverviewView({
               <strong>{activeTitle}</strong>
               <p className="muted">
                 {saved
-                  ? `Sessão salva no computador após o meio-lance ${saved.cursor}.`
+                  ? `Estudo salvo após o meio-lance ${saved.cursor}.`
                   : desktopAvailable
-                    ? `Nenhum estudo salvo ainda. Posição atual no meio-lance ${cursor}.`
-                    : 'A prévia do navegador mantém a sessão aberta até fechar ou recarregar a página.'}
+                    ? `Posição atual no meio-lance ${cursor}. Stockfish 19 pronto para analisar.`
+                    : 'Mova peças livremente, importe um PGN ou explore as academias.'}
               </p>
             </div>
             <div className="row wrap">
               <button type="button" className="control accent" onClick={() => onNavigate('analysis')}>
-                Abrir análise <ArrowRight size={15} />
+                Continuar análise <ArrowRight size={15} />
               </button>
-              <button type="button" className="control" onClick={onOpenNotation}>
-                <FileUp size={15} /> PGN / FEN
-              </button>
-            </div>
-          </div>
-        </section>
-
-        <section className="panel">
-          <header className="panel-heading">
-            <div className="panel-title">
-              <span className="panel-symbol"><Database size={19} /></span>
-              <div><h2>Banco de partidas</h2><p>Armazenamento SQLite offline</p></div>
-            </div>
-          </header>
-          <div className="panel-body overview-card-body">
-            {desktopAvailable ? (
-              <dl className="overview-stats">
-                <div><dt>Total</dt><dd>{overview ? overview.totalGames.toLocaleString('pt-BR') : '—'}</dd></div>
-                <div><dt>PGN</dt><dd>{overview ? overview.localPgnGames.toLocaleString('pt-BR') : '—'}</dd></div>
-                <div><dt>Chess.com</dt><dd>{overview ? overview.chesscomGames.toLocaleString('pt-BR') : '—'}</dd></div>
-                <div><dt>Lichess</dt><dd>{overview ? overview.lichessGames.toLocaleString('pt-BR') : '—'}</dd></div>
-              </dl>
-            ) : (
-              <p className="muted">Importação em lotes, deduplicação e sincronização ficam disponíveis no aplicativo Windows.</p>
-            )}
-            <div className="row wrap">
-              <button type="button" className="control" onClick={() => onNavigate('catalog')}>
-                <Database size={15} /> Abrir banco
-              </button>
-              <button type="button" className="control subtle" onClick={() => onNavigate('integrations')}>
-                <CloudDownload size={15} /> Sincronizar
+              <button type="button" className="control subtle" onClick={onOpenNotation}>
+                <FileUp size={15} /> Importar PGN / FEN
               </button>
             </div>
           </div>
         </section>
 
-        <section className="panel">
+        <section className="panel" aria-label="Treinamento recomendado e revisões">
           <header className="panel-heading">
             <div className="panel-title">
-              <span className="panel-symbol"><Cpu size={19} /></span>
-              <div><h2>Engine Stockfish</h2><p>Análise local via UCI</p></div>
-            </div>
-          </header>
-          <div className="panel-body overview-card-body">
-            <div className="overview-summary">
-              <strong>
-                {settings.enginePath || platformInfo?.embeddedEngineAvailable
-                  ? 'Stockfish 19 pronto'
-                  : 'Não configurada'}
-              </strong>
-              <p className="muted">
-                {settings.enginePath
-                  ? `Executável ativo: ${executableBasename(settings.enginePath)}`
-                  : platformInfo?.embeddedEngineAvailable
-                    ? 'Stockfish 19 embutido pronto para uso imediato sem downloads externos.'
-                    : desktopAvailable
-                      ? 'Selecione um executável oficial do Stockfish em Configurações.'
-                      : 'A execução local do Stockfish 19 está integrada ao aplicativo Windows e Android.'}
-              </p>
-            </div>
-            <div className="row wrap">
-              <button type="button" className="control" onClick={() => onNavigate('settings')}>
-                <Settings2 size={15} /> Ajustes e diagnóstico
-              </button>
-            </div>
-          </div>
-        </section>
-
-        <section className="panel" aria-label="Desempenho, revisões e evolução">
-          <header className="panel-heading">
-            <div className="panel-title">
-              <span className="panel-symbol"><Trophy size={19} /></span>
+              <span className="panel-symbol"><Compass size={19} /></span>
               <div>
-                <h2>Evolução e recomendações</h2>
-                <p>{snapshot?.activeProfileName ? `Perfil: ${snapshot.activeProfileName}` : 'Indicadores reais do banco local'}</p>
+                <h2>Treinamento recomendado</h2>
+                <p>{snapshot?.activeProfileName ? `Perfil: ${snapshot.activeProfileName}` : 'Plano diário e revisões pendentes'}</p>
               </div>
             </div>
           </header>
           <div className="panel-body overview-card-body">
             <dl className="overview-stats">
+              <div><dt>Revisões pendentes</dt><dd>{snapshot ? snapshot.dueReviewsTotal : '—'}</dd></div>
               <div><dt>Precisão média</dt><dd>{snapshot?.avgAccuracyPct != null ? `${snapshot.avgAccuracyPct}%` : '—'}</dd></div>
-              <div><dt>Revisões FSRS-5</dt><dd>{snapshot ? snapshot.dueReviewsTotal : '—'}</dd></div>
               <div><dt>Livros prontos</dt><dd>{snapshot ? snapshot.booksInstalled : 13}</dd></div>
               <div><dt>Campeonatos</dt><dd>{snapshot ? snapshot.tournamentsCount : 0}</dd></div>
             </dl>
-            {snapshot && snapshot.personalGamesCount > 0 ? (
-              <p className="muted">
-                Partidas próprias: <strong>{snapshot.personalGamesCount}</strong> ({snapshot.wins}V / {snapshot.draws}E / {snapshot.losses}D)
-                {snapshot.ratings.length > 0 && ` · Ratings: ${snapshot.ratings.slice(0, 3).map((r) => `${r.platform} ${formatModality(r.modality)} ${r.latestRating}`).join(', ')}`}
-                {snapshot.topOpenings.length > 0 && ` · Top abertura: ${snapshot.topOpenings[0].eco} ${snapshot.topOpenings[0].name}`}.
-              </p>
-            ) : (
-              <p className="muted">
-                {snapshot?.recommendedAction ?? 'Conecte sua conta Chess.com/Lichess em Integrações ou comece imediatamente pelas Academias e Livros offline.'}
-              </p>
-            )}
+            <p className="muted">
+              {snapshot?.recommendedAction
+                ?? 'Comece com uma sessão rápida de táticas, continue um livro interativo ou importe suas partidas do Chess.com e Lichess.'}
+            </p>
             <div className="row wrap">
               <button type="button" className="control accent" onClick={() => onNavigate('coach')}>
-                Treinador pessoal <ArrowRight size={15} />
+                Abrir Treinador pessoal <ArrowRight size={15} />
               </button>
-              <button type="button" className="control" onClick={() => onNavigate('books')}>
-                <BookOpen size={15} /> Livros interativos
+              <button type="button" className="control subtle" onClick={() => onNavigate('reviews')}>
+                <Activity size={15} /> Revisões
               </button>
             </div>
           </div>
         </section>
       </div>
 
+      {/* Atalhos rápidos de treino e estudo */}
+      <section className="panel" aria-label="Treinar e estudar agora">
+        <header className="panel-heading">
+          <div className="panel-title">
+            <span className="panel-symbol"><Swords size={19} /></span>
+            <div>
+              <h2>Treinar e estudar agora</h2>
+              <p>Escolha o tema que deseja praticar hoje</p>
+            </div>
+          </div>
+          <button type="button" className="control subtle compact" onClick={() => onNavigate('library')}>
+            <Library size={15} /> Biblioteca histórica
+          </button>
+        </header>
+        <div className="panel-body edu-overview-shortcuts">
+          <button type="button" className="edu-shortcut-card" onClick={() => onNavigate('tactics')}>
+            <Swords size={18} />
+            <div><strong>Táticas</strong><small>Temas, velocidade, cálculo e seus erros</small></div>
+          </button>
+          <button type="button" className="edu-shortcut-card" onClick={() => onNavigate('openings')}>
+            <BookOpen size={18} />
+            <div><strong>Aberturas</strong><small>Aprender, meu repertório e prática</small></div>
+          </button>
+          <button type="button" className="edu-shortcut-card" onClick={() => onNavigate('middlegame')}>
+            <Shield size={18} />
+            <div><strong>Meio-jogo</strong><small>Estratégia, cálculo e partidas modelo</small></div>
+          </button>
+          <button type="button" className="edu-shortcut-card" onClick={() => onNavigate('endgames')}>
+            <Crown size={18} />
+            <div><strong>Finais</strong><small>Finais essenciais e prática orientada</small></div>
+          </button>
+          <button type="button" className="edu-shortcut-card" onClick={() => onNavigate('books')}>
+            <BookMarked size={18} />
+            <div><strong>Livros</strong><small>Leitura acompanhada e exercícios</small></div>
+          </button>
+          <button type="button" className="edu-shortcut-card" onClick={() => onNavigate('tournaments')}>
+            <Trophy size={18} />
+            <div><strong>Campeonatos</strong><small>Plano competitivo e preparação</small></div>
+          </button>
+        </div>
+      </section>
+
+      {/* Evolução resumida */}
+      <section className="panel" aria-label="Evolução resumida">
+        <header className="panel-heading">
+          <div className="panel-title">
+            <span className="panel-symbol"><Trophy size={19} /></span>
+            <div>
+              <h2>Sua evolução</h2>
+              <p>Resumo das suas partidas pessoais e desempenho</p>
+            </div>
+          </div>
+          <div className="row wrap">
+            <button type="button" className="control subtle compact" onClick={() => onNavigate('catalog')}>
+              Minhas partidas
+            </button>
+            <button type="button" className="control subtle compact" onClick={() => onNavigate('integrations')}>
+              <CloudDownload size={14} /> Conectar contas
+            </button>
+          </div>
+        </header>
+        <div className="panel-body overview-card-body">
+          {snapshot && snapshot.personalGamesCount > 0 ? (
+            <>
+              <dl className="overview-stats">
+                <div><dt>Suas partidas</dt><dd>{snapshot.personalGamesCount.toLocaleString('pt-BR')}</dd></div>
+                <div><dt>Vitórias</dt><dd>{snapshot.wins.toLocaleString('pt-BR')}</dd></div>
+                <div><dt>Empates</dt><dd>{snapshot.draws.toLocaleString('pt-BR')}</dd></div>
+                <div><dt>Derrotas</dt><dd>{snapshot.losses.toLocaleString('pt-BR')}</dd></div>
+              </dl>
+              <p className="muted">
+                {snapshot.ratings.length > 0 && `Ratings recentes: ${snapshot.ratings.slice(0, 3).map((r) => `${r.platform} ${formatModality(r.modality)} ${r.latestRating}`).join(' · ')}`}
+                {snapshot.topOpenings.length > 0 && ` · Abertura mais jogada: ${snapshot.topOpenings[0].eco} ${snapshot.topOpenings[0].name}`}
+              </p>
+            </>
+          ) : overview && overview.totalGames > 0 ? (
+            <dl className="overview-stats">
+              <div><dt>Partidas salvas</dt><dd>{overview.totalGames.toLocaleString('pt-BR')}</dd></div>
+              <div><dt>PGN local</dt><dd>{overview.localPgnGames.toLocaleString('pt-BR')}</dd></div>
+              <div><dt>Chess.com</dt><dd>{overview.chesscomGames.toLocaleString('pt-BR')}</dd></div>
+              <div><dt>Lichess</dt><dd>{overview.lichessGames.toLocaleString('pt-BR')}</dd></div>
+            </dl>
+          ) : (
+            <div className="overview-empty">
+              <p className="muted">
+                Primeiro acesso? Conecte sua conta do Chess.com ou Lichess (opcional) para importar suas partidas e receber diagnósticos personalizados, ou comece agora mesmo pelas academias e livros offline.
+              </p>
+              <div className="row wrap">
+                <button type="button" className="control accent compact" onClick={() => onNavigate('integrations')}>
+                  <CloudDownload size={15} /> Conectar Chess.com / Lichess
+                </button>
+                <button type="button" className="control compact" onClick={() => onNavigate('tactics')}>
+                  <Swords size={15} /> Começar treino de táticas
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
       {desktopAvailable && (
         <section className="panel">
           <header className="panel-heading">
             <div className="panel-title">
               <span className="panel-symbol"><History size={19} /></span>
-              <div><h2>Partidas recentes no banco</h2><p>Retome qualquer partida importada ou sincronizada em um clique.</p></div>
+              <div><h2>Partidas recentes no banco</h2><p>Abra no tabuleiro ou inicie a revisão lance a lance em um clique.</p></div>
             </div>
             <button type="button" className="control subtle" onClick={() => onNavigate('catalog')}>
               Ver todas <ArrowRight size={15} />
             </button>
           </header>
           {!overview ? (
-            <p className="panel-body muted">Carregando resumo local…</p>
+            <p className="panel-body muted">Carregando suas partidas recentes…</p>
           ) : overview.recentGames.length === 0 ? (
             <div className="panel-body overview-empty">
-              <p className="muted">Seu catálogo local ainda está vazio. Importe um arquivo PGN ou sincronize suas partidas do Chess.com e Lichess.</p>
+              <p className="muted">Nenhuma partida salva ainda. Importe um arquivo PGN ou sincronize suas partidas públicas do Chess.com e Lichess.</p>
               <div className="row wrap">
                 <button type="button" className="control accent" onClick={() => onNavigate('catalog')}><FileUp size={15} /> Importar PGN</button>
                 <button type="button" className="control" onClick={() => onNavigate('integrations')}><CloudDownload size={15} /> Sincronizar conta</button>
@@ -274,7 +289,7 @@ export function OverviewView({
                     <th scope="col">Data</th>
                     <th scope="col">Resultado</th>
                     <th scope="col">Origem</th>
-                    <th scope="col"><span className="visually-hidden">Ação</span></th>
+                    <th scope="col"><span className="visually-hidden">Ações</span></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -312,15 +327,27 @@ export function OverviewView({
                           </div>
                         </td>
                         <td>
-                          <button
-                            type="button"
-                            className="control compact"
-                            disabled={openingId !== null}
-                            aria-label={`Abrir ${game.white || 'Brancas'} × ${game.black || 'Pretas'}`}
-                            onClick={() => openRecent(game.id)}
-                          >
-                            {openingId === game.id ? 'Abrindo…' : 'Abrir'} <ArrowRight size={14} />
-                          </button>
+                          <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
+                            {onReviewGame && (
+                              <button
+                                type="button"
+                                className="control subtle compact"
+                                aria-label={`Revisar ${game.white || 'Brancas'} × ${game.black || 'Pretas'}`}
+                                onClick={() => onReviewGame(game.id)}
+                              >
+                                Revisar
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              className="control compact"
+                              disabled={openingId !== null}
+                              aria-label={`Abrir ${game.white || 'Brancas'} × ${game.black || 'Pretas'}`}
+                              onClick={() => openRecent(game.id)}
+                            >
+                              {openingId === game.id ? 'Abrindo…' : 'Abrir'} <ArrowRight size={14} />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     )

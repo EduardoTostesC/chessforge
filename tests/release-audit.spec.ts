@@ -24,7 +24,7 @@ test('Auditoria 1.0.0-rc.1: acessibilidade, consistência visual (escuro/claro),
     'Biblioteca',
     'Campeonatos',
     'Análise',
-    'Banco de partidas',
+    'Minhas partidas',
     'Treinador pessoal',
     'Revisões',
     'Integrações',
@@ -60,24 +60,46 @@ test('Auditoria 1.0.0-rc.1: acessibilidade, consistência visual (escuro/claro),
     expect(overflow, `Overflow horizontal em ${label}`).toBeLessThanOrEqual(4)
   }
 
-  // 2) Alternância de tema Claro / Escuro + consistência visual
+  // 2) Alternância de tema Claro / Escuro + categorias em Configurações
   await page.getByRole('button', { name: 'Claro', exact: true }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   await page.getByRole('button', { name: 'Escuro', exact: true }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await page.getByRole('tab', { name: /Análise e Stockfish/ }).click()
+  await expect(page.getByRole('heading', { name: 'Stockfish 19' })).toBeVisible()
+  await page.getByRole('tab', { name: /Treinamento e linguagem/ }).click()
+  await expect(page.getByText(/Terminologia e classificação/)).toBeVisible()
+  await page.getByRole('tab', { name: /Sobre e diagnóstico/ }).click()
+  await expect(page.getByRole('button', { name: /Exportar diagnóstico técnico/ })).toBeVisible()
 
-  // 3) Verifica uso offline: dispara evento `offline` e confirma continuidade sem erro
+  // 3) Verifica uso offline + Modo de concentração na Análise
   await page.evaluate(() => window.dispatchEvent(new Event('offline')))
   await page.getByRole('button', { name: 'Análise', exact: true }).click()
   await expect(page.locator('.board')).toBeVisible()
+  await page.getByRole('button', { name: 'Modo de concentração' }).click()
+  await expect(page.locator('.app')).toHaveClass(/focus-mode/)
+  await page.getByRole('button', { name: 'Sair do modo de concentração' }).click()
 
-  // 4) Verifica viewport mobile (390x844) sem quebra estrutural
+  // 4) Verifica matriz de resoluções Windows (1280×720, 1366×768, 1920×1080) e Android (360×800, 390×844, 412×915, 844×390)
+  for (const vp of [
+    { width: 1280, height: 720 },
+    { width: 1366, height: 768 },
+    { width: 1920, height: 1080 },
+    { width: 360, height: 800 },
+    { width: 390, height: 844 },
+    { width: 412, height: 915 },
+    { width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize(vp)
+    const vpOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    )
+    expect(vpOverflow, `Overflow horizontal em ${vp.width}×${vp.height}`).toBeLessThanOrEqual(4)
+  }
+
+  // Confirma navegação inferior mobile categorizada no smartphone
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(page.getByRole('navigation', { name: 'Navegação inferior mobile' })).toBeVisible()
-  const mobileOverflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - window.innerWidth,
-  )
-  expect(mobileOverflow).toBeLessThanOrEqual(4)
 
   // 5) Zero erros de console e zero exceções não tratadas
   expect(consoleErrors).toEqual([])

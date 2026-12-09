@@ -175,6 +175,7 @@ test('Backup Portátil (cf-backup-v1): exportação criptografada, prévia SHA-2
 
   await page.goto('/')
   await page.getByRole('button', { name: 'Configurações', exact: true }).click()
+  await page.getByRole('tab', { name: /Backup e transferência/ }).click()
   await expect(page.getByRole('heading', { name: /Backup Portátil e Intercâmbio/ })).toBeVisible()
 
   // 1) Exportação criptografada: valida senhas divergentes e depois exporta com sucesso

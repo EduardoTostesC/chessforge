@@ -55,7 +55,8 @@ test('Endgame Academy mantém responsividade Android (390×844) e funcionamento 
   await page.goto('/')
   await context.setOffline(true)
 
-  await page.getByRole('button', { name: 'Finais', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Navegação inferior mobile' }).getByRole('button', { name: 'Mais' }).click()
+  await page.getByRole('dialog', { name: 'Mais módulos do ChessForge' }).getByRole('button', { name: /Finais/ }).click()
   await expect(page.getByRole('heading', { name: 'ChessForge Endgame Academy' })).toBeVisible()
 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)

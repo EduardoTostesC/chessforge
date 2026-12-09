@@ -301,7 +301,7 @@ test('ChessForge Academy (Cálculo sem mover peças, Gerador 7 critérios, Guias
 
   // 1) Abre Táticas -> Laboratório e testa Cálculo sem mover peças com alternativa equivalente
   await page.getByRole('button', { name: 'Táticas', exact: true }).click()
-  await page.getByRole('tab', { name: /Laboratório de Tática/ }).click()
+  await page.getByRole('tab', { name: /Laboratório e base aberta/ }).click()
   await expect(page.getByText('Exercícios offline')).toBeVisible()
   await expect(page.getByText('134', { exact: true })).toBeVisible()
   await expect(page.getByText('Laboratório de Cálculo sem mover peças:')).toBeVisible()

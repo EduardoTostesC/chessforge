@@ -46,7 +46,7 @@ test('exporta PGN e navega pela visão geral e pela aparência', async ({ page }
   expect((await exportEvent).suggestedFilename()).toBe('chessforge-partida.pgn')
   await page.getByRole('button', { name: 'Fechar' }).click()
   await page.getByRole('button', { name: 'Visão geral', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Estudo salvo' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Continuar de onde parou' })).toBeVisible()
   await page.getByRole('button', { name: 'Configurações', exact: true }).click()
   await page.getByRole('button', { name: 'Claro', exact: true }).click()
   await expect(page.locator('.app')).toHaveAttribute('data-theme', 'light')

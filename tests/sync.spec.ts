@@ -72,7 +72,7 @@ test('valida o PGN recebido no worker, exibe sua origem e permite cancelar uma n
   await page.getByLabel('Nome de usuário', { exact: true }).fill('  alice  ')
   await page.getByRole('button', { name: 'Sincronizar partidas' }).click()
   await expect(page.getByText('Sincronização concluída.')).toBeVisible()
-  await page.getByRole('button', { name: 'Banco de partidas', exact: true }).last().click()
+  await page.getByRole('button', { name: 'Minhas partidas', exact: true }).last().click()
   await expect(page.getByRole('cell', { name: 'Lichess' })).toBeVisible()
   await page.getByRole('button', { name: 'Integrações', exact: true }).click()
   await page.getByRole('button', { name: 'Sincronizar partidas' }).click()

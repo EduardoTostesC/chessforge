@@ -188,7 +188,7 @@ test('dashboard Player Intelligence exibe cobertura, aviso de ratings, prioridad
 
   await page.goto('/')
   await page.getByRole('button', { name: 'Treinador pessoal', exact: true }).click()
-  await page.getByRole('tab', { name: /Player Intelligence/ }).click()
+  await page.getByRole('tab', { name: /Diagnóstico do jogador/ }).click()
 
   await expect(page.getByText('Cobertura: 48/60 partidas (80%)')).toBeVisible()
   await expect(page.getByText(/não serem equivalentes/)).toBeVisible()

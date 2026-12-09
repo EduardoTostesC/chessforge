@@ -55,7 +55,8 @@ test('Opening Academy mantém responsividade mobile Android (390×844) sem overf
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
-  await page.getByRole('button', { name: 'Aberturas', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Navegação inferior mobile' }).getByRole('button', { name: 'Mais' }).click()
+  await page.getByRole('dialog', { name: 'Mais módulos do ChessForge' }).getByRole('button', { name: /Aberturas/ }).click()
   await expect(page.getByRole('heading', { name: 'ChessForge Opening Academy' })).toBeVisible()
 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)

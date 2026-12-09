@@ -51,7 +51,7 @@ test('importa vários PGNs pelo worker, exibe metadados, exclui partida e atuali
     })
   })
   await page.goto('/')
-  await page.getByRole('button', { name: 'Banco de partidas' }).click()
+  await page.getByRole('button', { name: 'Minhas partidas' }).click()
   const pgn = '[White "Álvaro"]\n[Black "Beatriz"]\n[WhiteElo "1810"]\n[ECO "C20"]\n[TimeControl "600+0"]\n\n1. e4 e5 1-0\n\n1. e5 *\n\n[White "Carla"]\n[Black "Diego"]\n\n1. d4 d5 1/2-1/2'
   await page.getByLabel('Selecionar PGN').setInputFiles({ name: 'partidas.pgn', mimeType: 'application/x-chess-pgn', buffer: Buffer.from(pgn) })
   await expect(page.getByText('Importação concluída.')).toBeVisible()
@@ -72,7 +72,7 @@ test('importa vários PGNs pelo worker, exibe metadados, exclui partida e atuali
   await expect(page.locator('.overview-layout').getByText('Álvaro')).toBeVisible()
 
   // Abre pelo catálogo e verifica tabuleiro.
-  await page.getByRole('button', { name: 'Banco de partidas', exact: true }).first().click()
+  await page.getByRole('button', { name: 'Minhas partidas', exact: true }).first().click()
   await page.getByRole('button', { name: 'Abrir Álvaro × Beatriz' }).click()
   await expect(page.getByRole('heading', { name: 'Análise', exact: true })).toBeVisible()
   await expect(page.getByText('Álvaro × Beatriz')).toBeVisible()

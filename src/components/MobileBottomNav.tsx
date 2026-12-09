@@ -18,25 +18,52 @@ import {
 } from 'lucide-react'
 import type { View } from './Sidebar'
 
-const PRIMARY_TABS: { key: View; label: string; Icon: typeof LayoutDashboard }[] = [
-  { key: 'overview', label: 'Início', Icon: LayoutDashboard },
-  { key: 'tactics', label: 'Táticas', Icon: Swords },
-  { key: 'openings', label: 'Aberturas', Icon: BookOpen },
-  { key: 'endgames', label: 'Finais', Icon: Crown },
+type MobileDestination = {
+  key: View
+  label: string
+  description: string
+  Icon: typeof LayoutDashboard
+}
+
+const SHEET_SECTIONS: { title: string; items: MobileDestination[] }[] = [
+  {
+    title: 'Treinar',
+    items: [
+      { key: 'tactics', label: 'Táticas', description: 'Trilhas, cálculo e seus erros', Icon: Swords },
+      { key: 'openings', label: 'Aberturas', description: 'Cursos, repertório e explorador', Icon: BookOpen },
+      { key: 'middlegame', label: 'Meio-jogo', description: 'Estratégia, cálculo e partidas modelo', Icon: Shield },
+      { key: 'endgames', label: 'Finais', description: 'Técnica essencial, prática e tablebases', Icon: Crown },
+    ],
+  },
+  {
+    title: 'Analisar e Partidas',
+    items: [
+      { key: 'analysis', label: 'Análise', description: 'Tabuleiro livre com Stockfish 19', Icon: ChartNoAxesCombined },
+      { key: 'catalog', label: 'Minhas partidas', description: 'Partidas importadas e busca rápida', Icon: Database },
+      { key: 'reviews', label: 'Revisões', description: 'Revisão de partidas e revisão espaçada', Icon: Activity },
+    ],
+  },
+  {
+    title: 'Estudar e Evoluir',
+    items: [
+      { key: 'books', label: 'Livros', description: 'Livros interativos, leitura e exercícios', Icon: BookMarked },
+      { key: 'library', label: 'Biblioteca', description: 'Partidas históricas, estudos e PDFs locais', Icon: Library },
+      { key: 'coach', label: 'Treinador pessoal', description: 'Plano diário e diagnóstico do jogador', Icon: Compass },
+      { key: 'tournaments', label: 'Campeonatos', description: 'Preparação competitiva e adversários', Icon: Trophy },
+    ],
+  },
+  {
+    title: 'Preferências',
+    items: [
+      { key: 'integrations', label: 'Integrações', description: 'Conectar Chess.com e Lichess', Icon: CloudDownload },
+      { key: 'settings', label: 'Configurações', description: 'Aparência, engine, backup e diagnóstico', Icon: Settings2 },
+    ],
+  },
 ]
 
-const MORE_ITEMS: { key: View; label: string; description: string; Icon: typeof Activity }[] = [
-  { key: 'books', label: 'Livros', description: 'Livros interativos, leitura acompanhada, curso, treino e revisão', Icon: BookMarked },
-  { key: 'tournaments', label: 'Campeonatos', description: 'Cursos competitivos, torneios, adversários e relatórios', Icon: Trophy },
-  { key: 'middlegame', label: 'Meio-jogo', description: 'Estratégia, estruturas de peões, ataque e defesa', Icon: Shield },
-  { key: 'library', label: 'Biblioteca', description: 'Partidas históricas de GMs, coleções, estudos e pacotes', Icon: Library },
-  { key: 'analysis', label: 'Análise', description: 'Tabuleiro de estudo, Stockfish e avaliação', Icon: ChartNoAxesCombined },
-  { key: 'catalog', label: 'Banco de partidas', description: 'Catálogo local e busca FTS5/posicional', Icon: Database },
-  { key: 'coach', label: 'Treinador pessoal', description: 'Plano adaptativo e Player Intelligence', Icon: Compass },
-  { key: 'reviews', label: 'Revisões', description: 'Revisão lance a lance, fila e retenção FSRS-5', Icon: Activity },
-  { key: 'integrations', label: 'Integrações', description: 'Sincronização Chess.com e Lichess', Icon: CloudDownload },
-  { key: 'settings', label: 'Configurações', description: 'Tema, engine, backups e privacidade', Icon: Settings2 },
-]
+const TRAIN_VIEWS: View[] = ['tactics', 'openings', 'middlegame', 'endgames']
+const ANALYZE_VIEWS: View[] = ['analysis', 'catalog', 'reviews']
+const STUDY_VIEWS: View[] = ['books', 'library']
 
 export function MobileBottomNav({
   view,
@@ -49,7 +76,10 @@ export function MobileBottomNav({
   onSelect: (view: View) => void
   onToggleMore: (open: boolean) => void
 }) {
-  const isMoreActive = MORE_ITEMS.some((item) => item.key === view)
+  const isTrainActive = TRAIN_VIEWS.includes(view)
+  const isAnalyzeActive = ANALYZE_VIEWS.includes(view)
+  const isStudyActive = STUDY_VIEWS.includes(view)
+  const isMoreActive = !isTrainActive && !isAnalyzeActive && !isStudyActive && view !== 'overview'
 
   return (
     <>
@@ -67,7 +97,7 @@ export function MobileBottomNav({
             onClick={(event) => event.stopPropagation()}
           >
             <header className="mobile-sheet-header">
-              <h2>Mais módulos</h2>
+              <h2>Explorar módulos</h2>
               <button
                 type="button"
                 className="icon-button"
@@ -77,23 +107,30 @@ export function MobileBottomNav({
                 <X size={18} />
               </button>
             </header>
-            <div className="mobile-sheet-grid">
-              {MORE_ITEMS.map(({ key, label, description, Icon }) => (
-                <button
-                  key={key}
-                  type="button"
-                  className={view === key ? 'mobile-sheet-item active' : 'mobile-sheet-item'}
-                  onClick={() => {
-                    onToggleMore(false)
-                    onSelect(key)
-                  }}
-                >
-                  <Icon size={20} />
-                  <div>
-                    <strong>{label}</strong>
-                    <small>{description}</small>
+            <div className="mobile-sheet-sections">
+              {SHEET_SECTIONS.map((section) => (
+                <div key={section.title} className="mobile-sheet-section">
+                  <p className="mobile-sheet-section-title">{section.title}</p>
+                  <div className="mobile-sheet-grid">
+                    {section.items.map(({ key, label, description, Icon }) => (
+                      <button
+                        key={key}
+                        type="button"
+                        className={view === key ? 'mobile-sheet-item active' : 'mobile-sheet-item'}
+                        onClick={() => {
+                          onToggleMore(false)
+                          onSelect(key)
+                        }}
+                      >
+                        <Icon size={20} />
+                        <div>
+                          <strong>{label}</strong>
+                          <small>{description}</small>
+                        </div>
+                      </button>
+                    ))}
                   </div>
-                </button>
+                </div>
               ))}
             </div>
           </section>
@@ -101,25 +138,63 @@ export function MobileBottomNav({
       )}
 
       <nav className="mobile-bottom-nav" aria-label="Navegação inferior mobile">
-        {PRIMARY_TABS.map(({ key, label, Icon }) => (
-          <button
-            key={key}
-            type="button"
-            className={view === key ? 'mobile-nav-item active' : 'mobile-nav-item'}
-            aria-current={view === key ? 'page' : undefined}
-            onClick={() => {
-              onToggleMore(false)
-              onSelect(key)
-            }}
-          >
-            <Icon size={20} />
-            <span>{label}</span>
-          </button>
-        ))}
+        <button
+          type="button"
+          className={view === 'overview' && !moreOpen ? 'mobile-nav-item active' : 'mobile-nav-item'}
+          aria-current={view === 'overview' ? 'page' : undefined}
+          onClick={() => {
+            onToggleMore(false)
+            onSelect('overview')
+          }}
+        >
+          <LayoutDashboard size={20} />
+          <span>Início</span>
+        </button>
+
+        <button
+          type="button"
+          className={isTrainActive && !moreOpen ? 'mobile-nav-item active' : 'mobile-nav-item'}
+          aria-current={isTrainActive ? 'page' : undefined}
+          onClick={() => {
+            onToggleMore(false)
+            onSelect(isTrainActive ? view : 'tactics')
+          }}
+        >
+          <Swords size={20} />
+          <span>Treinar</span>
+        </button>
+
+        <button
+          type="button"
+          className={isAnalyzeActive && !moreOpen ? 'mobile-nav-item active' : 'mobile-nav-item'}
+          aria-current={isAnalyzeActive ? 'page' : undefined}
+          onClick={() => {
+            onToggleMore(false)
+            onSelect(isAnalyzeActive ? view : 'analysis')
+          }}
+        >
+          <ChartNoAxesCombined size={20} />
+          <span>Analisar</span>
+        </button>
+
+        <button
+          type="button"
+          className={isStudyActive && !moreOpen ? 'mobile-nav-item active' : 'mobile-nav-item'}
+          aria-current={isStudyActive ? 'page' : undefined}
+          onClick={() => {
+            onToggleMore(false)
+            onSelect(isStudyActive ? view : 'books')
+          }}
+        >
+          <BookMarked size={20} />
+          <span>Estudar</span>
+        </button>
+
         <button
           type="button"
           className={moreOpen || isMoreActive ? 'mobile-nav-item active' : 'mobile-nav-item'}
           aria-expanded={moreOpen}
+          aria-haspopup="dialog"
           onClick={() => onToggleMore(!moreOpen)}
         >
           <MoreHorizontal size={20} />

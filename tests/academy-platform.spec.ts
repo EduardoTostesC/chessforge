@@ -16,7 +16,7 @@ test('Plataforma Educacional ChessForge: 13 módulos obrigatórios, leitura nunc
     'Biblioteca',
     'Campeonatos',
     'Análise',
-    'Banco de partidas',
+    'Minhas partidas',
     'Treinador pessoal',
     'Revisões',
     'Integrações',
@@ -30,7 +30,7 @@ test('Plataforma Educacional ChessForge: 13 módulos obrigatórios, leitura nunc
   // 2) Abre Táticas -> Currículo de Táticas, filtra níveis sem bloqueio e abre uma lição
   await nav.getByRole('button', { name: 'Táticas', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Táticas', exact: true })).toBeVisible()
-  await page.getByRole('tab', { name: 'Currículo de Táticas', exact: true }).click()
+  await page.getByRole('tab', { name: 'Aprender por lições', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Básico', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Competitivo', exact: true })).toBeVisible()
 
@@ -68,6 +68,6 @@ test('Plataforma Educacional ChessForge: 13 módulos obrigatórios, leitura nunc
 
   // 7) Confirma Revisões com fila FSRS-5 da Academia
   await nav.getByRole('button', { name: 'Revisões', exact: true }).click()
-  await page.getByRole('tab', { name: /Revisões Espaçadas FSRS-5/ }).click()
+  await page.getByRole('tab', { name: /Revisão espaçada/ }).click()
   await expect(page.getByText(/Revisões espaçadas FSRS-5 \(Lições curriculares\)/)).toBeVisible()
 })
