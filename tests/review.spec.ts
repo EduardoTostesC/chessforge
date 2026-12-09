@@ -271,7 +271,7 @@ test('tela de revisão exibe precisão, gráfico interativo, momentos críticos,
 
   await page.goto('/')
   await page.getByRole('button', { name: 'Revisões', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Fila persistente de análise' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Fila de análise' })).toBeVisible()
 
   // Abre a revisão a partir do item concluído na fila.
   await page.getByRole('button', { name: 'Eduardo × Adversario' }).click()
@@ -287,7 +287,7 @@ test('tela de revisão exibe precisão, gráfico interativo, momentos críticos,
 
   // Clica na alternativa 2... Nc6 para explorar sem alterar a partida.
   await page.locator('.review-alternatives .pv-button').first().click()
-  await expect(page.getByText('Variante explorada')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Modo Exploração de Variante' })).toBeVisible()
 
   // Exporta PGN anotado sem substituir o original.
   const downloadPromise = page.waitForEvent('download')

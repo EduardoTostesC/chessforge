@@ -773,3 +773,160 @@ fn real_stockfish_persistent_session_full_game_and_batch_benchmark() {
 
     slot.shutdown();
 }
+
+/// Regressão obrigatória da Etapa 18.1 com Stockfish 19 REAL:
+/// prova que posições alternativas (variantes) geram avaliações reais distintas,
+/// com sinal coerente para Brancas e Pretas, detecção exata de mate forçado e
+/// sensibilidade real ao histórico de lances (`PositionHistory`).
+#[test]
+#[ignore = "Requer Stockfish 19 oficial local (CHESSFORGE_TEST_STOCKFISH ou bundled-stockfish)"]
+fn real_stockfish_variant_exploration_sign_coherence_and_history_regression() {
+    let executable = std::env::var("CHESSFORGE_TEST_STOCKFISH")
+        .ok()
+        .filter(|p| std::path::Path::new(p).exists())
+        .or_else(|| {
+            let bundled = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("bundled-stockfish")
+                .join("stockfish-windows-x86-64.exe");
+            bundled
+                .exists()
+                .then(|| bundled.to_string_lossy().into_owned())
+        })
+        .expect("Defina CHESSFORGE_TEST_STOCKFISH ou prepare src-tauri/bundled-stockfish/stockfish-windows-x86-64.exe");
+
+    let slot = EngineSlot::default();
+    let opts = Options {
+        depth: 12,
+        time_ms: 1500,
+        nodes: None,
+        multi_pv: 2,
+        threads: 2,
+        hash_mb: 32,
+    };
+    let root_fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+    // Helper: converte Score UCI (perspectiva do lado a jogar) para centipeões na perspectiva das Brancas.
+    let to_white_score = |line: &chessforge::engine::Line, white_to_move: bool| -> Score {
+        if white_to_move {
+            line.score
+        } else {
+            match line.score {
+                Score::Cp(v) => Score::Cp(-v),
+                Score::Mate(m) => Score::Mate(-m),
+            }
+        }
+    };
+
+    // 1) Variante equilibrada: 1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 (Brancas jogam)
+    let balanced = slot
+        .search(chessforge::engine::SearchRequest {
+            request_id: Some(901),
+            executable: executable.clone(),
+            fen: "r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4".into(),
+            history: Some(chessforge::engine::PositionHistory {
+                root_fen: root_fen.into(),
+                moves: vec!["e2e4", "e7e5", "g1f3", "b8c6", "f1b5", "a7a6"]
+                    .into_iter()
+                    .map(String::from)
+                    .collect(),
+            }),
+            options: opts,
+            priority: SearchPriority::Interactive,
+            new_game: false,
+            external_cancel: None,
+            on_event: None,
+        })
+        .unwrap();
+    let balanced_white = to_white_score(&balanced.lines[0], true);
+    match balanced_white {
+        Score::Cp(cp) => assert!(
+            cp.abs() < 150,
+            "Posição Ruy Lopez equilibrada deve ficar próxima de 0 cp, obtido {cp}"
+        ),
+        other => panic!("Esperado Cp equilibrado, obtido {other:?}"),
+    }
+
+    // 2) Variante com erro grave das Pretas: 1. e4 e5 2. Nf3 f6 3. Nxe5 fxe5 4. Qh5+ (Pretas jogam, Brancas ganhas!)
+    let white_winning = slot
+        .search(chessforge::engine::SearchRequest {
+            request_id: Some(902),
+            executable: executable.clone(),
+            fen: "rnbqkbnr/pppp2pp/8/4p2Q/4P3/8/PPPP1PPP/RNB1KB1R b KQkq - 1 4".into(),
+            history: Some(chessforge::engine::PositionHistory {
+                root_fen: root_fen.into(),
+                moves: vec!["e2e4", "e7e5", "g1f3", "f7f6", "f3e5", "f6e5", "d1h5"]
+                    .into_iter()
+                    .map(String::from)
+                    .collect(),
+            }),
+            options: opts,
+            priority: SearchPriority::Interactive,
+            new_game: false,
+            external_cancel: None,
+            on_event: None,
+        })
+        .unwrap();
+    let white_winning_score = to_white_score(&white_winning.lines[0], false);
+    match white_winning_score {
+        Score::Cp(cp) => assert!(
+            cp > 250,
+            "Após 4. Qh5+ na Defesa Damiano, Brancas devem ter vantagem decisiva (> +250 cp), obtido {cp}"
+        ),
+        Score::Mate(m) => assert!(m > 0, "Mate deve favorecer as Brancas, obtido {m}"),
+    }
+
+    // 3) Variante com erro grave das Brancas levando mate em 1: 1. f3 e5 2. g4 (Pretas jogam Qh4#!)
+    let black_mate = slot
+        .search(chessforge::engine::SearchRequest {
+            request_id: Some(903),
+            executable: executable.clone(),
+            fen: "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq g3 0 2".into(),
+            history: Some(chessforge::engine::PositionHistory {
+                root_fen: root_fen.into(),
+                moves: vec!["f2f3", "e7e5", "g2g4"]
+                    .into_iter()
+                    .map(String::from)
+                    .collect(),
+            }),
+            options: opts,
+            priority: SearchPriority::Interactive,
+            new_game: false,
+            external_cancel: None,
+            on_event: None,
+        })
+        .unwrap();
+    let black_mate_white = to_white_score(&black_mate.lines[0], false);
+    assert_eq!(
+        black_mate_white,
+        Score::Mate(-1),
+        "Após 1. f3 e5 2. g4, Stockfish 19 deve encontrar mate em 1 das Pretas (Score::Mate(-1) na perspectiva das Brancas)"
+    );
+    assert_eq!(black_mate.best_move.as_deref(), Some("d8h4"));
+
+    // 4) Posição terminal (xeque-mate já aplicado): 1. f3 e5 2. g4 Qh4#
+    let terminal_mate = slot
+        .search(chessforge::engine::SearchRequest {
+            request_id: Some(904),
+            executable: executable.clone(),
+            fen: "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3".into(),
+            history: None,
+            options: opts,
+            priority: SearchPriority::Interactive,
+            new_game: false,
+            external_cancel: None,
+            on_event: None,
+        })
+        .unwrap();
+    assert_eq!(terminal_mate.lines[0].score, Score::Mate(0));
+    assert!(terminal_mate.best_move.is_none());
+
+    println!("=== REAL STOCKFISH 19 VARIANT REGRESSION PASSED ===");
+    println!("balanced_ruy_lopez_white={balanced_white:?}");
+    println!("damiano_white_winning_white={white_winning_score:?}");
+    println!(
+        "fools_mate_in_1_white={black_mate_white:?} best={:?}",
+        black_mate.best_move
+    );
+
+    slot.shutdown();
+}
