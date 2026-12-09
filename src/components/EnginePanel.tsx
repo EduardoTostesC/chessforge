@@ -77,11 +77,8 @@ export function EnginePanel({
         <div className="panel-title">
           <span className="panel-symbol"><Cpu size={19} /></span>
           <div>
-            <h2>Engine de análise</h2>
-            <p>
-              {result?.engine ?? (isMobile ? 'Stockfish Mobile (UCI)' : 'Stockfish via UCI')}
-              {result?.nnueNetwork ? ` · ${result.nnueNetwork}` : ''}
-            </p>
+            <h2>Análise com Stockfish</h2>
+            <p>{result?.engine ?? 'Motor local integrado'}</p>
           </div>
         </div>
         <button type="button" className="icon-button settings-control" aria-label="Configurações da engine" onClick={onSettings}>
@@ -98,7 +95,7 @@ export function EnginePanel({
               </select>
             </div>
             <p className="muted engine-limits">
-              Até {options.depth} de profundidade · {(options.timeMs / 1000).toLocaleString('pt-BR')} s · {options.multiPv} {options.multiPv === 1 ? 'linha' : 'linhas'} · {options.hashMb} MB
+              Profundidade até {options.depth} · {(options.timeMs / 1000).toLocaleString('pt-BR')} s · {options.multiPv} {options.multiPv === 1 ? 'linha alternativa' : 'linhas alternativas'}
             </p>
             {thermalNotice && (
               <p className="muted engine-feedback" role="status">{thermalNotice}</p>
@@ -121,8 +118,8 @@ export function EnginePanel({
           <div className="engine-empty">
             <p>
               {isMobile
-                ? 'A engine nativa mobile (libstockfish.so) não está empacotada neste APK de diagnóstico. Consulte Configurações para detalhes do backend mobile.'
-                : 'Selecione o executável do Stockfish para analisar a posição e comparar os melhores lances.'}
+                ? 'A engine nativa mobile (libstockfish.so) não está disponível nesta sessão. Consulte Configurações para detalhes.'
+                : 'Selecione ou verifique o Stockfish em Configurações para analisar a posição e comparar os melhores lances.'}
             </p>
             <button type="button" className="control accent wide" onClick={onSettings}>
               <Settings2 size={17} /> {isMobile ? 'Ver status da engine mobile' : 'Configurar Stockfish'}
@@ -133,18 +130,18 @@ export function EnginePanel({
           {status === 'running' && (
             <p className="muted engine-feedback">
               {main
-                ? `Analisando em tempo real · Prof. ${main.depth}${main.seldepth ? `/${main.seldepth}` : ''}${main.nps != null ? ` · ${main.nps.toLocaleString('pt-BR')} nós/s` : ''}…`
-                : 'Analisando a posição no seu computador…'}
+                ? `Analisando em tempo real · Profundidade ${main.depth}…`
+                : 'Analisando a posição atual…'}
             </p>
           )}
           {error && <p className="error engine-feedback">{error}</p>}
           {result && (
             <div className="engine-results" onMouseLeave={() => onHoverArrow?.(null)}>
               <div className="row between">
-                <h3>Linhas da engine</h3>
+                <h3>Linhas alternativas</h3>
                 {main && (
                   <span className="muted mono-tag">
-                    Prof. {main.depth}{main.seldepth ? `/${main.seldepth}` : ''}
+                    Profundidade {main.depth}
                   </span>
                 )}
               </div>
@@ -181,23 +178,34 @@ export function EnginePanel({
               )}
               {!main && <p className="muted">A engine encerrou a busca sem fornecer variantes.</p>}
               {wdl && (
-                <div className="wdl-block" aria-label={`Probabilidades para brancas: vitória ${(wdl[0] / 10).toLocaleString('pt-BR')}%, empate ${(wdl[1] / 10).toLocaleString('pt-BR')}%, derrota ${(wdl[2] / 10).toLocaleString('pt-BR')}%`}>
+                <div className="wdl-block" aria-label={`Chance estimada (Brancas): vitória ${(wdl[0] / 10).toLocaleString('pt-BR')}%, empate ${(wdl[1] / 10).toLocaleString('pt-BR')}%, derrota ${(wdl[2] / 10).toLocaleString('pt-BR')}%`}>
                   <div className="wdl-bar" aria-hidden="true">
                     {wdl[0] > 0 && <span className="wdl-win" style={{ flexGrow: wdl[0] / wdlTotal }} />}
                     {wdl[1] > 0 && <span className="wdl-draw" style={{ flexGrow: wdl[1] / wdlTotal }} />}
                     {wdl[2] > 0 && <span className="wdl-loss" style={{ flexGrow: wdl[2] / wdlTotal }} />}
                   </div>
                   <div className="wdl-legend muted">
-                    <span>Brancas · V {(wdl[0] / 10).toLocaleString('pt-BR')}%</span>
-                    <span>E {(wdl[1] / 10).toLocaleString('pt-BR')}%</span>
-                    <span>D {(wdl[2] / 10).toLocaleString('pt-BR')}%</span>
+                    <span>Chance estimada (Brancas): Vitória {(wdl[0] / 10).toLocaleString('pt-BR')}%</span>
+                    <span>Empate {(wdl[1] / 10).toLocaleString('pt-BR')}%</span>
+                    <span>Derrota {(wdl[2] / 10).toLocaleString('pt-BR')}%</span>
                   </div>
                 </div>
               )}
-              {main?.nodes != null && (
-                <p className="muted best-move">
-                  {main.nodes.toLocaleString('pt-BR')} nós{main.nps != null ? ` · ${main.nps.toLocaleString('pt-BR')} nós/s` : ''}
-                </p>
+              {(main?.nodes != null || result.nnueNetwork) && (
+                <details className="advanced-details">
+                  <summary>Detalhes técnicos da busca</summary>
+                  <div className="advanced-details-body muted">
+                    {main && <span>Profundidade seletiva: {main.depth}{main.seldepth ? `/${main.seldepth}` : ''}</span>}
+                    {main?.nodes != null && (
+                      <span>
+                        Nós avaliados: {main.nodes.toLocaleString('pt-BR')}
+                        {main.nps != null ? ` (${main.nps.toLocaleString('pt-BR')} nós/s)` : ''}
+                      </span>
+                    )}
+                    {result.nnueNetwork && <span>Rede NNUE: {result.nnueNetwork}</span>}
+                    <span>Memória hash: {options.hashMb} MB</span>
+                  </div>
+                </details>
               )}
             </div>
           )}

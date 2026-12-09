@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDownUp, Check, ChevronRight, CircleHelp, Clipboard, Crosshair, FileUp, RotateCcw, Save, X } from 'lucide-react'
+import { ArrowDownUp, Check, ChevronRight, CircleHelp, Clipboard, Crosshair, FileUp, Maximize2, Minimize2, RotateCcw, Save, X } from 'lucide-react'
 import type { Square } from 'chess.js'
 import { AcademyView } from './components/AcademyView'
 import { AdaptiveCoachView } from './components/AdaptiveCoachView'
@@ -30,6 +30,7 @@ import { StrategyAcademyView } from './components/StrategyAcademyView'
 import { TacticalAcademyView } from './components/TacticalAcademyView'
 import { appendMove, importStudy, newStudy, parseUciArrow, positionAt, positionLabel, type Format, type Promotion } from './domain/chess'
 import { computeMaterial } from './domain/material'
+import { useInteractiveAnalysis } from './hooks/useInteractiveAnalysis'
 import {
   defaultSettings,
   describeError,
@@ -37,33 +38,31 @@ import {
   desktopAvailable,
   detectPlatformCapabilities,
   fetchNativePlatformInfo,
-  type Analysis,
   type EduDiagnosticResult,
   type EduDomain,
   type PlatformInfo,
   type Settings,
   type Workspace,
 } from './infrastructure/desktop'
-import { mobileThermalController, registerBackgroundPause } from './infrastructure/mobile-engine'
 import { syncPublicGames } from './infrastructure/sync'
 import '@fontsource-variable/instrument-sans'
 import '@fontsource-variable/geist-mono'
 
 const content: Record<View, { title: string; description: string }> = {
-  overview: { title: 'Visão geral', description: 'Acompanhe seu progresso na Academia, sessões salvas e partidas recentes.' },
-  tactics: { title: 'Táticas', description: 'Cursos táticos do Básico ao Competitivo, laboratório interativo, cálculo sem mover peças e erros das próprias partidas.' },
-  openings: { title: 'Aberturas', description: 'ChessForge Opening Academy (37 famílias do Básico ao Competitivo), prática adaptativa FSRS-5, repertórios por modalidade e explorador ECO.' },
-  middlegame: { title: 'Meio-jogo', description: 'ChessForge Strategy Academy (28 conceitos posicionais, Laboratório de Cálculo em 9 categorias, 28 partidas modelo no modo Adivinhe o Lance e integração com suas aberturas e finais).' },
-  endgames: { title: 'Finais', description: 'ChessForge Endgame Academy (40 módulos do Básico ao Especialista), 10 modos de estudo, Syzygy (WDL/DTZ/50 lances), Stockfish e finais das próprias partidas.' },
-  books: { title: 'Livros', description: 'ChessForge Interactive Books: leitura acompanhada lado a lado, cursos interativos em 20 modalidades pedagógicas, treinamento deliberado e revisão espaçada FSRS-5.' },
-  library: { title: 'Biblioteca', description: 'Partidas históricas verificadas dos 12 Grandes Mestres, coleções, estudos clássicos, conversor de notação, pipeline editorial e pacotes curriculares cf-edu-pack-v1.' },
-  tournaments: { title: 'Campeonatos', description: 'Planos pré-torneio, preparação contra adversários, múltiplas engines UCI, relatórios e currículo competitivo.' },
-  analysis: { title: 'Análise', description: 'Explore posições, revise seus lances e compare linhas com o Stockfish local.' },
-  catalog: { title: 'Banco de partidas', description: 'Catálogo offline SQLite com busca posicional, estrutura de peões, sequência de lances e texto completo FTS5.' },
-  coach: { title: 'Treinador pessoal', description: 'Plano adaptativo diário/semanal integrado ao Player Intelligence e às evidências das suas partidas reais.' },
-  reviews: { title: 'Revisões', description: 'Revisão lance a lance com fila Stockfish e fila de retenção espaçada FSRS-5 das lições curriculares.' },
-  integrations: { title: 'Integrações', description: 'Sincronize partidas públicas do Chess.com e do Lichess com seu catálogo local.' },
-  settings: { title: 'Configurações', description: 'Personalize tema, motor Stockfish, atualização automática e backup portátil entre Windows e Android.' },
+  overview: { title: 'Visão geral', description: 'Continue seus estudos, veja o treino recomendado e acompanhe sua evolução.' },
+  tactics: { title: 'Táticas', description: 'Pratique padrões táticos, cálculo, velocidade e erros das suas próprias partidas.' },
+  openings: { title: 'Aberturas', description: 'Aprenda planos estratégicos, organize seu repertório e pratique com revisão espaçada.' },
+  middlegame: { title: 'Meio-jogo', description: 'Domine estruturas de peões, estratégia, cálculo e decisões de partidas modelo.' },
+  endgames: { title: 'Finais', description: 'Aprenda finais essenciais, pratique técnicas decisivas e revise finais das suas partidas.' },
+  books: { title: 'Livros', description: 'Sua biblioteca interativa: leia, estude com tabuleiro, treine e revise no seu ritmo.' },
+  library: { title: 'Biblioteca', description: 'Partidas históricas de Grandes Mestres, estudos clássicos e seus livros em PDF.' },
+  tournaments: { title: 'Campeonatos', description: 'Monte seu plano de preparação, treine no ritmo do torneio e estude adversários.' },
+  analysis: { title: 'Análise', description: 'Explore posições, teste variantes livres e compare linhas com o Stockfish 19.' },
+  catalog: { title: 'Minhas partidas', description: 'Consulte, filtre e abra suas partidas para revisão lance a lance.' },
+  coach: { title: 'Treinador pessoal', description: 'Descubra o que melhorar primeiro com base nas evidências das suas partidas.' },
+  reviews: { title: 'Revisões', description: 'Revise suas partidas lance a lance ou faça suas revisões espaçadas pendentes.' },
+  integrations: { title: 'Integrações', description: 'Conecte suas contas públicas do Chess.com e Lichess quando desejar.' },
+  settings: { title: 'Configurações', description: 'Personalize aparência, análise, backup entre Windows e Android e diagnóstico.' },
 }
 
 function headerRating(value?: string): string | undefined {
@@ -78,7 +77,14 @@ export function App() {
   const [platformInfo, setPlatformInfo] = useState<PlatformInfo | null>(null)
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false)
   const [isOnline, setIsOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine))
-  const [thermalNotice, setThermalNotice] = useState<string | null>(null)
+  const [focusMode, setFocusMode] = useState(false)
+  const [informalBlunderLabel, setInformalBlunderLabel] = useState(() => {
+    try {
+      return typeof window !== 'undefined' && window.localStorage.getItem('chessforge_informal_blunder') === '1'
+    } catch {
+      return false
+    }
+  })
   const [academyCategory, setAcademyCategory] = useState<string | null>(null)
   const [tacticsSubtab, setTacticsSubtab] = useState<'academy' | 'courses' | 'lab'>('academy')
   const [openingsSubtab, setOpeningsSubtab] = useState<'academy' | 'explorer' | 'courses'>('academy')
@@ -111,17 +117,8 @@ export function App() {
   const [showReset, setShowReset] = useState(false)
   const [profile, setProfile] = useState<AnyEngineProfile>('Padrão')
   const [autoAnalyze, setAutoAnalyze] = useState(false)
-  const [status, setStatus] = useState<'idle' | 'running' | 'cancelling'>('idle')
-  const [result, setResult] = useState<{ fen: string; data: Analysis } | null>(null)
   const [hoverArrow, setHoverArrow] = useState<{ from: Square; to: Square } | null>(null)
-  const [engineError, setEngineError] = useState('')
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null)
-  const runToken = useRef(0)
-  const displayToken = useRef(0)
-  const activeRequestId = useRef<number | null>(null)
-  const autoSkipKey = useRef<string | null>(null)
-  const statusRef = useRef<'idle' | 'running' | 'cancelling'>('idle')
-  statusRef.current = status
 
   const position = useMemo(() => {
     if (!exploration) return positionAt(study, cursor)
@@ -135,32 +132,51 @@ export function App() {
   const lastMove = exploration
     ? (exploration.moves[exploration.index - 1] ?? study.moves[exploration.anchor - 1])
     : study.moves[cursor - 1]
-  const activeResult = result?.fen === fen ? result.data : null
-  const engineArrow = parseUciArrow(activeResult?.bestMove ?? activeResult?.lines[0]?.pv[0])
+  const uciMoves = useMemo(
+    () => exploration
+      ? [
+        ...study.moves.slice(0, exploration.anchor).map((move) => move.lan),
+        ...exploration.moves.slice(0, exploration.index).map((move) => move.lan),
+      ]
+      : study.moves.slice(0, cursor).map((move) => move.lan),
+    [exploration, study.moves, cursor],
+  )
   const isSaved = saved?.pgn === study.pgn && saved.cursor === cursor && saved.flipped === flipped
   const editable = !loading
 
-  const stopAnalysis = useCallback((manual = false) => {
-    if (manual) {
-      autoSkipKey.current = `${fen}|${profile}`
-    }
-    if (statusRef.current === 'idle') return
-    const reqToCancel = activeRequestId.current ?? undefined
-    displayToken.current += 1
-    statusRef.current = 'cancelling'
-    setStatus('cancelling')
-    setEngineError('')
-    void desktop.cancel(reqToCancel).catch((error) => {
-      setEngineError(describeError(error))
-      statusRef.current = 'idle'
-      setStatus('idle')
-    })
-  }, [fen, profile])
-
   const platformCaps = useMemo(() => detectPlatformCapabilities(platformInfo), [platformInfo])
   const effectiveEngineConfigured = Boolean(
-    settings.enginePath || (platformCaps.isMobile && platformInfo?.embeddedEngineAvailable),
+    settings.enginePath || platformInfo?.embeddedEngineAvailable,
   )
+
+  const studioAnalysis = useInteractiveAnalysis({
+    enabled: view === 'analysis',
+    position,
+    rootFen: study.root,
+    uciMoves,
+    profile,
+    autoAnalyze,
+    engineConfigured: effectiveEngineConfigured,
+    isMobile: platformCaps.isMobile,
+    settings,
+    debounceMs: 320,
+  })
+  const {
+    status,
+    activeResult,
+    whiteEval: studioWhiteEval,
+    evalBarStatus: studioEvalBarStatus,
+    evalStatusLabel: studioEvalStatusLabel,
+    engineArrow,
+    error: engineError,
+    thermalNotice,
+    analyze,
+    cancel: stopAnalysis,
+  } = studioAnalysis
+
+  const handleAnalysisCompleted = useCallback(() => {
+    setCatalogRevision((value) => value + 1)
+  }, [])
 
   useEffect(() => {
     document.documentElement.dataset.theme = settings.theme
@@ -182,21 +198,17 @@ export function App() {
     return () => { active = false }
   }, [])
 
-  // Monitora conectividade (offline-first explícito) e pausa automática da engine em segundo plano.
+  // Monitora conectividade (offline-first explícito).
   useEffect(() => {
     const onOnline = () => setIsOnline(true)
     const onOffline = () => setIsOnline(false)
     window.addEventListener('online', onOnline)
     window.addEventListener('offline', onOffline)
-    const unregPause = registerBackgroundPause(() => {
-      if (statusRef.current !== 'idle') stopAnalysis(false)
-    })
     return () => {
       window.removeEventListener('online', onOnline)
       window.removeEventListener('offline', onOffline)
-      unregPause()
     }
-  }, [stopAnalysis])
+  }, [])
 
   // Suporte ao botão Voltar do Android (fecha diálogos/gavetas antes de voltar à aba principal).
   useEffect(() => {
@@ -244,11 +256,8 @@ export function App() {
   }, [])
 
   useEffect(() => {
-    autoSkipKey.current = null
-    if (statusRef.current !== 'idle') stopAnalysis(false)
-    setEngineError('')
     setHoverArrow(null)
-  }, [fen, profile, stopAnalysis])
+  }, [fen, profile])
 
   const startupSyncRan = useRef(false)
   const [startupSyncText, setStartupSyncText] = useState('')
@@ -302,92 +311,7 @@ export function App() {
     }
   }, [loading, settings.syncOnStartup])
 
-  const analyze = useCallback(async () => {
-    const run = ++runToken.current
-    const display = ++displayToken.current
-    const requestId = run
-    activeRequestId.current = requestId
-    const targetFen = fen
-    const targetKey = `${targetFen}|${profile}`
-    const uciMoves = exploration
-      ? [
-        ...study.moves.slice(0, exploration.anchor).map((move) => move.lan),
-        ...exploration.moves.slice(0, exploration.index).map((move) => move.lan),
-      ]
-      : study.moves.slice(0, cursor).map((move) => move.lan)
-    const history = uciMoves.length > 0 ? { rootFen: study.root, moves: uciMoves } : undefined
-    const baseOptions = resolveProfileOptions(profile, platformCaps.isMobile)
-    let boundedOptions = {
-      ...baseOptions,
-      threads: Math.min(baseOptions.threads, settings.analysisThreads ?? baseOptions.threads),
-      hashMb: Math.min(baseOptions.hashMb, settings.analysisHashMb ?? baseOptions.hashMb),
-    }
-    if (platformCaps.isMobile) {
-      const thermal = await mobileThermalController.evaluateState()
-      setThermalNotice(thermal.reason)
-      boundedOptions = mobileThermalController.applyThermalBudget(boundedOptions, thermal)
-      mobileThermalController.markSearchStarted()
-    } else {
-      setThermalNotice(null)
-    }
-    autoSkipKey.current = null
-    setResult(null)
-    setEngineError('')
-    statusRef.current = 'running'
-    setStatus('running')
-    try {
-      const data = await desktop.analyze(targetFen, boundedOptions, history, {
-        requestId,
-        onEvent: (event) => {
-          if (displayToken.current !== display || event.requestId !== requestId) return
-          if (event.event === 'progress') {
-            setResult({
-              fen: targetFen,
-              data: {
-                requestId: event.requestId,
-                engine: event.engine,
-                nnueNetwork: event.nnueNetwork,
-                bestMove: event.bestMove,
-                depth: event.depth,
-                seldepth: event.seldepth,
-                nodes: event.nodes,
-                nps: event.nps,
-                elapsedMs: event.elapsedMs,
-                lines: event.lines,
-              },
-            })
-          }
-        },
-      })
-      if (displayToken.current === display) setResult({ fen: targetFen, data })
-    } catch (error) {
-      const text = describeError(error)
-      if (displayToken.current === display && text !== 'Análise cancelada.') {
-        autoSkipKey.current = targetKey
-        setEngineError(text)
-      }
-    } finally {
-      if (platformCaps.isMobile) {
-        mobileThermalController.markSearchFinished()
-      }
-      if (runToken.current === run) {
-        activeRequestId.current = null
-        statusRef.current = 'idle'
-        setStatus('idle')
-      }
-    }
-  }, [fen, exploration, study.root, study.moves, cursor, profile, settings.analysisThreads, settings.analysisHashMb])
-
-  useEffect(() => {
-    if (!autoAnalyze || !desktopAvailable || !settings.enginePath || view !== 'analysis') return
-    if (status !== 'idle' || result?.fen === fen || autoSkipKey.current === `${fen}|${profile}`) return
-    const timer = window.setTimeout(() => {
-      if (statusRef.current === 'idle' && autoSkipKey.current !== `${fen}|${profile}`) {
-        void analyze()
-      }
-    }, 350)
-    return () => window.clearTimeout(timer)
-  }, [autoAnalyze, settings.enginePath, view, fen, profile, status, result?.fen, analyze])
+  // Análise interativa e auto-análise são gerenciadas integralmente por `useInteractiveAnalysis`.
 
   useEffect(() => {
     if (view !== 'analysis' || showNotation || showReset) return
@@ -440,7 +364,7 @@ export function App() {
   }, [view, study.moves.length, showNotation, showReset, exploration])
 
   function navigate(next: View) {
-    if (next !== 'analysis' && statusRef.current !== 'idle') {
+    if (next !== 'analysis' && status !== 'idle') {
       stopAnalysis(false)
     }
     if (next !== view && typeof window !== 'undefined' && window.history?.pushState) {
@@ -459,8 +383,6 @@ export function App() {
     setStudy(next)
     setCursor(nextCursor)
     setExploration(null)
-    setResult(null)
-    setEngineError('')
     setMessage(null)
   }
 
@@ -537,8 +459,7 @@ export function App() {
       }
       if (desktopAvailable) await desktop.saveSettings(next)
       if (settings.enginePath !== next.enginePath) {
-        setResult(null)
-        setEngineError('')
+        stopAnalysis(false)
       }
       setSettings(next)
     } catch (error) {
@@ -562,7 +483,16 @@ export function App() {
   const whiteRating = headerRating(study.headers.WhiteElo)
   const blackRating = headerRating(study.headers.BlackElo)
 
-  return <div className={`app ${collapsed ? 'sidebar-collapsed' : ''} ${platformCaps.isMobile ? 'is-mobile' : ''}`} data-theme={settings.theme}>
+  const toggleInformalBlunder = useCallback((enabled: boolean) => {
+    setInformalBlunderLabel(enabled)
+    try {
+      window.localStorage.setItem('chessforge_informal_blunder', enabled ? '1' : '0')
+    } catch {
+      // Ignora ambientes sem localStorage gravável.
+    }
+  }, [])
+
+  return <div className={`app ${collapsed ? 'sidebar-collapsed' : ''} ${platformCaps.isMobile ? 'is-mobile' : ''} ${focusMode ? 'focus-mode' : ''}`} data-theme={settings.theme}>
     <Sidebar view={view} setView={navigate} collapsed={collapsed} toggle={() => setCollapsed(!collapsed)} />
     <div className="main-column">
       <header className="topbar">
@@ -612,10 +542,21 @@ export function App() {
                   <p>{study.white || study.black ? `${study.white || 'Brancas'} × ${study.black || 'Pretas'}` : 'Xadrez clássico'}</p>
                 </div>
               </div>
-              <span role="status" className="turn-badge">
-                <span className={`turn-dot ${position.turn() === 'b' ? 'black' : ''}`} />
-                {loading ? 'Carregando…' : positionLabel(position)}
-              </span>
+              <div className="row" style={{ gap: 8 }}>
+                <span role="status" className="turn-badge">
+                  <span className={`turn-dot ${position.turn() === 'b' ? 'black' : ''}`} />
+                  {loading ? 'Carregando…' : positionLabel(position)}
+                </span>
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label={focusMode ? 'Sair do modo de concentração' : 'Modo de concentração'}
+                  title={focusMode ? 'Sair do modo de concentração' : 'Modo de concentração (destacar tabuleiro)'}
+                  onClick={() => setFocusMode((v) => !v)}
+                >
+                  {focusMode ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+                </button>
+              </div>
             </header>
             <div className="board-content">
               <div className="board-stage">
@@ -630,7 +571,14 @@ export function App() {
                   />
                 </div>
                 <div className="board-row">
-                  <EvalBar line={activeResult?.lines[0]} turn={position.turn()} flipped={flipped} running={status === 'running'} />
+                  <EvalBar
+                    whiteEval={studioWhiteEval}
+                    turn={position.turn()}
+                    flipped={flipped}
+                    running={status === 'running'}
+                    status={studioEvalBarStatus}
+                    statusLabel={studioEvalStatusLabel}
+                  />
                   <Board
                     position={position}
                     flipped={flipped}
@@ -679,7 +627,7 @@ export function App() {
               profile={profile}
               autoAnalyze={autoAnalyze}
               setAutoAnalyze={setAutoAnalyze}
-              setProfile={(next) => { setProfile(next); setResult(null); setEngineError('') }}
+              setProfile={(next) => { setProfile(next) }}
               onSettings={() => navigate('settings')}
               onAnalyze={analyze}
               onCancel={() => stopAnalysis(true)}
@@ -725,19 +673,25 @@ export function App() {
               updateStudy(game, 0)
               navigate('analysis')
             }}
+            onReviewGame={(id) => {
+              setReviewGameId(id)
+              setReviewPly(null)
+              setReviewsSubtab('games')
+              navigate('reviews')
+            }}
           />
         )}
         {view === 'tactics' && (
           <div className="edu-body-stack">
             <div className="edu-subtabs" role="tablist" aria-label="Modos de Táticas">
               <button type="button" role="tab" aria-selected={tacticsSubtab === 'academy'} className={tacticsSubtab === 'academy' ? 'control accent' : 'control subtle'} onClick={() => setTacticsSubtab('academy')}>
-                Tactical Academy (31 Trilhas · 12 Modos · Ciclos)
+                Treinar táticas
               </button>
               <button type="button" role="tab" aria-selected={tacticsSubtab === 'courses'} className={tacticsSubtab === 'courses' ? 'control accent' : 'control subtle'} onClick={() => setTacticsSubtab('courses')}>
-                Currículo de Táticas
+                Aprender por lições
               </button>
               <button type="button" role="tab" aria-selected={tacticsSubtab === 'lab'} className={tacticsSubtab === 'lab' ? 'control accent' : 'control subtle'} onClick={() => setTacticsSubtab('lab')}>
-                Laboratório de Tática, Cálculo & Lichess CC0
+                Laboratório e base aberta
               </button>
             </div>
             {tacticsSubtab === 'academy' ? (
@@ -795,13 +749,13 @@ export function App() {
           <div className="edu-body-stack">
             <div className="edu-subtabs" role="tablist" aria-label="Modos de Aberturas">
               <button type="button" role="tab" aria-selected={openingsSubtab === 'academy'} className={openingsSubtab === 'academy' ? 'control accent' : 'control subtle'} onClick={() => setOpeningsSubtab('academy')}>
-                Opening Academy (37 Famílias)
+                Aprender aberturas
               </button>
               <button type="button" role="tab" aria-selected={openingsSubtab === 'explorer'} className={openingsSubtab === 'explorer' ? 'control accent' : 'control subtle'} onClick={() => setOpeningsSubtab('explorer')}>
-                Explorador ECO, Repertório & FSRS-5
+                Meu repertório e explorador
               </button>
               <button type="button" role="tab" aria-selected={openingsSubtab === 'courses'} className={openingsSubtab === 'courses' ? 'control accent' : 'control subtle'} onClick={() => setOpeningsSubtab('courses')}>
-                Currículo de Aberturas
+                Lições estruturadas
               </button>
             </div>
             {openingsSubtab === 'academy' ? (
@@ -1112,10 +1066,10 @@ export function App() {
           <div className="edu-body-stack">
             <div className="edu-subtabs" role="tablist" aria-label="Modos de Revisões">
               <button type="button" role="tab" aria-selected={reviewsSubtab === 'games'} className={reviewsSubtab === 'games' ? 'control accent' : 'control subtle'} onClick={() => setReviewsSubtab('games')}>
-                Revisão de Partidas & Fila Stockfish
+                Revisão de partidas
               </button>
               <button type="button" role="tab" aria-selected={reviewsSubtab === 'srs'} className={reviewsSubtab === 'srs' ? 'control accent' : 'control subtle'} onClick={() => setReviewsSubtab('srs')}>
-                Revisões Espaçadas FSRS-5 (Academia)
+                Revisão espaçada
               </button>
             </div>
             {reviewsSubtab === 'games' ? (
@@ -1124,10 +1078,13 @@ export function App() {
                 gameId={reviewGameId}
                 initialPly={reviewPly}
                 settings={settings}
+                engineConfigured={effectiveEngineConfigured}
+                isMobile={platformCaps.isMobile}
+                informalBlunderLabel={informalBlunderLabel}
                 onSelectGameId={(id) => { setReviewGameId(id); setReviewPly(null) }}
                 onOpenSettings={() => navigate('settings')}
                 onOpenCatalog={() => navigate('catalog')}
-                onAnalysisCompleted={() => setCatalogRevision((value) => value + 1)}
+                onAnalysisCompleted={handleAnalysisCompleted}
               />
             ) : (
               <EduReviewsPanel
@@ -1148,10 +1105,10 @@ export function App() {
           <div className="edu-body-stack">
             <div className="edu-subtabs" role="tablist" aria-label="Modos do Treinador pessoal">
               <button type="button" role="tab" aria-selected={coachSubtab === 'plan'} className={coachSubtab === 'plan' ? 'control accent' : 'control subtle'} onClick={() => setCoachSubtab('plan')}>
-                Plano Adaptativo
+                Plano de treinamento
               </button>
               <button type="button" role="tab" aria-selected={coachSubtab === 'intelligence'} className={coachSubtab === 'intelligence' ? 'control accent' : 'control subtle'} onClick={() => setCoachSubtab('intelligence')}>
-                Player Intelligence (Diagnóstico de Partidas)
+                Diagnóstico do jogador
               </button>
             </div>
             {coachSubtab === 'plan' ? (
@@ -1283,6 +1240,8 @@ export function App() {
           engineBusy={status !== 'idle'}
           platformCaps={platformCaps}
           platformInfo={platformInfo}
+          informalBlunderLabel={informalBlunderLabel}
+          onToggleInformalBlunder={toggleInformalBlunder}
           onChoose={() => updateSettings(settings, true)}
           onChange={updateSettings}
           onBackupApplied={() => {
