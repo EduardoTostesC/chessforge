@@ -11,6 +11,7 @@ pub mod engines_hub;
 pub mod intelligence;
 pub mod library;
 pub mod normalization;
+pub mod onboarding;
 pub mod online;
 pub mod openings;
 pub mod opponents;
@@ -2329,6 +2330,113 @@ async fn list_book_review_queue(
     background(move || books::list_book_review_queue(&path, book_id.as_deref())).await
 }
 
+#[tauri::command]
+async fn get_onboarding_state(
+    app: AppHandle,
+    profile_key: Option<i64>,
+) -> AppResult<onboarding::OnboardingStateView> {
+    let path = database(&app)?;
+    background(move || onboarding::get_onboarding_state(&path, profile_key)).await
+}
+
+#[tauri::command]
+async fn save_onboarding_draft(
+    app: AppHandle,
+    req: onboarding::SaveOnboardingDraftRequest,
+) -> AppResult<onboarding::OnboardingStateView> {
+    let path = database(&app)?;
+    background(move || onboarding::save_onboarding_draft(&path, req)).await
+}
+
+#[tauri::command]
+async fn complete_onboarding(
+    app: AppHandle,
+    req: onboarding::CompleteOnboardingRequest,
+) -> AppResult<onboarding::OnboardingStateView> {
+    let path = database(&app)?;
+    background(move || onboarding::complete_onboarding(&path, req)).await
+}
+
+#[tauri::command]
+async fn skip_onboarding(
+    app: AppHandle,
+    profile_key: Option<i64>,
+) -> AppResult<onboarding::OnboardingStateView> {
+    let path = database(&app)?;
+    background(move || onboarding::skip_onboarding(&path, profile_key)).await
+}
+
+#[tauri::command]
+async fn add_rating_entry(
+    app: AppHandle,
+    input: onboarding::RatingEntryInput,
+) -> AppResult<onboarding::PlayerRatingEntry> {
+    let path = database(&app)?;
+    background(move || onboarding::add_rating_entry(&path, input)).await
+}
+
+#[tauri::command]
+async fn list_rating_history(
+    app: AppHandle,
+    profile_key: Option<i64>,
+) -> AppResult<Vec<onboarding::PlayerRatingEntry>> {
+    let path = database(&app)?;
+    background(move || onboarding::list_rating_history(&path, profile_key)).await
+}
+
+#[tauri::command]
+async fn save_training_goal(
+    app: AppHandle,
+    input: onboarding::TrainingGoalInput,
+) -> AppResult<onboarding::TrainingGoalEntry> {
+    let path = database(&app)?;
+    background(move || onboarding::save_training_goal(&path, input)).await
+}
+
+#[tauri::command]
+async fn delete_training_goal(app: AppHandle, goal_id: i64) -> AppResult<()> {
+    let path = database(&app)?;
+    background(move || onboarding::delete_training_goal(&path, goal_id)).await
+}
+
+#[tauri::command]
+async fn save_training_availability(
+    app: AppHandle,
+    profile_key: Option<i64>,
+    days: Vec<onboarding::DayAvailabilityEntry>,
+) -> AppResult<Vec<onboarding::DayAvailabilityEntry>> {
+    let path = database(&app)?;
+    background(move || onboarding::save_training_availability(&path, profile_key, days)).await
+}
+
+#[tauri::command]
+async fn get_today_workout(
+    app: AppHandle,
+    profile_key: Option<i64>,
+    date_ymd: Option<String>,
+) -> AppResult<onboarding::TodayWorkoutView> {
+    let path = database(&app)?;
+    background(move || onboarding::get_today_workout(&path, profile_key, date_ymd)).await
+}
+
+#[tauri::command]
+async fn update_daily_task(
+    app: AppHandle,
+    req: onboarding::UpdateDailyTaskRequest,
+) -> AppResult<onboarding::TodayWorkoutView> {
+    let path = database(&app)?;
+    background(move || onboarding::update_daily_task(&path, req)).await
+}
+
+#[tauri::command]
+async fn get_evolution_overview(
+    app: AppHandle,
+    profile_key: Option<i64>,
+) -> AppResult<onboarding::EvolutionOverviewView> {
+    let path = database(&app)?;
+    background(move || onboarding::get_evolution_overview(&path, profile_key)).await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let shutdown_started = AtomicBool::new(false);
@@ -2540,7 +2648,19 @@ pub fn run() {
             add_book_annotation,
             link_book_pdf_and_page,
             submit_book_attempt,
-            list_book_review_queue
+            list_book_review_queue,
+            get_onboarding_state,
+            save_onboarding_draft,
+            complete_onboarding,
+            skip_onboarding,
+            add_rating_entry,
+            list_rating_history,
+            save_training_goal,
+            delete_training_goal,
+            save_training_availability,
+            get_today_workout,
+            update_daily_task,
+            get_evolution_overview
         ])
         .build(tauri::generate_context!())
         .expect("Falha ao iniciar ChessForge")

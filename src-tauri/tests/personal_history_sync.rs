@@ -562,6 +562,7 @@ fn preserves_v5_data_on_migration_v6_and_supports_sync_on_startup_and_resume_his
             analysis_threads: 2,
             analysis_hash_mb: 64,
             background_analysis_threads: 1,
+            ..Settings::default()
         },
     )
     .unwrap();

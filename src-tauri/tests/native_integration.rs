@@ -333,6 +333,7 @@ fn native_stockfish_workspace_and_analysis_integration() {
             analysis_threads: 2,
             analysis_hash_mb: 64,
             background_analysis_threads: 1,
+            ..Settings::default()
         },
     )
     .unwrap();

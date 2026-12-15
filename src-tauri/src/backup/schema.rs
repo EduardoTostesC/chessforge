@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 pub const BACKUP_FORMAT_VERSION: &str = "cf-backup-v1";
-pub const CURRENT_SCHEMA_VERSION: i32 = 18;
+pub const CURRENT_SCHEMA_VERSION: i32 = 19;
 pub const MIN_COMPATIBLE_SCHEMA: i32 = 6;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -107,6 +107,20 @@ pub struct PortablePreferences {
     pub analysis_hash_mb: i32,
     #[serde(default = "default_bg_threads")]
     pub background_analysis_threads: i32,
+    #[serde(default)]
+    pub show_advanced_technical: bool,
+    #[serde(default = "default_true_portable")]
+    pub enable_gamification: bool,
+    #[serde(default)]
+    pub reduce_animations: bool,
+    #[serde(default = "default_true_portable")]
+    pub sound_effects: bool,
+    #[serde(default)]
+    pub informal_blunder_label: bool,
+}
+
+fn default_true_portable() -> bool {
+    true
 }
 
 fn default_threads() -> i32 {

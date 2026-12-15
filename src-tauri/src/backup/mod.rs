@@ -1651,7 +1651,12 @@ pub fn apply_backup_internal(
                      sync_on_startup = ?2,
                      analysis_threads = ?3,
                      analysis_hash_mb = ?4,
-                     background_analysis_threads = ?5
+                     background_analysis_threads = ?5,
+                     show_advanced_technical = ?6,
+                     enable_gamification = ?7,
+                     reduce_animations = ?8,
+                     sound_effects = ?9,
+                     informal_blunder_label = ?10
                  WHERE id = 1",
                 params![
                     safe_theme,
@@ -1659,6 +1664,11 @@ pub fn apply_backup_internal(
                     prefs.analysis_threads.clamp(1, max_threads),
                     prefs.analysis_hash_mb.clamp(16, max_hash),
                     prefs.background_analysis_threads.clamp(1, 8),
+                    i64::from(prefs.show_advanced_technical),
+                    i64::from(prefs.enable_gamification),
+                    i64::from(prefs.reduce_animations),
+                    i64::from(prefs.sound_effects),
+                    i64::from(prefs.informal_blunder_label),
                 ],
             )
             .map_err(db_error)?;

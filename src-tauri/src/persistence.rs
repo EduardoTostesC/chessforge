@@ -41,6 +41,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/016_strategy_academy.sql"),
     include_str!("../migrations/017_chessforge_library.sql"),
     include_str!("../migrations/018_interactive_books.sql"),
+    include_str!("../migrations/019_onboarding_goals_and_training.sql"),
 ];
 pub const MAX_PGN_BYTES: usize = 256 * 1024;
 
@@ -191,6 +192,10 @@ fn default_background_analysis_threads() -> u8 {
     1
 }
 
+fn default_true_pref() -> bool {
+    true
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
@@ -204,6 +209,38 @@ pub struct Settings {
     pub analysis_hash_mb: u16,
     #[serde(default = "default_background_analysis_threads")]
     pub background_analysis_threads: u8,
+    /// Desativado por padrão (Modo Simples). Quando true, exibe siglas e detalhes técnicos.
+    #[serde(default)]
+    pub show_advanced_technical: bool,
+    #[serde(default = "default_true_pref")]
+    pub enable_gamification: bool,
+    #[serde(default)]
+    pub reduce_animations: bool,
+    #[serde(default = "default_true_pref")]
+    pub sound_effects: bool,
+    #[serde(default)]
+    pub informal_blunder_label: bool,
+    #[serde(default)]
+    pub active_profile_id: Option<i64>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            engine_path: None,
+            theme: Theme::Dark,
+            sync_on_startup: false,
+            analysis_threads: default_analysis_threads(),
+            analysis_hash_mb: default_analysis_hash_mb(),
+            background_analysis_threads: default_background_analysis_threads(),
+            show_advanced_technical: false,
+            enable_gamification: true,
+            reduce_animations: false,
+            sound_effects: true,
+            informal_blunder_label: false,
+            active_profile_id: None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq)]
@@ -610,7 +647,9 @@ fn backfill_catalog_v6(transaction: &rusqlite::Transaction<'_>) -> AppResult<()>
 fn read_settings(connection: &Connection) -> AppResult<Settings> {
     connection
         .query_row(
-            "SELECT engine_path, theme, sync_on_startup, analysis_threads, analysis_hash_mb, background_analysis_threads
+            "SELECT engine_path, theme, sync_on_startup, analysis_threads, analysis_hash_mb, background_analysis_threads,
+                    show_advanced_technical, enable_gamification, reduce_animations, sound_effects,
+                    informal_blunder_label, active_profile_id
              FROM application_settings WHERE id = 1",
             [],
             |row| {
@@ -630,6 +669,12 @@ fn read_settings(connection: &Connection) -> AppResult<Settings> {
                     analysis_threads: row.get::<_, u8>(3).unwrap_or(2).clamp(1, 16),
                     analysis_hash_mb: row.get::<_, u16>(4).unwrap_or(64).clamp(16, 1024),
                     background_analysis_threads: row.get::<_, u8>(5).unwrap_or(1).clamp(1, 8),
+                    show_advanced_technical: row.get::<_, i64>(6).unwrap_or(0) != 0,
+                    enable_gamification: row.get::<_, i64>(7).unwrap_or(1) != 0,
+                    reduce_animations: row.get::<_, i64>(8).unwrap_or(0) != 0,
+                    sound_effects: row.get::<_, i64>(9).unwrap_or(1) != 0,
+                    informal_blunder_label: row.get::<_, i64>(10).unwrap_or(0) != 0,
+                    active_profile_id: row.get::<_, Option<i64>>(11).unwrap_or(None),
                 })
             },
         )
@@ -674,7 +719,9 @@ pub fn save_settings(path: &Path, settings: &Settings) -> AppResult<()> {
         .execute(
             "UPDATE application_settings
              SET engine_path = ?1, theme = ?2, sync_on_startup = ?3,
-                 analysis_threads = ?4, analysis_hash_mb = ?5, background_analysis_threads = ?6
+                 analysis_threads = ?4, analysis_hash_mb = ?5, background_analysis_threads = ?6,
+                 show_advanced_technical = ?7, enable_gamification = ?8, reduce_animations = ?9,
+                 sound_effects = ?10, informal_blunder_label = ?11, active_profile_id = ?12
              WHERE id = 1",
             params![
                 settings.engine_path,
@@ -683,6 +730,12 @@ pub fn save_settings(path: &Path, settings: &Settings) -> AppResult<()> {
                 analysis_threads,
                 analysis_hash_mb,
                 background_analysis_threads,
+                i64::from(settings.show_advanced_technical),
+                i64::from(settings.enable_gamification),
+                i64::from(settings.reduce_animations),
+                i64::from(settings.sound_effects),
+                i64::from(settings.informal_blunder_label),
+                settings.active_profile_id,
             ],
         )
         .map_err(db_error)?;
@@ -732,6 +785,12 @@ mod tests {
                 analysis_threads: 2,
                 analysis_hash_mb: 64,
                 background_analysis_threads: 1,
+                show_advanced_technical: false,
+                enable_gamification: true,
+                reduce_animations: false,
+                sound_effects: true,
+                informal_blunder_label: false,
+                active_profile_id: None,
             }
         );
         db.pragma_update(None, "user_version", (MIGRATIONS.len() + 1) as i64)
@@ -760,6 +819,12 @@ mod tests {
             analysis_threads: 4,
             analysis_hash_mb: 128,
             background_analysis_threads: 2,
+            show_advanced_technical: true,
+            enable_gamification: false,
+            reduce_animations: true,
+            sound_effects: false,
+            informal_blunder_label: true,
+            active_profile_id: Some(7),
         };
         save_settings(&path, &settings).unwrap();
         let stored = load(&path).unwrap();
@@ -777,7 +842,10 @@ mod tests {
              INSERT INTO analysis_workspace (id, pgn, cursor, flipped) VALUES (1, '1. e4 *', 1, 1);",
         ).unwrap();
         migrate(&mut db).unwrap();
-        assert_eq!(read_settings(&db).unwrap().theme, Theme::Light);
+        let upgraded = read_settings(&db).unwrap();
+        assert_eq!(upgraded.theme, Theme::Light);
+        assert!(!upgraded.show_advanced_technical);
+        assert!(upgraded.enable_gamification);
         let pgn: String = db
             .query_row("SELECT pgn FROM analysis_workspace", [], |row| row.get(0))
             .unwrap();

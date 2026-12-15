@@ -253,7 +253,8 @@ fn read_payload_from_snapshot(conn: &Connection) -> AppResult<BackupPayload> {
     if table_exists(conn, "application_settings") {
         payload.portable_preferences = conn
             .query_row(
-                "SELECT theme, sync_on_startup, analysis_threads, analysis_hash_mb, background_analysis_threads
+                "SELECT theme, sync_on_startup, analysis_threads, analysis_hash_mb, background_analysis_threads,
+                        show_advanced_technical, enable_gamification, reduce_animations, sound_effects, informal_blunder_label
                  FROM application_settings WHERE id = 1",
                 [],
                 |r| {
@@ -263,6 +264,11 @@ fn read_payload_from_snapshot(conn: &Connection) -> AppResult<BackupPayload> {
                         analysis_threads: r.get(2)?,
                         analysis_hash_mb: r.get(3)?,
                         background_analysis_threads: r.get(4)?,
+                        show_advanced_technical: r.get::<_, i64>(5).unwrap_or(0) != 0,
+                        enable_gamification: r.get::<_, i64>(6).unwrap_or(1) != 0,
+                        reduce_animations: r.get::<_, i64>(7).unwrap_or(0) != 0,
+                        sound_effects: r.get::<_, i64>(8).unwrap_or(1) != 0,
+                        informal_blunder_label: r.get::<_, i64>(9).unwrap_or(0) != 0,
                     })
                 },
             )

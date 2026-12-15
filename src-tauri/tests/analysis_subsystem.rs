@@ -511,6 +511,7 @@ fn persistent_queue_prioritizes_recent_survives_restart_skips_completed_and_expo
             analysis_threads: 2,
             analysis_hash_mb: 64,
             background_analysis_threads: 1,
+            ..Settings::default()
         },
     )
     .unwrap();

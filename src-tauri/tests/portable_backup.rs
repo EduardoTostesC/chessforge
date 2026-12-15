@@ -190,6 +190,7 @@ fn populate_rich_source_db(db_path: &std::path::Path) -> (i64, i64) {
             analysis_threads: 4,
             analysis_hash_mb: 128,
             background_analysis_threads: 2,
+            ..Settings::default()
         },
     )
     .unwrap();
@@ -428,6 +429,7 @@ fn roundtrip_all_12_domains_windows_to_android_unencrypted_and_encrypted() {
             analysis_threads: 1,
             analysis_hash_mb: 32,
             background_analysis_threads: 1,
+            ..Settings::default()
         },
     )
     .unwrap();
@@ -956,6 +958,7 @@ fn interrupted_restore_rolls_back_atomically_and_preserves_safety_snapshot() {
             analysis_threads: 2,
             analysis_hash_mb: 64,
             background_analysis_threads: 1,
+            ..Settings::default()
         },
     )
     .unwrap();

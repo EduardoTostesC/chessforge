@@ -54,7 +54,7 @@ fn shelf_categories_permissions_and_all_20_unit_types_verified() {
     let user_ver: i32 = conn
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
-    assert_eq!(user_ver, 18, "Schema SQLite deve estar na versão 18");
+    assert_eq!(user_ver, 19, "Schema SQLite deve estar na versão 19");
 
     for cat in ALL_BOOK_CATEGORIES {
         let filtered = list_books_shelf_overview(
@@ -404,7 +404,7 @@ fn demo_pack_export_import_lifecycle_and_portable_backup_roundtrip() {
     // Exporta backup criptografado no Windows e restaura no Android
     let (encrypted_backup, export_rep) =
         export_backup_json(&win_db, Some("SenhaForteLivros2026!")).unwrap();
-    assert_eq!(export_rep.schema_version, 18);
+    assert_eq!(export_rep.schema_version, 19);
     assert!(export_rep.record_counts.book_attempts >= 1);
     assert!(export_rep.record_counts.book_annotations >= 1);
 

@@ -42,6 +42,12 @@ export type Settings = {
   analysisThreads?: number
   analysisHashMb?: number
   backgroundAnalysisThreads?: number
+  showAdvancedTechnical?: boolean
+  enableGamification?: boolean
+  reduceAnimations?: boolean
+  soundEffects?: boolean
+  informalBlunderLabel?: boolean
+  activeProfileId?: number | null
 }
 export type Workspace = { pgn: string; cursor: number; flipped: boolean }
 type LocalData = { settings: Settings; workspace: Workspace | null }
@@ -1277,6 +1283,36 @@ export const desktop = {
     invoke<SubmitBookAttemptResult>('submit_book_attempt', { req }),
   listBookReviewQueue: (bookId?: string | null) =>
     invoke<BookReviewItemView[]>('list_book_review_queue', { bookId: bookId ?? null }),
+  getOnboardingState: (profileKey?: number | null) =>
+    invoke<OnboardingStateView>('get_onboarding_state', { profileKey: profileKey ?? null }),
+  saveOnboardingDraft: (req: SaveOnboardingDraftRequest) =>
+    invoke<OnboardingStateView>('save_onboarding_draft', { req }),
+  completeOnboarding: (req: CompleteOnboardingRequest) =>
+    invoke<OnboardingStateView>('complete_onboarding', { req }),
+  skipOnboarding: (profileKey?: number | null) =>
+    invoke<OnboardingStateView>('skip_onboarding', { profileKey: profileKey ?? null }),
+  addRatingEntry: (input: RatingEntryInput) =>
+    invoke<PlayerRatingEntry>('add_rating_entry', { input }),
+  listRatingHistory: (profileKey?: number | null) =>
+    invoke<PlayerRatingEntry[]>('list_rating_history', { profileKey: profileKey ?? null }),
+  saveTrainingGoal: (input: TrainingGoalInput) =>
+    invoke<TrainingGoalEntry>('save_training_goal', { input }),
+  deleteTrainingGoal: (goalId: number) =>
+    invoke<void>('delete_training_goal', { goalId }),
+  saveTrainingAvailability: (days: DayAvailabilityEntry[], profileKey?: number | null) =>
+    invoke<DayAvailabilityEntry[]>('save_training_availability', {
+      profileKey: profileKey ?? null,
+      days,
+    }),
+  getTodayWorkout: (profileKey?: number | null, dateYmd?: string | null) =>
+    invoke<TodayWorkoutView>('get_today_workout', {
+      profileKey: profileKey ?? null,
+      dateYmd: dateYmd ?? null,
+    }),
+  updateDailyTask: (req: UpdateDailyTaskRequest) =>
+    invoke<TodayWorkoutView>('update_daily_task', { req }),
+  getEvolutionOverview: (profileKey?: number | null) =>
+    invoke<EvolutionOverviewView>('get_evolution_overview', { profileKey: profileKey ?? null }),
   chooseStockfish: () => open({ title: 'Selecionar Stockfish', filters: [{ name: 'Executável Windows', extensions: ['exe'] }] }),
 }
 
@@ -4320,6 +4356,260 @@ export type SubmitBookAttemptResult = {
   srsStability: number
   srsScheduledDays: number
   updatedProgress: BookProgressView
+}
+
+// ============================================================================
+// Onboarding Personalizado, Metas, "Treino de hoje" e "Minha evolução" (v19)
+// ============================================================================
+
+export type PlayerRatingEntry = {
+  id: number
+  profileKey: number
+  platform: string
+  modality: string
+  ratingValue: number
+  source: string
+  isProvisional: boolean
+  referenceDate: string
+  notes: string
+  recordedAtMs: number
+}
+
+export type RatingEntryInput = {
+  profileKey?: number | null
+  platform: string
+  modality: string
+  ratingValue: number
+  source?: string
+  isProvisional?: boolean
+  referenceDate?: string
+  notes?: string
+}
+
+export type TrainingGoalEntry = {
+  id: number
+  profileKey: number
+  goalKind: string
+  horizon: string
+  horizonMonths: number
+  title: string
+  platform: string
+  modality: string
+  baselineRating: number | null
+  targetRating: number | null
+  targetNumericValue: number | null
+  currentNumericValue: number
+  targetDate: string
+  priority: number
+  status: string
+  realismNote: string
+  createdAtMs: number
+  updatedAtMs: number
+}
+
+export type TrainingGoalInput = {
+  id?: number | null
+  profileKey?: number | null
+  goalKind: string
+  horizon?: string
+  horizonMonths?: number
+  title: string
+  platform?: string
+  modality?: string
+  baselineRating?: number | null
+  targetRating?: number | null
+  targetNumericValue?: number | null
+  currentNumericValue?: number
+  targetDate?: string
+  priority?: number
+  status?: string
+}
+
+export type DayAvailabilityEntry = {
+  dayOfWeek: number
+  dayCode: string
+  dayLabel: string
+  minutes: number
+  isRestDay: boolean
+  preferredSlot: string
+}
+
+export type OnboardingStateView = {
+  profileKey: number
+  status: 'not_started' | 'in_progress' | 'skipped' | 'completed'
+  currentStep: number
+  primaryGoal: string
+  secondaryGoals: string[]
+  customGoalText: string
+  experienceLevel: string
+  priorityModalities: string[]
+  studyPreferences: string[]
+  preferredTimeOfDay: string
+  maxSessionMinutes: number
+  preferShortSessions: boolean
+  variableAvailability: boolean
+  draftJson: string
+  diagnosticAssessmentId: number | null
+  startedAtMs: number | null
+  completedAtMs: number | null
+  updatedAtMs: number
+  hasExistingActivity: boolean
+  weeklyTotalMinutes: number
+  ratings: PlayerRatingEntry[]
+  goals: TrainingGoalEntry[]
+  availability: DayAvailabilityEntry[]
+}
+
+export type SaveOnboardingDraftRequest = {
+  profileKey?: number | null
+  currentStep: number
+  primaryGoal?: string
+  secondaryGoals?: string[]
+  customGoalText?: string
+  experienceLevel?: string
+  priorityModalities?: string[]
+  studyPreferences?: string[]
+  preferredTimeOfDay?: string
+  maxSessionMinutes?: number
+  preferShortSessions?: boolean
+  variableAvailability?: boolean
+  draftJson?: string
+  diagnosticAssessmentId?: number | null
+}
+
+export type OnboardingTournamentInput = {
+  name: string
+  startDate: string
+  modality: string
+  timeControl?: string
+  roundsCount?: number
+  objectives?: string
+}
+
+export type CompleteOnboardingRequest = {
+  profileKey?: number | null
+  primaryGoal: string
+  secondaryGoals: string[]
+  customGoalText: string
+  experienceLevel: string
+  priorityModalities: string[]
+  studyPreferences: string[]
+  preferredTimeOfDay: string
+  maxSessionMinutes: number
+  preferShortSessions: boolean
+  variableAvailability: boolean
+  diagnosticAssessmentId?: number | null
+  ratings: RatingEntryInput[]
+  goals: TrainingGoalInput[]
+  availability: DayAvailabilityEntry[]
+  upcomingTournament?: OnboardingTournamentInput | null
+}
+
+export type DailyTrainingTaskView = {
+  id: number
+  profileKey: number
+  dateYmd: string
+  sortOrder: number
+  pillar: string
+  title: string
+  subtitle: string
+  reason: string
+  plannedMinutes: number
+  actualMinutes: number
+  status: 'pending' | 'in_progress' | 'paused' | 'partial' | 'completed' | 'skipped'
+  targetView: string
+  targetPayloadJson: string
+  startedAtMs: number | null
+  completedAtMs: number | null
+  updatedAtMs: number
+}
+
+export type TodayWorkoutView = {
+  profileKey: number
+  dateYmd: string
+  dayLabel: string
+  isRestDay: boolean
+  plannedTotalMinutes: number
+  completedMinutes: number
+  completedTasks: number
+  totalTasks: number
+  progressPct: number
+  missedYesterdayNotice: string | null
+  adaptationSummary: string | null
+  tasks: DailyTrainingTaskView[]
+}
+
+export type UpdateDailyTaskRequest = {
+  taskId: number
+  action: 'start' | 'pause' | 'resume' | 'complete' | 'partial' | 'skip' | 'swap' | 'duration' | 'reorder'
+  actualMinutes?: number | null
+  plannedMinutes?: number | null
+  newPillar?: string | null
+  direction?: number | null
+}
+
+export type RatingSeriesPoint = {
+  date: string
+  value: number
+  source: string
+  isProvisional: boolean
+}
+
+export type RatingSeriesView = {
+  platform: string
+  modality: string
+  latestValue: number
+  deltaFromFirst: number
+  isProvisional: boolean
+  points: RatingSeriesPoint[]
+}
+
+export type WeeklyDayOverview = {
+  dayOfWeek: number
+  dayCode: string
+  dayLabel: string
+  dateYmd: string
+  isToday: boolean
+  isRestDay: boolean
+  plannedMinutes: number
+  completedMinutes: number
+  focusAreas: string[]
+}
+
+export type PedagogicalAchievementView = {
+  achievementKey: string
+  title: string
+  description: string
+  category: string
+  unlockedAtMs: number
+}
+
+export type WeeklyReviewSummary = {
+  completedSummary: string
+  improvedSummary: string
+  attentionSummary: string
+  nextAdjustmentSummary: string
+}
+
+export type EvolutionOverviewView = {
+  profileKey: number
+  streakDays: number
+  streakNote: string
+  studyMinutes7d: number
+  studyMinutes30d: number
+  weeklyBudgetMinutes: number
+  weeklyCompletionPct: number
+  tasksCompleted7d: number
+  exercisesSolved7d: number
+  avgAccuracyPct: number | null
+  recentBlundersPerGame: number | null
+  masteredLessonsCount: number
+  ratingSeries: RatingSeriesView[]
+  goals: TrainingGoalEntry[]
+  weeklyDays: WeeklyDayOverview[]
+  weeklyReview: WeeklyReviewSummary
+  recentAdjustments: string[]
+  achievements: PedagogicalAchievementView[]
 }
 
 export function describeError(error: unknown) {
