@@ -9,6 +9,7 @@ import {
   Sliders,
   TrendingUp,
 } from 'lucide-react'
+import { useExperiencePreferences } from '../context/PreferencesContext'
 import {
   desktop,
   desktopAvailable,
@@ -41,6 +42,7 @@ export function AdaptiveCoachView({
   onLaunchOpenings,
   onLaunchReview,
 }: Props) {
+  const prefs = useExperiencePreferences()
   const native = desktopAvailable
   const [tab, setTab] = useState<CoachTab>('plan')
   const [report, setReport] = useState<CoachEvolutionReport | null>(null)
@@ -145,10 +147,9 @@ export function AdaptiveCoachView({
       <section className="page-shell">
         <header className="page-header">
           <div>
-            <h1>ChessForge Adaptive Coach</h1>
+            <h1>Treinador pessoal</h1>
             <p className="muted">
-              O Treinador Adaptativo requer a persistência local Tauri/SQLite para adaptar o plano
-              às suas partidas, diagnósticos e revisões FSRS-5.
+              O plano adaptativo detalhado salva seus progressos localmente no aplicativo instalado para Windows e Android.
             </p>
           </div>
         </header>
@@ -162,10 +163,11 @@ export function AdaptiveCoachView({
     <section className="page-shell coach-shell">
       <header className="page-header">
         <div>
-          <h1>ChessForge Adaptive Coach</h1>
+          <h1>Plano detalhado de treinamento</h1>
           <p className="muted">
-            Planejamento adaptativo movido por recorrência, gravidade, confiança dos diagnósticos,
-            revisões FSRS-5 e aderência real.
+            {prefs.showAdvancedTechnical
+              ? 'Planejamento adaptativo movido por recorrência, gravidade, confiança dos diagnósticos, revisões FSRS-5 e aderência real.'
+              : 'Planejamento que se ajusta automaticamente às suas partidas, revisões pendentes e constância semanal.'}
           </p>
         </div>
         <div className="action-row">
@@ -476,7 +478,7 @@ export function AdaptiveCoachView({
               />
             </label>
             <label>
-              <span>Revisões FSRS-5/semana</span>
+              <span>{prefs.showAdvancedTechnical ? 'Revisões FSRS-5/semana' : 'Revisões espaçadas/semana'}</span>
               <input
                 type="number"
                 min={5}
@@ -534,7 +536,7 @@ export function AdaptiveCoachView({
               </small>
             </article>
             <article className="kpi-card">
-              <span className="kpi-label">Meta de revisões FSRS-5</span>
+              <span className="kpi-label">{prefs.showAdvancedTechnical ? 'Meta de revisões FSRS-5' : 'Meta de revisões'}</span>
               <strong>{report.weeklySrsProgressPct.toFixed(0)}%</strong>
               <small>
                 {report.srsReviews7d} / {report.profile.weeklySrsGoal} na semana

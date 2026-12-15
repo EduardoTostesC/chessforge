@@ -825,7 +825,7 @@ export function ChessForgeLibraryView({
           className={section === 'editorial' ? 'control accent' : 'control subtle'}
           onClick={() => setSection('editorial')}
         >
-          Pipeline Editorial
+          Gerenciar conteúdo
         </button>
       </div>
 
@@ -835,7 +835,7 @@ export function ChessForgeLibraryView({
         </div>
       )}
       {notice && <div className="edu-card oa-check-ok">{notice}</div>}
-      {loading && !overview && <div className="edu-card muted">Carregando ChessForge Library…</div>}
+      {loading && !overview && <div className="edu-card muted">Carregando Biblioteca…</div>}
 
       {/* SEÇÃO 1: ACERVO HISTÓRICO & ESTUDOS */}
       {section === 'archive' && overview && (

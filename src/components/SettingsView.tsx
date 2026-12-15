@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CloudDownload, Cpu, FileDown, FolderOpen, HardDrive, Info, MonitorCog, Moon, RotateCcw, SlidersHorizontal, Sun } from 'lucide-react'
+import { CloudDownload, Compass, Cpu, FileDown, FolderOpen, HardDrive, Info, MonitorCog, Moon, RotateCcw, SlidersHorizontal, Sparkles, Sun } from 'lucide-react'
 import {
   describeError,
   desktop,
@@ -30,6 +30,7 @@ export function SettingsView({
   platformInfo = null,
   informalBlunderLabel = false,
   onToggleInformalBlunder,
+  onOpenOnboarding,
   onChoose,
   onChange,
   onBackupApplied,
@@ -41,6 +42,7 @@ export function SettingsView({
   platformInfo?: PlatformInfo | null
   informalBlunderLabel?: boolean
   onToggleInformalBlunder?: (enabled: boolean) => void
+  onOpenOnboarding?: () => void
   onChoose: () => void
   onChange: (settings: Settings) => void
   onBackupApplied?: (report: BackupApplyReport) => void
@@ -71,10 +73,10 @@ export function SettingsView({
       const latest = desktopAvailable
         ? await desktop.getTechnicalDiagnostics()
         : {
-            appVersion: '1.0.0-rc.3',
+            appVersion: '1.0.0-rc.4',
             os: platformCaps.os,
             arch: 'web-preview',
-            sqliteSchemaVersion: 18,
+            sqliteSchemaVersion: 19,
             databaseBytes: 0,
             totalGames: 0,
             personalProfiles: 0,
@@ -120,7 +122,7 @@ export function SettingsView({
     <div className="settings-shell">
       <div className="settings-tabs" role="tablist" aria-label="Categorias de Configurações">
         <button type="button" role="tab" aria-selected={category === 'general'} className={category === 'general' ? 'control accent compact' : 'control subtle compact'} onClick={() => setCategory('general')}>
-          <MonitorCog size={15} /> Aparência e geral
+          <MonitorCog size={15} /> Aparência e experiência
         </button>
         <button type="button" role="tab" aria-selected={category === 'analysis'} className={category === 'analysis' ? 'control accent compact' : 'control subtle compact'} onClick={() => setCategory('analysis')}>
           <Cpu size={15} /> Análise e Stockfish
@@ -149,6 +151,81 @@ export function SettingsView({
                 <button type="button" className="control" aria-pressed={settings.theme === 'light'} disabled={busy}
                   onClick={() => onChange({ ...settings, theme: 'light' })}><Sun size={16} /> Claro</button>
               </div>
+              <hr className="settings-divider" />
+              <div className="settings-toggle-stack">
+                <label className="auto-analyze-toggle">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(settings.showAdvancedTechnical)}
+                    disabled={busy}
+                    onChange={(event) => onChange({ ...settings, showAdvancedTechnical: event.target.checked })}
+                  />
+                  <span>
+                    <strong>Mostrar informações técnicas avançadas</strong>
+                    <small className="muted" style={{ display: 'block' }}>
+                      Exibe métricas estatísticas, detalhes da engine, informações de algoritmos e indicadores especializados.
+                    </small>
+                  </span>
+                </label>
+                <label className="auto-analyze-toggle">
+                  <input
+                    type="checkbox"
+                    checked={settings.enableGamification ?? true}
+                    disabled={busy}
+                    onChange={(event) => onChange({ ...settings, enableGamification: event.target.checked })}
+                  />
+                  <span>
+                    <strong>Mostrar sequências e marcos de aprendizado</strong>
+                    <small className="muted" style={{ display: 'block' }}>
+                      Exibe sequência consistente (respeitando dias de descanso) e conquistas pedagógicas.
+                    </small>
+                  </span>
+                </label>
+                <label className="auto-analyze-toggle">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(settings.reduceAnimations)}
+                    disabled={busy}
+                    onChange={(event) => onChange({ ...settings, reduceAnimations: event.target.checked })}
+                  />
+                  <span>
+                    <strong>Reduzir animações</strong>
+                    <small className="muted" style={{ display: 'block' }}>
+                      Diminui transições visuais para maior conforto e foco.
+                    </small>
+                  </span>
+                </label>
+                <label className="auto-analyze-toggle">
+                  <input
+                    type="checkbox"
+                    checked={settings.soundEffects ?? true}
+                    disabled={busy}
+                    onChange={(event) => onChange({ ...settings, soundEffects: event.target.checked })}
+                  />
+                  <span>
+                    <strong>Sons sutis de tabuleiro e feedback</strong>
+                    <small className="muted" style={{ display: 'block' }}>
+                      Ativa ou silencia feedback sonoro durante exercícios.
+                    </small>
+                  </span>
+                </label>
+              </div>
+            </div>
+          </section>
+
+          <section className="panel">
+            <header className="panel-heading">
+              <div className="panel-title"><span className="panel-symbol"><Compass size={19} /></span><div><h2>Meu plano e personalização</h2><p>Revise objetivos, metas, disponibilidade ou refaça o diagnóstico</p></div></div>
+            </header>
+            <div className="panel-body settings-body">
+              <p className="muted">
+                Você pode atualizar seus objetivos, horários semanais, dias de descanso ou metas de rating a qualquer momento — seu histórico e progresso nunca são apagados.
+              </p>
+              {onOpenOnboarding && (
+                <button type="button" className="control accent" onClick={onOpenOnboarding}>
+                  <Sparkles size={15} /> Editar plano inicial e metas
+                </button>
+              )}
             </div>
           </section>
 
@@ -319,8 +396,8 @@ export function SettingsView({
             </header>
             <div className="panel-body settings-body">
               <dl className="overview-stats">
-                <div><dt>Versão</dt><dd>{diag?.appVersion ?? '1.0.0-rc.3'}</dd></div>
-                <div><dt>Esquema SQLite</dt><dd>v{diag?.sqliteSchemaVersion ?? 18}</dd></div>
+                <div><dt>Versão</dt><dd>{diag?.appVersion ?? '1.0.0-rc.4'}</dd></div>
+                <div><dt>Esquema SQLite</dt><dd>v{diag?.sqliteSchemaVersion ?? 19}</dd></div>
                 <div><dt>Armazenamento</dt><dd>{diag ? formatBytes(diag.databaseBytes) : '—'}</dd></div>
                 <div><dt>Livros instalados</dt><dd>{diag?.booksInstalled ?? 13}</dd></div>
               </dl>

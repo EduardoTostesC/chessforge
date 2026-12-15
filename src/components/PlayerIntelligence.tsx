@@ -11,7 +11,9 @@ import {
   Target,
   TrendingUp,
 } from 'lucide-react'
+import { useExperiencePreferences } from '../context/PreferencesContext'
 import { formatModality, NORMALIZED_MODALITIES, type PlayerProfile } from '../domain/catalog'
+import { formatAverageMoveLossLabel } from '../domain/terminology'
 import {
   describeError,
   desktop,
@@ -62,6 +64,7 @@ export function PlayerIntelligence({
   onOpenEvidence: (gameId: number, ply: number) => void
   onOpenReviewQueue: () => void
 }) {
+  const prefs = useExperiencePreferences()
   const [profiles, setProfiles] = useState<PlayerProfile[]>([])
   const [query, setQuery] = useState<IntelligenceQuery>(defaultQuery)
   const [opponentInput, setOpponentInput] = useState('')
@@ -125,7 +128,7 @@ export function PlayerIntelligence({
     return (
       <section className="panel">
         <div className="panel-body">
-          <p className="muted">O ChessForge Player Intelligence requer o banco SQLite local e análises do aplicativo para Windows.</p>
+          <p className="muted">O Diagnóstico do jogador analisa suas partidas salvas localmente no aplicativo instalado para Windows e Android.</p>
         </div>
       </section>
     )
@@ -142,8 +145,8 @@ export function PlayerIntelligence({
           <div className="panel-title">
             <span className="panel-symbol"><Brain size={19} /></span>
             <div>
-              <h2>ChessForge Player Intelligence</h2>
-              <p>Diagnóstico verificável baseado exclusivamente nas suas partidas reais e análises Stockfish</p>
+              <h2>Diagnóstico do jogador</h2>
+              <p>Análise baseada exclusivamente nas suas partidas reais avaliadas pelo Stockfish</p>
             </div>
           </div>
           <div className="row wrap">
@@ -363,24 +366,38 @@ export function PlayerIntelligence({
                 <div className="panel intel-kpi">
                   <span className="muted">Precisão média</span>
                   <strong>{agg.avgAccuracy != null ? `${agg.avgAccuracy.toLocaleString('pt-BR')}%` : '—'}</strong>
-                  <small className="muted">ACPL: {agg.avgCplAllMoves != null ? agg.avgCplAllMoves.toLocaleString('pt-BR') : '—'}</small>
+                  <small className="muted">
+                    {formatAverageMoveLossLabel(prefs.showAdvancedTechnical)}:{' '}
+                    {agg.avgCplAllMoves != null ? agg.avgCplAllMoves.toLocaleString('pt-BR') : '—'}
+                  </small>
                 </div>
                 <div className="panel intel-kpi">
                   <span className="muted">Erros por 100 lances</span>
                   <strong>{agg.errorsPer100Moves.toLocaleString('pt-BR')}</strong>
-                  <small className="muted">{agg.totalErrors} erros · {agg.totalBlunders} capivaradas</small>
+                  <small className="muted">
+                    {agg.totalErrors} erros · {agg.totalBlunders}{' '}
+                    {prefs.informalBlunderLabel ? 'capivaradas' : 'erros graves'}
+                  </small>
                 </div>
                 <div className="panel intel-kpi">
-                  <span className="muted">Perda média (ΔW)</span>
-                  <strong>{agg.avgWinLossAllMoves.toLocaleString('pt-BR')}%</strong>
-                  <small className="muted">por lance comparável (n={q.evaluatedComparablePlies})</small>
+                  <span className="muted">
+                    {prefs.showAdvancedTechnical ? 'Perda média (ΔW)' : 'Perda média de chance'}
+                  </span>
+                  <strong>{agg.avgWinLossAllMoves.toLocaleString('pt-BR')} p.p.</strong>
+                  <small className="muted">
+                    {prefs.showAdvancedTechnical
+                      ? `por lance comparável (n=${q.evaluatedComparablePlies})`
+                      : `em ${q.evaluatedComparablePlies} lances avaliados`}
+                  </small>
                 </div>
                 <div className="panel intel-kpi">
                   <span className="muted">Conversão de vantagem</span>
                   <strong>{agg.advantageConversion.ratePct != null ? `${agg.advantageConversion.ratePct.toLocaleString('pt-BR')}%` : '—'}</strong>
                   <small className="muted">
                     {agg.advantageConversion.opportunities > 0
-                      ? `${agg.advantageConversion.successes}/${agg.advantageConversion.opportunities} (IC 95%: ${agg.advantageConversion.ci95Low}–${agg.advantageConversion.ci95High}%)`
+                      ? prefs.showAdvancedTechnical
+                        ? `${agg.advantageConversion.successes}/${agg.advantageConversion.opportunities} (IC 95%: ${agg.advantageConversion.ci95Low}–${agg.advantageConversion.ci95High}%)`
+                        : `${agg.advantageConversion.successes} de ${agg.advantageConversion.opportunities} convertidas`
                       : 'Sem oportunidades ≥ +2,50'}
                   </small>
                 </div>
@@ -389,7 +406,9 @@ export function PlayerIntelligence({
                   <strong>{agg.recoveryRate.ratePct != null ? `${agg.recoveryRate.ratePct.toLocaleString('pt-BR')}%` : '—'}</strong>
                   <small className="muted">
                     {agg.recoveryRate.opportunities > 0
-                      ? `${agg.recoveryRate.successes}/${agg.recoveryRate.opportunities} salvas (IC 95%: ${agg.recoveryRate.ci95Low}–${agg.recoveryRate.ci95High}%)`
+                      ? prefs.showAdvancedTechnical
+                        ? `${agg.recoveryRate.successes}/${agg.recoveryRate.opportunities} salvas (IC 95%: ${agg.recoveryRate.ci95Low}–${agg.recoveryRate.ci95High}%)`
+                        : `${agg.recoveryRate.successes} de ${agg.recoveryRate.opportunities} salvas`
                       : 'Sem posições ≤ −2,50'}
                   </small>
                 </div>
@@ -409,7 +428,9 @@ export function PlayerIntelligence({
                     <div className="row wrap">
                       <span className="coverage-pill">Precisão: {formatSigned(agg.selfComparison.accuracyDelta, ' pp')}</span>
                       <span className="coverage-pill">Erros/100: {formatSigned(agg.selfComparison.errorsPer100Delta)}</span>
-                      <span className="coverage-pill">ACPL: {formatSigned(agg.selfComparison.acplDelta)}</span>
+                      <span className="coverage-pill">
+                        {prefs.showAdvancedTechnical ? 'ACPL' : 'Perda média'}: {formatSigned(agg.selfComparison.acplDelta)}
+                      </span>
                     </div>
                   )}
                 </header>
@@ -527,7 +548,7 @@ export function PlayerIntelligence({
                           <th>Lances</th>
                           <th>Precisão</th>
                           <th>Erros/100</th>
-                          <th>ACPL</th>
+                          <th>{prefs.showAdvancedTechnical ? 'ACPL' : 'Perda média'}</th>
                         </tr>
                       </thead>
                       <tbody>

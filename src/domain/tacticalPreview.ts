@@ -21,7 +21,7 @@ export const TACTICAL_TRAINING_MODES: {
   { mode: 'missed_review', label: 'Revisão de errados', description: 'Revisa exercícios com falhas ou lapsos recentes.', badge: 'Correção' },
   { mode: 'own_games', label: 'Erros das próprias partidas', description: 'Exercícios gerados das suas partidas Chess.com/Lichess com link para o jogo original.', badge: 'Partidas reais' },
   { mode: 'defense_training', label: 'Treinamento de defesa', description: 'Combinações defensivas, recursos de empate e contrajogo ativo.', badge: 'Defesa' },
-  { mode: 'retention_eval', label: 'Avaliação de retenção', description: 'Fila espaçada FSRS-5 de posições vencidas para consolidar memória.', badge: 'FSRS-5' },
+  { mode: 'retention_eval', label: 'Avaliação de retenção', description: 'Revisão espaçada de posições vencidas para consolidar a memória.', badge: 'Revisão' },
   { mode: 'mastery_exam', label: 'Prova de domínio (inéditas)', description: 'Somente posições nunca vistas antes, sem dicas; exige >= 80%.', badge: 'Inéditas' },
   { mode: 'repetition_cycles', label: 'Ciclos de repetição', description: 'Conjuntos próprios repetidos em ciclos progressivamente mais rápidos.', badge: 'Ciclos' },
 ]

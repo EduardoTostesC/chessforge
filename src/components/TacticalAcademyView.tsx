@@ -27,8 +27,10 @@ import {
   Target,
   Trash2,
 } from 'lucide-react'
+import { useExperiencePreferences } from '../context/PreferencesContext'
 import { parseUciArrow, type Promotion } from '../domain/chess'
 import { formatBytes } from '../domain/educationPreview'
+import { formatSpacedReviewsLabel, formatTacticalRating } from '../domain/terminology'
 import {
   buildPreviewTacticalOverview,
   buildPreviewTacticalSession,
@@ -72,6 +74,7 @@ export function TacticalAcademyView({
   onOpenGameReview?: (gameId: number, ply?: number | null) => void
   onOpenGameBoard?: (gameId: number, ply?: number | null) => void
 }) {
+  const prefs = useExperiencePreferences()
   const [tab, setTab] = useState<TacTab>('modes')
   const [modality, setModality] = useState<string>('All')
   const [overview, setOverview] = useState<TacticalAcademyOverview | null>(null)
@@ -363,7 +366,9 @@ export function TacticalAcademyView({
         setAltVerifyNotice(res.explanation)
       } else {
         setAltVerifyNotice(
-          'Auditoria de alternativas equivalentes por Stockfish MultiPV e Tablebases Syzygy executa no runtime nativo Windows/Android.',
+          prefs.showAdvancedTechnical
+            ? 'Auditoria de alternativas equivalentes por Stockfish MultiPV e Tablebases Syzygy executa no aplicativo instalado (Windows/Android).'
+            : 'A verificação de lances alternativos com Stockfish funciona no aplicativo instalado para Windows e Android.',
         )
       }
     } catch (err) {
@@ -609,7 +614,7 @@ export function TacticalAcademyView({
 
   const handleGenerateOwnGameTactics = async () => {
     if (!desktopAvailable) {
-      setNotice('A geração de exercícios das próprias partidas analisadas requer o banco SQLite nativo.')
+      setNotice('A geração de exercícios das suas próprias partidas analisadas funciona no aplicativo instalado.')
       return
     }
     setBusy(true)
@@ -629,19 +634,26 @@ export function TacticalAcademyView({
   }
 
   const profile = overview?.profile
+  const totalTacticalAttempts = (profile?.novelAttempts ?? 0) + (profile?.knownAttempts ?? 0)
+  const ratingView = formatTacticalRating(
+    profile?.tacticalRating,
+    profile?.ratingRd,
+    totalTacticalAttempts,
+    prefs.showAdvancedTechnical,
+  )
 
   return (
-    <div className="edu-body-stack" aria-label="ChessForge Tactical Academy">
-      {/* KPI Strip: Separação rigorosa Reconhecimento (Conhecidas) vs. Inéditas */}
-      <section className="panel" aria-label="Indicadores táticos e separação conhecidas vs inéditas">
+    <div className="edu-body-stack" aria-label="Academia de Táticas">
+      {/* Faixa de indicadores táticos (Modo Simples vs. Modo Avançado) */}
+      <section className="panel" aria-label="Indicadores de desempenho tático">
         <div className="panel-body tac-kpi-grid">
           <div className="edu-pillar">
-            <span>Rating tático adaptativo</span>
-            <strong>{profile ? Math.round(profile.tacticalRating) : '—'}</strong>
-            <small>RD ±{profile ? Math.round(profile.ratingRd) : '—'}</small>
+            <span>{ratingView.label}</span>
+            <strong>{ratingView.valueText}</strong>
+            <small>{ratingView.subtitle}</small>
           </div>
           <div className="edu-pillar">
-            <span>Resolução inédita (1ª vez)</span>
+            <span>Posições inéditas</span>
             <strong>
               {profile?.novelAccuracyPct != null ? `${profile.novelAccuracyPct}%` : '—'}
             </strong>
@@ -651,44 +663,46 @@ export function TacticalAcademyView({
             </small>
           </div>
           <div className="edu-pillar">
-            <span>Reconhecimento (conhecidas)</span>
+            <span>Posições já vistas</span>
             <strong>
               {profile?.knownAccuracyPct != null ? `${profile.knownAccuracyPct}%` : '—'}
             </strong>
             <small>
               {profile ? `${profile.knownSolved}/${profile.knownAttempts}` : '0/0'} ·{' '}
-              {profile?.knownAvgSec != null ? `${profile.knownAvgSec}s/pos` : 'ciclos/revisões'}
+              {profile?.knownAvgSec != null ? `${profile.knownAvgSec}s/pos` : 'revisões e ciclos'}
             </small>
           </div>
           <div className="edu-pillar">
-            <span>Sequência sem dicas / Base</span>
-            <strong>{profile ? `${profile.bestNoHintStreak} máx.` : '0'}</strong>
+            <span>Melhor sequência sem dicas</span>
+            <strong>{profile ? `${profile.bestNoHintStreak}` : '0'}</strong>
             <small>
-              {overview ? `${overview.totalExercises} exercícios · ${overview.dueReviewsCount} FSRS-5` : '—'}
+              {overview
+                ? `${overview.totalExercises} exercícios · ${formatSpacedReviewsLabel(overview.dueReviewsCount, prefs.showAdvancedTechnical)}`
+                : '—'}
             </small>
           </div>
         </div>
-        {profile && (
+        {profile && prefs.showAdvancedTechnical && (
           <p className="tac-separation-note">{profile.separationNote}</p>
         )}
       </section>
 
-      {/* Navegação interna da Academia Tática */}
-      <div className="edu-tabbar" role="tablist" aria-label="Seções da Tactical Academy">
+      {/* Navegação interna da Academia de Táticas */}
+      <div className="edu-tabbar" role="tablist" aria-label="Seções de Táticas">
         <button type="button" role="tab" aria-selected={tab === 'modes'} className={tab === 'modes' ? 'control accent' : 'control subtle'} onClick={() => setTab('modes')}>
-          <Swords size={15} /> 12 Modos de treinamento
+          <Swords size={15} /> Treinar agora
         </button>
         <button type="button" role="tab" aria-selected={tab === 'tracks'} className={tab === 'tracks' ? 'control accent' : 'control subtle'} onClick={() => setTab('tracks')}>
-          <BookOpen size={15} /> Trilhas táticas ({overview?.tracks.length ?? 31} temas)
+          <BookOpen size={15} /> Aprender por tema ({overview?.tracks.length ?? 31})
         </button>
         <button type="button" role="tab" aria-selected={tab === 'cycles'} className={tab === 'cycles' ? 'control accent' : 'control subtle'} onClick={() => setTab('cycles')}>
           <Repeat size={15} /> Ciclos de repetição ({overview?.repetitionSets.length ?? 0})
         </button>
         <button type="button" role="tab" aria-selected={tab === 'priorities'} className={tab === 'priorities' ? 'control accent' : 'control subtle'} onClick={() => setTab('priorities')}>
-          <Target size={15} /> Prioridades das partidas
+          <Target size={15} /> Meus erros
         </button>
         <button type="button" role="tab" aria-selected={tab === 'sources'} className={tab === 'sources' ? 'control accent' : 'control subtle'} onClick={() => setTab('sources')}>
-          <CloudDownload size={15} /> Lichess CC0 & Pacotes Offline
+          <CloudDownload size={15} /> Pacotes offline e Lichess
         </button>
       </div>
 

@@ -10,9 +10,9 @@ test('ChessForge Tactical Academy: 31 trilhas, 12 modos, ciclos de repetição, 
   await page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('button', { name: 'Táticas', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Táticas', exact: true })).toBeVisible()
 
-  // 2) Confirma separação explícita entre Resolução inédita vs. Reconhecimento (conhecidas)
-  await expect(page.getByText('Resolução inédita (1ª vez)')).toBeVisible()
-  await expect(page.getByText('Reconhecimento (conhecidas)')).toBeVisible()
+  // 2) Confirma separação explícita entre posições inéditas vs. já vistas (sem expor RD ± no Modo Simples)
+  await expect(page.getByText('Posições inéditas')).toBeVisible()
+  await expect(page.getByText('Posições já vistas')).toBeVisible()
 
   // 3) Confirma os 12 modos de treinamento e inicia um modo (Prova de domínio inédita)
   await expect(page.getByRole('heading', { name: 'Cálculo sem mover peças' })).toBeVisible()
@@ -23,8 +23,8 @@ test('ChessForge Tactical Academy: 31 trilhas, 12 modos, ciclos de repetição, 
   await expect(page.getByText(/Somente inéditas/)).toBeVisible()
   await page.getByRole('button', { name: 'Trocar modo' }).click()
 
-  // 4) Abre Trilhas táticas (31 temas), filtra por Zugzwang e confirma lição + checklist + demo
-  await page.getByRole('tab', { name: /Trilhas táticas \(31 temas\)/ }).click()
+  // 4) Abre Aprender por tema (31 temas), filtra por Zugzwang e confirma lição + checklist + demo
+  await page.getByRole('tab', { name: /Aprender por tema \(31\)/ }).click()
   await page.getByLabel('Filtrar temas táticos').fill('Zugzwang')
   await page.getByRole('button', { name: /Zugzwang/ }).click()
   await expect(page.getByRole('heading', { name: 'Zugzwang', exact: true, level: 2 })).toBeVisible()
@@ -38,8 +38,8 @@ test('ChessForge Tactical Academy: 31 trilhas, 12 modos, ciclos de repetição, 
   await page.getByRole('button', { name: /Criar conjunto e iniciar Ciclo 1/ }).click()
   await expect(page.getByText(/Ciclo 1/).first()).toBeVisible()
 
-  // 6) Abre Base Lichess CC0 & Pacotes Offline, instala pacote opcional para Android/Windows
-  await page.getByRole('tab', { name: /Lichess CC0 & Pacotes Offline/ }).click()
+  // 6) Abre Pacotes offline e Lichess, instala pacote opcional para Android/Windows
+  await page.getByRole('tab', { name: /Pacotes offline e Lichess/ }).click()
   await expect(page.getByText(/Lichess Puzzle Database \(CC0-1\.0\)/)).toBeVisible()
   await page.getByRole('button', { name: 'Instalar pacote offline' }).first().click()
   await expect(page.getByText(/instalado/)).toBeVisible()

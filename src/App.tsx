@@ -18,6 +18,7 @@ import { LibraryView } from './components/LibraryView'
 import { MobileBottomNav } from './components/MobileBottomNav'
 import { MoveHistory, type ExplorationState } from './components/MoveHistory'
 import { NotationDialog } from './components/NotationDialog'
+import { OnboardingWizard } from './components/OnboardingWizard'
 import { OnlineSync } from './components/OnlineSync'
 import { OpeningAcademyView } from './components/OpeningAcademyView'
 import { OpeningIntelligence } from './components/OpeningIntelligence'
@@ -28,6 +29,12 @@ import { SettingsView } from './components/SettingsView'
 import { Sidebar, type View } from './components/Sidebar'
 import { StrategyAcademyView } from './components/StrategyAcademyView'
 import { TacticalAcademyView } from './components/TacticalAcademyView'
+import { TodayWorkoutView } from './components/TodayWorkoutView'
+import {
+  DEFAULT_EXPERIENCE_PREFERENCES,
+  PreferencesContext,
+  type ExperiencePreferences,
+} from './context/PreferencesContext'
 import { appendMove, importStudy, newStudy, parseUciArrow, positionAt, positionLabel, type Format, type Promotion } from './domain/chess'
 import { computeMaterial } from './domain/material'
 import { useInteractiveAnalysis } from './hooks/useInteractiveAnalysis'
@@ -40,6 +47,7 @@ import {
   fetchNativePlatformInfo,
   type EduDiagnosticResult,
   type EduDomain,
+  type OnboardingStateView,
   type PlatformInfo,
   type Settings,
   type Workspace,
@@ -93,8 +101,10 @@ export function App() {
   const [librarySubtab, setLibrarySubtab] = useState<'library' | 'packages'>('library')
   const [tournamentsSubtab, setTournamentsSubtab] = useState<'prep' | 'courses'>('prep')
   const [catalogSubtab, setCatalogSubtab] = useState<'catalog' | 'prodb'>('catalog')
-  const [coachSubtab, setCoachSubtab] = useState<'plan' | 'intelligence'>('plan')
+  const [coachSubtab, setCoachSubtab] = useState<'today' | 'plan' | 'intelligence'>('today')
   const [reviewsSubtab, setReviewsSubtab] = useState<'games' | 'srs'>('games')
+  const [onboardingState, setOnboardingState] = useState<OnboardingStateView | null>(null)
+  const [showOnboarding, setShowOnboarding] = useState(false)
   const [eduRevision, setEduRevision] = useState(0)
   const [deepLinkLesson, setDeepLinkLesson] = useState<{ domain: EduDomain; lessonId: string } | null>(null)
   const [diagnosticResult, setDiagnosticResult] = useState<EduDiagnosticResult | null>(null)
@@ -180,7 +190,36 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = settings.theme
-  }, [settings.theme])
+    document.documentElement.dataset.reduceMotion = settings.reduceAnimations ? 'true' : 'false'
+  }, [settings.theme, settings.reduceAnimations])
+
+  useEffect(() => {
+    if (!desktopAvailable) {
+      try {
+        const raw = window.localStorage.getItem('chessforge.onboarding.completed.v19')
+        if (raw) {
+          setOnboardingState(JSON.parse(raw) as OnboardingStateView)
+        }
+      } catch {
+        // ignora armazenamento local indisponível
+      }
+      return
+    }
+    let active = true
+    void desktop
+      .getOnboardingState()
+      .then((state) => {
+        if (!active) return
+        setOnboardingState(state)
+        if (state.status === 'not_started' && !state.hasExistingActivity) {
+          setShowOnboarding(true)
+        }
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [])
 
   useEffect(() => {
     if (!desktopAvailable) return
@@ -240,12 +279,17 @@ export function App() {
       if (!active) return
       setSettings(settings)
       if (workspace) {
-        const parsed = importStudy(workspace.pgn, 'pgn')
-        const clampedCursor = Math.min(workspace.cursor, parsed.moves.length)
-        setStudy(parsed)
-        setCursor(clampedCursor)
-        setFlipped(workspace.flipped)
-        setSaved({ ...workspace, cursor: clampedCursor })
+        try {
+          const parsed = importStudy(workspace.pgn, 'pgn')
+          const clampedCursor = Math.min(workspace.cursor, parsed.moves.length)
+          setStudy(parsed)
+          setCursor(clampedCursor)
+          setFlipped(workspace.flipped)
+          setSaved({ ...workspace, cursor: clampedCursor })
+        } catch {
+          // Protege a inicialização se o último rascunho salvo estiver corrompido, sem apagar dados do SQLite.
+          setLoadError('O último rascunho do tabuleiro não pôde ser restaurado. Seus dados continuam preservados.')
+        }
       }
     }).catch((error) => {
       if (active) setLoadError(describeError(error))
@@ -492,7 +536,25 @@ export function App() {
     }
   }, [])
 
-  return <div className={`app ${collapsed ? 'sidebar-collapsed' : ''} ${platformCaps.isMobile ? 'is-mobile' : ''} ${focusMode ? 'focus-mode' : ''}`} data-theme={settings.theme}>
+  const experiencePrefs: ExperiencePreferences = useMemo(
+    () => ({
+      showAdvancedTechnical: Boolean(settings.showAdvancedTechnical ?? DEFAULT_EXPERIENCE_PREFERENCES.showAdvancedTechnical),
+      enableGamification: settings.enableGamification ?? DEFAULT_EXPERIENCE_PREFERENCES.enableGamification,
+      reduceAnimations: Boolean(settings.reduceAnimations ?? DEFAULT_EXPERIENCE_PREFERENCES.reduceAnimations),
+      soundEffects: settings.soundEffects ?? DEFAULT_EXPERIENCE_PREFERENCES.soundEffects,
+      informalBlunderLabel: Boolean(settings.informalBlunderLabel ?? informalBlunderLabel),
+    }),
+    [
+      settings.showAdvancedTechnical,
+      settings.enableGamification,
+      settings.reduceAnimations,
+      settings.soundEffects,
+      settings.informalBlunderLabel,
+      informalBlunderLabel,
+    ],
+  )
+
+  return <PreferencesContext.Provider value={experiencePrefs}><div className={`app ${collapsed ? 'sidebar-collapsed' : ''} ${platformCaps.isMobile ? 'is-mobile' : ''} ${focusMode ? 'focus-mode' : ''}`} data-theme={settings.theme}>
     <Sidebar view={view} setView={navigate} collapsed={collapsed} toggle={() => setCollapsed(!collapsed)} />
     <div className="main-column">
       <header className="topbar">
@@ -666,6 +728,12 @@ export function App() {
             saved={saved}
             settings={settings}
             platformInfo={platformInfo}
+            onboardingState={onboardingState}
+            onStartOnboarding={() => setShowOnboarding(true)}
+            onOpenTodayWorkout={() => {
+              setCoachSubtab('today')
+              navigate('coach')
+            }}
             onNavigate={navigate}
             onOpenNotation={() => { navigate('analysis'); setShowNotation(true) }}
             onOpenGame={(pgn) => {
@@ -961,10 +1029,10 @@ export function App() {
           <div className="edu-body-stack">
             <div className="edu-subtabs" role="tablist" aria-label="Modos da Biblioteca">
               <button type="button" role="tab" aria-selected={librarySubtab === 'library'} className={librarySubtab === 'library' ? 'control accent' : 'control subtle'} onClick={() => setLibrarySubtab('library')}>
-                ChessForge Library (Acervo, Livros & PDFs)
+                Acervo histórico e PDFs
               </button>
               <button type="button" role="tab" aria-selected={librarySubtab === 'packages'} className={librarySubtab === 'packages' ? 'control accent' : 'control subtle'} onClick={() => setLibrarySubtab('packages')}>
-                Pacotes Curriculares & Diagnóstico
+                Pacotes de estudo e diagnóstico
               </button>
             </div>
             {librarySubtab === 'library' ? (
@@ -1020,7 +1088,7 @@ export function App() {
           <div className="edu-body-stack">
             <div className="edu-subtabs" role="tablist" aria-label="Modos de Campeonatos">
               <button type="button" role="tab" aria-selected={tournamentsSubtab === 'prep'} className={tournamentsSubtab === 'prep' ? 'control accent' : 'control subtle'} onClick={() => setTournamentsSubtab('prep')}>
-                Torneios, Adversários, Engines & Relatórios
+                Torneios e preparação
               </button>
               <button type="button" role="tab" aria-selected={tournamentsSubtab === 'courses'} className={tournamentsSubtab === 'courses' ? 'control accent' : 'control subtle'} onClick={() => setTournamentsSubtab('courses')}>
                 Currículo de Campeonatos
@@ -1104,14 +1172,23 @@ export function App() {
         {view === 'coach' && (
           <div className="edu-body-stack">
             <div className="edu-subtabs" role="tablist" aria-label="Modos do Treinador pessoal">
+              <button type="button" role="tab" aria-selected={coachSubtab === 'today'} className={coachSubtab === 'today' ? 'control accent' : 'control subtle'} onClick={() => setCoachSubtab('today')}>
+                Treino de hoje e evolução
+              </button>
               <button type="button" role="tab" aria-selected={coachSubtab === 'plan'} className={coachSubtab === 'plan' ? 'control accent' : 'control subtle'} onClick={() => setCoachSubtab('plan')}>
-                Plano de treinamento
+                Plano detalhado
               </button>
               <button type="button" role="tab" aria-selected={coachSubtab === 'intelligence'} className={coachSubtab === 'intelligence' ? 'control accent' : 'control subtle'} onClick={() => setCoachSubtab('intelligence')}>
                 Diagnóstico do jogador
               </button>
             </div>
-            {coachSubtab === 'plan' ? (
+            {coachSubtab === 'today' ? (
+              <TodayWorkoutView
+                onboardingState={onboardingState}
+                onNavigate={navigate}
+                onEditOnboarding={() => setShowOnboarding(true)}
+              />
+            ) : coachSubtab === 'plan' ? (
               <AdaptiveCoachView
                 onLaunchAcademy={(category) => {
                   setAcademyCategory(category ?? 'all')
@@ -1153,10 +1230,10 @@ export function App() {
         <div hidden={view !== 'catalog'}>
           <div className="edu-subtabs" role="tablist" aria-label="Modos do Banco de partidas">
             <button type="button" role="tab" aria-selected={catalogSubtab === 'catalog'} className={catalogSubtab === 'catalog' ? 'control accent' : 'control subtle'} onClick={() => setCatalogSubtab('catalog')}>
-              Catálogo Local
+              Minhas partidas
             </button>
             <button type="button" role="tab" aria-selected={catalogSubtab === 'prodb'} className={catalogSubtab === 'prodb' ? 'control accent' : 'control subtle'} onClick={() => setCatalogSubtab('prodb')}>
-              Busca Posicional & FTS5
+              {experiencePrefs.showAdvancedTechnical ? 'Busca posicional (FTS5)' : 'Busca avançada de posições'}
             </button>
           </div>
           {catalogSubtab === 'catalog' ? (
@@ -1240,8 +1317,12 @@ export function App() {
           engineBusy={status !== 'idle'}
           platformCaps={platformCaps}
           platformInfo={platformInfo}
-          informalBlunderLabel={informalBlunderLabel}
-          onToggleInformalBlunder={toggleInformalBlunder}
+          informalBlunderLabel={experiencePrefs.informalBlunderLabel}
+          onToggleInformalBlunder={(enabled) => {
+            toggleInformalBlunder(enabled)
+            void updateSettings({ ...settings, informalBlunderLabel: enabled })
+          }}
+          onOpenOnboarding={() => setShowOnboarding(true)}
           onChoose={() => updateSettings(settings, true)}
           onChange={updateSettings}
           onBackupApplied={() => {
@@ -1269,12 +1350,29 @@ export function App() {
       onSelect={navigate}
       onToggleMore={setMobileMoreOpen}
     />
+    {showOnboarding && (
+      <OnboardingWizard
+        initialState={onboardingState}
+        onCompleted={(completed) => {
+          setOnboardingState(completed)
+          setShowOnboarding(false)
+          setCoachSubtab('today')
+          navigate('coach')
+          setMessage({ text: 'Seu plano personalizado está pronto! Comece pelo Treino de hoje.' })
+        }}
+        onExploreFirst={() => setShowOnboarding(false)}
+        onOpenIntegrations={() => {
+          setShowOnboarding(false)
+          navigate('integrations')
+        }}
+      />
+    )}
     {showNotation && <NotationDialog onClose={() => setShowNotation(false)} onImport={importNotation} study={study} fen={fen} />}
     {showReset && <ResetDialog onClose={() => setShowReset(false)} onReset={() => {
       updateStudy(newStudy(), 0)
       setShowReset(false)
     }} />}
-  </div>
+  </div></PreferencesContext.Provider>
 }
 
 function ResetDialog({ onClose, onReset }: { onClose: () => void; onReset: () => void }) {

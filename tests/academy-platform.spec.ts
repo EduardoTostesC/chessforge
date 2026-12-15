@@ -44,7 +44,7 @@ test('Plataforma Educacional ChessForge: 13 módulos obrigatórios, leitura nunc
 
   // 4) Abre Biblioteca -> Pacotes Curriculares & Diagnóstico, instala pacote opcional Especialista
   await nav.getByRole('button', { name: 'Biblioteca', exact: true }).click()
-  await page.getByRole('tab', { name: 'Pacotes Curriculares & Diagnóstico', exact: true }).click()
+  await page.getByRole('tab', { name: 'Pacotes de estudo e diagnóstico', exact: true }).click()
   await expect(page.getByText(/Especialista: Zugzwang/)).toBeVisible()
   await page.getByRole('button', { name: /Instalar pacote/ }).click()
   await expect(page.getByText(/instalado/)).toBeVisible()
@@ -69,5 +69,5 @@ test('Plataforma Educacional ChessForge: 13 módulos obrigatórios, leitura nunc
   // 7) Confirma Revisões com fila FSRS-5 da Academia
   await nav.getByRole('button', { name: 'Revisões', exact: true }).click()
   await page.getByRole('tab', { name: /Revisão espaçada/ }).click()
-  await expect(page.getByText(/Revisões espaçadas FSRS-5 \(Lições curriculares\)/)).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Revisões espaçadas/ })).toBeVisible()
 })

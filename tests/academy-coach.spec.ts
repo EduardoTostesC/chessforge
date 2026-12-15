@@ -318,8 +318,9 @@ test('ChessForge Academy (Cálculo sem mover peças, Gerador 7 critérios, Guias
   await expect(page.getByText(/4 exercício\(s\) validado\(s\)/)).toBeVisible()
   await expect(page.getByText('Cálculo limpo sem mover peças (árvore enxuta)')).toBeVisible()
 
-  // 3) Abre o Treinador pessoal, verifica aviso sem promessa de rating, registra conclusão e confere aderência
+  // 3) Abre o Treinador pessoal -> Plano detalhado, verifica aviso sem promessa de rating, registra conclusão e confere aderência
   await page.getByRole('navigation').getByRole('button', { name: 'Treinador pessoal', exact: true }).click()
+  await page.getByRole('tab', { name: 'Plano detalhado' }).click()
   await expect(page.getByText(/sem prometer ganhos específicos de rating/)).toBeVisible()
   await expect(page.getByText(/Distribuição adaptativa do tempo/)).toBeVisible()
 

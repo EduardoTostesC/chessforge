@@ -11,13 +11,25 @@ import {
   FileUp,
   History,
   Library,
+  Play,
   Shield,
+  Sparkles,
   Swords,
   Trophy,
 } from 'lucide-react'
 import { formatModality, formatResultBadge, formatTimeControl, type StudioOverview } from '../domain/catalog'
 import type { Study } from '../domain/chess'
-import { describeError, desktop, desktopAvailable, type DashboardSnapshotView, type PlatformInfo, type Settings, type Workspace } from '../infrastructure/desktop'
+import {
+  describeError,
+  desktop,
+  desktopAvailable,
+  type DashboardSnapshotView,
+  type OnboardingStateView,
+  type PlatformInfo,
+  type Settings,
+  type TodayWorkoutView as TodayWorkoutData,
+  type Workspace,
+} from '../infrastructure/desktop'
 import type { View } from './Sidebar'
 
 export function OverviewView({
@@ -26,6 +38,9 @@ export function OverviewView({
   study,
   cursor,
   saved,
+  onboardingState,
+  onStartOnboarding,
+  onOpenTodayWorkout,
   onNavigate,
   onOpenNotation,
   onOpenGame,
@@ -38,6 +53,9 @@ export function OverviewView({
   saved: Workspace | null
   settings: Settings
   platformInfo?: PlatformInfo | null
+  onboardingState?: OnboardingStateView | null
+  onStartOnboarding?: () => void
+  onOpenTodayWorkout?: () => void
   onNavigate: (view: View) => void
   onOpenNotation: () => void
   onOpenGame: (pgn: string) => void
@@ -45,6 +63,7 @@ export function OverviewView({
 }) {
   const [overview, setOverview] = useState<StudioOverview | null>(null)
   const [snapshot, setSnapshot] = useState<DashboardSnapshotView | null>(null)
+  const [todayWorkout, setTodayWorkout] = useState<TodayWorkoutData | null>(null)
   const [error, setError] = useState('')
   const [openingId, setOpeningId] = useState<number | null>(null)
   const activeRef = useRef(active)
@@ -57,10 +76,12 @@ export function OverviewView({
     Promise.all([
       desktop.loadStudioOverview(),
       desktop.loadDashboardSnapshot().catch(() => null),
-    ]).then(([data, snap]) => {
+      desktop.getTodayWorkout().catch(() => null),
+    ]).then(([data, snap, today]) => {
       if (mounted) {
         setOverview(data)
         setSnapshot(snap)
+        setTodayWorkout(today)
       }
     }).catch((err) => {
       if (mounted) setError(describeError(err))
@@ -91,8 +112,72 @@ export function OverviewView({
     <div className="overview-layout">
       {error && <p className="feedback error" role="alert">{error}</p>}
 
-      {/* Linha principal orientada à ação: Continuar + Próximo passo recomendado */}
+      {onboardingState?.status !== 'completed' && onStartOnboarding && (
+        <section className="panel onboarding-invite-banner" aria-label="Personalizar plano de treinamento">
+          <div className="panel-body onboarding-invite-body">
+            <div>
+              <strong><Sparkles size={16} /> Crie seu plano de treinamento personalizado</strong>
+              <p className="muted">
+                Informe seus objetivos, nível, metas e dias disponíveis para receber um Treino de hoje sob medida — seus dados atuais não serão alterados.
+              </p>
+            </div>
+            <button type="button" className="control accent" onClick={onStartOnboarding}>
+              Personalizar plano <ArrowRight size={15} />
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Linha principal orientada à ação: Treino de hoje + Continuar de onde parou */}
       <div className="overview-hero-grid">
+        <section className="panel" aria-label="Treino de hoje">
+          <header className="panel-heading">
+            <div className="panel-title">
+              <span className="panel-symbol"><Play size={19} /></span>
+              <div>
+                <h2>Treino de hoje</h2>
+                <p>
+                  {todayWorkout?.isRestDay
+                    ? 'Dia de descanso planejado'
+                    : todayWorkout
+                      ? `${todayWorkout.plannedTotalMinutes} min planejados · ${todayWorkout.completedTasks}/${todayWorkout.totalTasks} atividades`
+                      : snapshot?.activeProfileName
+                        ? `Perfil: ${snapshot.activeProfileName}`
+                        : 'Sua rotina diária adaptada ao seu tempo'}
+                </p>
+              </div>
+            </div>
+          </header>
+          <div className="panel-body overview-card-body">
+            <dl className="overview-stats">
+              <div><dt>Revisões pendentes</dt><dd>{snapshot ? snapshot.dueReviewsTotal : '—'}</dd></div>
+              <div><dt>Precisão média</dt><dd>{snapshot?.avgAccuracyPct != null ? `${snapshot.avgAccuracyPct}%` : '—'}</dd></div>
+              <div><dt>Livros prontos</dt><dd>{snapshot ? snapshot.booksInstalled : 13}</dd></div>
+              <div><dt>Campeonatos</dt><dd>{snapshot ? snapshot.tournamentsCount : 0}</dd></div>
+            </dl>
+            <p className="muted">
+              {todayWorkout?.isRestDay
+                ? 'Hoje é sua folga planejada — sua sequência segue protegida. Se preferir, faça uma revisão leve.'
+                : todayWorkout?.tasks[0]
+                  ? `Próxima atividade: ${todayWorkout.tasks[0].title} (${todayWorkout.tasks[0].plannedMinutes} min).`
+                  : snapshot?.recommendedAction
+                    ?? 'Comece com uma sessão rápida de táticas, continue um livro interativo ou importe suas partidas.'}
+            </p>
+            <div className="row wrap">
+              <button
+                type="button"
+                className="control accent"
+                onClick={() => (onOpenTodayWorkout ? onOpenTodayWorkout() : onNavigate('coach'))}
+              >
+                Abrir Treino de hoje <ArrowRight size={15} />
+              </button>
+              <button type="button" className="control subtle" onClick={() => onNavigate('reviews')}>
+                <Activity size={15} /> Revisões
+              </button>
+            </div>
+          </div>
+        </section>
+
         <section className="panel" aria-label="Continuar de onde parou">
           <header className="panel-heading">
             <div className="panel-title">
@@ -120,38 +205,6 @@ export function OverviewView({
               </button>
               <button type="button" className="control subtle" onClick={onOpenNotation}>
                 <FileUp size={15} /> Importar PGN / FEN
-              </button>
-            </div>
-          </div>
-        </section>
-
-        <section className="panel" aria-label="Treinamento recomendado e revisões">
-          <header className="panel-heading">
-            <div className="panel-title">
-              <span className="panel-symbol"><Compass size={19} /></span>
-              <div>
-                <h2>Treinamento recomendado</h2>
-                <p>{snapshot?.activeProfileName ? `Perfil: ${snapshot.activeProfileName}` : 'Plano diário e revisões pendentes'}</p>
-              </div>
-            </div>
-          </header>
-          <div className="panel-body overview-card-body">
-            <dl className="overview-stats">
-              <div><dt>Revisões pendentes</dt><dd>{snapshot ? snapshot.dueReviewsTotal : '—'}</dd></div>
-              <div><dt>Precisão média</dt><dd>{snapshot?.avgAccuracyPct != null ? `${snapshot.avgAccuracyPct}%` : '—'}</dd></div>
-              <div><dt>Livros prontos</dt><dd>{snapshot ? snapshot.booksInstalled : 13}</dd></div>
-              <div><dt>Campeonatos</dt><dd>{snapshot ? snapshot.tournamentsCount : 0}</dd></div>
-            </dl>
-            <p className="muted">
-              {snapshot?.recommendedAction
-                ?? 'Comece com uma sessão rápida de táticas, continue um livro interativo ou importe suas partidas do Chess.com e Lichess.'}
-            </p>
-            <div className="row wrap">
-              <button type="button" className="control accent" onClick={() => onNavigate('coach')}>
-                Abrir Treinador pessoal <ArrowRight size={15} />
-              </button>
-              <button type="button" className="control subtle" onClick={() => onNavigate('reviews')}>
-                <Activity size={15} /> Revisões
               </button>
             </div>
           </div>

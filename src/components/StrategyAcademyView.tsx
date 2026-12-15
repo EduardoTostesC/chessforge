@@ -54,7 +54,7 @@ const MASTERY_LABELS: Record<string, string> = {
   not_started: 'Não iniciado',
   studying: 'Em estudo',
   practicing: 'Em prática',
-  needs_retention: 'Revisão FSRS-5 pendente',
+  needs_retention: 'Revisão pendente',
   mastered: 'Dominado',
 }
 
@@ -385,7 +385,7 @@ export function StrategyAcademyView({
               </div>
               <div className="oa-kpi">
                 <strong>{overview.dueReviewsCount}</strong>
-                <span>Revisões FSRS-5</span>
+                <span>Revisões pendentes</span>
               </div>
             </div>
           )}

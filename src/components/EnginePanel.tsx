@@ -1,7 +1,9 @@
 import { Cpu, Play, Settings2, Square as StopIcon, Zap } from 'lucide-react'
 import type { Color, Square } from 'chess.js'
+import { useExperiencePreferences } from '../context/PreferencesContext'
 import { formatVariation, parseUciArrow } from '../domain/chess'
 import { formatScore, whiteWdl } from '../domain/evaluation'
+import { formatAlternativeLinesLabel } from '../domain/terminology'
 import type { Analysis, EngineOptions } from '../infrastructure/desktop'
 import { mobileEngineProfiles, type MobileEngineProfileName } from '../infrastructure/mobile-engine'
 
@@ -60,6 +62,7 @@ export function EnginePanel({
   onPlayUci?: (uci: string) => void
   onHoverArrow?: (arrow: { from: Square; to: Square } | null) => void
 }) {
+  const prefs = useExperiencePreferences()
   const activeCatalog = isMobile ? mobileEngineProfiles : profiles
   const activeKey = (profile in activeCatalog
     ? profile
@@ -95,7 +98,7 @@ export function EnginePanel({
               </select>
             </div>
             <p className="muted engine-limits">
-              Profundidade até {options.depth} · {(options.timeMs / 1000).toLocaleString('pt-BR')} s · {options.multiPv} {options.multiPv === 1 ? 'linha alternativa' : 'linhas alternativas'}
+              Profundidade até {options.depth} · {(options.timeMs / 1000).toLocaleString('pt-BR')} s · {formatAlternativeLinesLabel(options.multiPv, prefs.showAdvancedTechnical)}
             </p>
             {thermalNotice && (
               <p className="muted engine-feedback" role="status">{thermalNotice}</p>
@@ -191,7 +194,7 @@ export function EnginePanel({
                   </div>
                 </div>
               )}
-              {(main?.nodes != null || result.nnueNetwork) && (
+              {prefs.showAdvancedTechnical && (main?.nodes != null || result.nnueNetwork) && (
                 <details className="advanced-details">
                   <summary>Detalhes técnicos da busca</summary>
                   <div className="advanced-details-body muted">

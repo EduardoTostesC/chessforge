@@ -43,8 +43,8 @@ test('ChessForge Library exibe 12 GMs (meta 825), estudo interativo com Adivinhe
   await page.getByRole('button', { name: 'Aprovar após revisão humana' }).click()
   await expect(page.getByText(/Revisado e aprovado por humano/)).toBeVisible()
 
-  // Pipeline Editorial: confirma bloqueio de PDF privado
-  await page.getByRole('tab', { name: 'Pipeline Editorial' }).click()
+  // Gerenciar conteúdo (pipeline editorial): confirma bloqueio de PDF privado
+  await page.getByRole('tab', { name: 'Gerenciar conteúdo' }).click()
   await page.getByLabel(/Contém PDF privado do usuário/).check()
   await page.getByRole('button', { name: 'Validar manifesto, auditar direitos e importar lote' }).click()
   await expect(page.getByText(/BLOQUEIO EDITORIAL/)).toBeVisible()
