@@ -1,21 +1,38 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Regras ProGuard / R8 do ChessForge Android (Tauri 2 + Jackson + WebView + JNI)
+# Corrige o crash fatal de inicializacao (ExceptionInInitializerError / NoSuchMethodException:
+# com.fasterxml.jackson.databind.SerializationFeature.values []) causado pela remocao de metodos
+# sinteticos de enum e classes usadas por reflexao no PluginManager do Tauri 2.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Preserva informacoes necessarias para reflexao, anotacoes e diagnostico de falhas
+-keepattributes Signature,InnerClasses,EnclosingMethod,RuntimeVisibleAnnotations,AnnotationDefault,SourceFile,LineNumberTable
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Obrigatorio para reflexao de enums (Enum.enumValues / Class.getEnumConstants) usados pelo Jackson e Kotlin
+-keepclassmembers enum * {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Jackson Databind/Core/Annotations usado internamente por app.tauri.plugin.PluginManager
+-keep class com.fasterxml.jackson.** { *; }
+-dontwarn com.fasterxml.jackson.**
+
+# Runtime Android do Tauri 2, Wry e plugins nativos (dialog, etc.)
+-keep class app.tauri.** { *; }
+-keep class app.chessforge.android.** { *; }
+-keep @app.tauri.annotation.TauriPlugin class * { *; }
+-keep @app.tauri.annotation.InvokeArg class * { *; }
+-keepclassmembers class * {
+    @app.tauri.annotation.Command <methods>;
+}
+
+# Interfaces JavaScript expostas ao Android System WebView
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+
+# Metadados Kotlin e ciclo de vida AndroidX
+-keep class kotlin.Metadata { *; }
+-keep class androidx.lifecycle.** { *; }
+-keepclassmembers class * implements androidx.lifecycle.LifecycleObserver {
+    <methods>;
+}

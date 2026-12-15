@@ -384,8 +384,14 @@ impl ProcessSession {
         let pid = child.id();
         #[cfg(windows)]
         let job = win_job::JobGuard::attach(&child);
-        let input = child.stdin.take().expect("stdin configurado como pipe");
-        let stdout = child.stdout.take().expect("stdout configurado como pipe");
+        let input = child
+            .stdin
+            .take()
+            .ok_or_else(|| "Falha ao abrir o canal de entrada da engine.".to_string())?;
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or_else(|| "Falha ao abrir o canal de saída da engine.".to_string())?;
         let (sender, lines) = mpsc::sync_channel(STDOUT_CHANNEL_CAPACITY);
         thread::spawn(move || {
             let mut reader = BufReader::new(stdout);

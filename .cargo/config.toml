@@ -1,0 +1,7 @@
+# Garante alinhamento ELF de 16 KB (LOAD align 2**14) nas bibliotecas nativas Rust Android
+# para compatibilidade com dispositivos Android 15+ com paginas de memoria de 16 KB.
+[target.aarch64-linux-android]
+rustflags = ["-C", "link-arg=-Wl,-z,max-page-size=16384"]
+
+[target.x86_64-linux-android]
+rustflags = ["-C", "link-arg=-Wl,-z,max-page-size=16384"]

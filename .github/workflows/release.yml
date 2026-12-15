@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag existente de lançamento (ex.: v1.0.0-rc.3)'
+        description: 'Tag existente de lançamento (ex.: v1.0.0-rc.4)'
         required: true
-        default: 'v1.0.0-rc.3'
+        default: 'v1.0.0-rc.4'
 
 permissions:
   contents: read
@@ -122,7 +122,7 @@ jobs:
           bash scripts/prepare-bundled-stockfish.sh
           chmod +x src-tauri/gen/android/gradlew
           npm run tauri -- android build --apk --target aarch64 --config src-tauri/tauri.android.conf.json
-      - name: Verificar conteúdo, ABI, ausência de .exe, assinatura e SHA-256 do APK
+      - name: Verificar conteúdo, ABI, alinhamento ELF 16 KB, ausência de .exe, assinatura e SHA-256 do APK
         run: |
           mkdir -p dist-android
           APK_FILE=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | sort | head -n 1)
@@ -134,6 +134,18 @@ jobs:
             echo "Erro: executável Windows .exe encontrado dentro do APK Android!"
             exit 1
           fi
+          TMP_ELF=$(mktemp -d)
+          unzip -qo "$APK_FILE" "lib/arm64-v8a/*.so" -d "$TMP_ELF"
+          OBJDUMP="${NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-objdump"
+          for so in "$TMP_ELF"/lib/arm64-v8a/*.so; do
+            echo "Verificando alinhamento ELF 16 KB: $so"
+            if "$OBJDUMP" -p "$so" | grep -E '^\s+LOAD\s' | grep -qv 'align 2\*\*14'; then
+              echo "Erro: biblioteca sem alinhamento 16 KB: $so"
+              "$OBJDUMP" -p "$so" | grep -E '^\s+LOAD\s'
+              exit 1
+            fi
+          done
+          rm -rf "$TMP_ELF"
           "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --print-certs "$APK_FILE"
           VER=$(node -p "require('./package.json').version")
           TARGET="ChessForge-v${VER}-android-arm64-v8a-debug.apk"
