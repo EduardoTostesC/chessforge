@@ -1,6 +1,17 @@
 # Auditoria de transferência do ChessForge
 
-**Data:** 9 de dezembro de 2026 · **Versão atual:** `1.0.0-rc.3` *(evolução auditada sobre `1.0.0-rc.2` / `54413e96`)*
+**Data:** 15 de dezembro de 2026 · **Versão atual:** `1.0.0-rc.4` *(evolução auditada sobre `1.0.0-rc.3` / `92b1813e`)*
+
+## Atualização da Etapa 19 (`1.0.0-rc.4`)
+
+Todos os bloqueios críticos do Android (crash de inicialização R8/ProGuard e compatibilidade ELF 16 KB) e os objetivos de onboarding personalizado, Treino de hoje e Modo Simples/Avançado foram implementados e validados:
+- **Crash P0 do Android investigado, corrigido e validado ao vivo** ([`ANDROID_CRASH_REPORT.md`](ANDROID_CRASH_REPORT.md)): causa raiz comprovada em `adb logcat` + `mapping.txt` (`NoSuchMethodException: SerializationFeature.values []` por ausência de `proguard-android-optimize.txt` e `proguard-rules.pro` vazio). Corrigido em `build.gradle.kts` + `proguard-rules.pro`, com alinhamento ELF 16 KB (`align 2**14`) em `libchessforge.so` (`.cargo/config.toml`) e `libstockfish.so` (Stockfish 19 compilado do código-fonte oficial `sf_19` com NDK 27 em PIE API 24+). Validado ao vivo em emuladores Android 15 4 KB e 16 KB (`0` crashes, `0` avisos 16 KB, rotação, offline e execução UCI real de `libstockfish.so` com código `0`).
+- **Onboarding 11 etapas + Treino de hoje + SQLite `v19`:** migração não destrutiva `019_onboarding_goals_and_training.sql`, `src-tauri/src/onboarding.rs` (isolamento por perfil + `cf-backup-v1`), `OnboardingWizard.tsx` e `TodayWorkoutView.tsx` (Treino de hoje, Rotina semanal, Minha evolução com ratings separados por plataforma).
+- **Modo Simples (padrão) vs. Modo Avançado:** preferência persistida *Mostrar informações técnicas avançadas* (desativada por padrão), `PreferencesContext.tsx`, `terminology.ts` e remoção de jargões técnicos do fluxo comum preservando 100% das capacidades.
+- **CI Android + `versionCode = 1000004`:** `android.yml` compila `--release` (testando R8) e tanto `android.yml` quanto `release.yml` validam alinhamento ELF 16 KB automaticamente.
+- **Pendências remanescentes pré-`1.0.0` estável:** teste presencial em smartphone Android físico, certificado Authenticode (Windows), keystore de produção (Android) e arquivo `LICENSE` raiz.
+
+---
 
 ## Atualização da Etapa 18 (`1.0.0-rc.3`)
 

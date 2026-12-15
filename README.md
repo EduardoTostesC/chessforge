@@ -4,9 +4,9 @@
 
 Construído com **Tauri 2**, **React 19**, **TypeScript**, **Rust**, **SQLite (WAL + FTS5)** e **Stockfish 19 oficial embarcado de fábrica**, em arquitetura compartilhada para **Windows x64** e **Android (`arm64-v8a`)**.
 
-> **Versão atual:** `1.0.0-rc.3` *(release candidata tudo-em-um — `SQLite v18`, 14 módulos, 13 livros offline)* · **Plataformas:** Windows x64 (Instalador NSIS + Portátil ZIP) e Android `arm64-v8a` (APK) · **Engine:** Stockfish 19 oficial incluso de fábrica · **Dados:** 100% locais e offline por padrão
+> **Versão atual:** `1.0.0-rc.4` *(release candidata tudo-em-um — `SQLite v19`, Android 4 KB & 16 KB, Onboarding personalizado, Treino de hoje, Modo Simples/Avançado, 14 módulos, 13 livros offline)* · **Plataformas:** Windows x64 (Instalador NSIS + Portátil ZIP) e Android `arm64-v8a` (APK) · **Engine:** Stockfish 19 oficial incluso de fábrica · **Dados:** 100% locais e offline por padrão
 
-[![Release](https://img.shields.io/badge/release-v1.0.0--rc.3-84cc16)](https://github.com/EduardoTostesC/chessforge/releases/tag/v1.0.0-rc.3)
+[![Release](https://img.shields.io/badge/release-v1.0.0--rc.4-84cc16)](https://github.com/EduardoTostesC/chessforge/releases/tag/v1.0.0-rc.4)
 [![Windows x64](https://img.shields.io/badge/Windows-x64%20(NSIS%20%2B%20ZIP)-0078D6)](BUILD_WINDOWS.md)
 [![Android arm64-v8a](https://img.shields.io/badge/Android-arm64--v8a%20(APK)-3DDC84)](BUILD_ANDROID.md)
 [![Stockfish 19](https://img.shields.io/badge/Stockfish-19%20Embarcado%20(GPLv3)-1f2937)](THIRD_PARTY_LICENSES.md)
@@ -19,24 +19,24 @@ Construído com **Tauri 2**, **React 19**, **TypeScript**, **Rust**, **SQLite (W
 Você **não** precisa baixar Stockfish separadamente, nem instalar dependências extras, nem criar conta em servidor algum. Basta instalar e abrir:
 
 ### Windows x64
-1. Acesse [**GitHub Releases (`v1.0.0-rc.3`)**](https://github.com/EduardoTostesC/chessforge/releases/tag/v1.0.0-rc.3) e baixe:
-   - **Instalador recomendado:** `ChessForge-v1.0.0-rc.3-windows-x64-setup.exe` *(NSIS, inclui Stockfish 19 + 13 livros offline + licenças)*, **ou**
-   - **Versão portátil:** `ChessForge-v1.0.0-rc.3-windows-x64-portable.zip` *(basta extrair e abrir `ChessForge.exe`)*.
+1. Acesse [**GitHub Releases (`v1.0.0-rc.4`)**](https://github.com/EduardoTostesC/chessforge/releases/tag/v1.0.0-rc.4) e baixe:
+   - **Instalador recomendado:** `ChessForge-v1.0.0-rc.4-windows-x64-setup.exe` *(NSIS, inclui Stockfish 19 + 13 livros offline + licenças)*, **ou**
+   - **Versão portátil:** `ChessForge-v1.0.0-rc.4-windows-x64-portable.zip` *(basta extrair e abrir `ChessForge.exe`)*.
 2. *(Opcional)* Confira a integridade com `SHA256SUMS.txt` (`Get-FileHash -Algorithm SHA256 <arquivo>`).
 3. Ao executar o instalador pela primeira vez (binário ainda sem assinatura Authenticode comercial), caso o Windows SmartScreen apareça, clique em **Mais informações → Executar assim mesmo**.
 4. Abra o **ChessForge**: o **Stockfish 19 embarcado** já é detectado automaticamente no primeiro clique! *(Conectar Chess.com ou Lichess dentro do app é 100% opcional.)*
 
 ### Android (`arm64-v8a`)
-1. Baixe `ChessForge-v1.0.0-rc.3-android-arm64-v8a-debug.apk` em [**GitHub Releases (`v1.0.0-rc.3`)**](https://github.com/EduardoTostesC/chessforge/releases/tag/v1.0.0-rc.3).
+1. Baixe `ChessForge-v1.0.0-rc.4-android-arm64-v8a-debug.apk` em [**GitHub Releases (`v1.0.0-rc.4`)**](https://github.com/EduardoTostesC/chessforge/releases/tag/v1.0.0-rc.4).
 2. *(Opcional)* Verifique o hash em `SHA256SUMS-android.txt`.
-3. No celular Android (ARM64), habilite **Instalar apps desconhecidos** para o gerenciador de arquivos/navegador, toque no APK e conclua a instalação.
-4. Abra o **ChessForge**: a biblioteca nativa `libstockfish.so` (Stockfish 19 oficial) e os 13 livros iniciais já estão embutidos no APK e funcionam offline.
+3. No celular Android (ARM64 — compatível com páginas de 4 KB e 16 KB), habilite **Instalar apps desconhecidos** para o gerenciador de arquivos/navegador, toque no APK e conclua a instalação.
+4. Abra o **ChessForge**: a biblioteca nativa `libstockfish.so` (Stockfish 19 oficial PIE + 16 KB) e os 13 livros iniciais já estão embutidos no APK e funcionam offline.
 
 > Roteiro completo de uso e testes reais em [USER_GUIDE.md](USER_GUIDE.md) e [USER_TESTING_CHECKLIST.md](USER_TESTING_CHECKLIST.md).
 
 ---
 
-## Capturas Reais da Interface (`1.0.0-rc.3`)
+## Capturas Reais da Interface (`1.0.0-rc.4`)
 
 | Visão Geral Orientada à Ação | Mesa de Análise & Stockfish 19 |
 | :---: | :---: |

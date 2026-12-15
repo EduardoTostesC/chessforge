@@ -1,15 +1,16 @@
 # Paridade Multiplataforma Windows ↔ Android (`PLATFORM_PARITY.md`)
 
-Matriz arquitetural e funcional que assegura paridade entre **Windows x64** e **Android (`arm64-v8a`)** em todos os **14 módulos** do **ChessForge `1.0.0-rc.3`**, incluindo **Stockfish 19 embarcado de fábrica**, controlador compartilhado de variantes (`useInteractiveAnalysis`) e **13 livros interativos pré-instalados** (uso imediato offline sem instalações externas).
+Matriz arquitetural e funcional que assegura paridade entre **Windows x64** e **Android (`arm64-v8a`)** em todos os **14 módulos** do **ChessForge `1.0.0-rc.4`** (`versionCode = 1000004`), incluindo **Stockfish 19 embarcado de fábrica** (compilado em PIE + alinhamento ELF de 16 KB no Android), **Onboarding personalizado**, **Treino de hoje / Minha evolução**, **Modo Simples vs. Avançado**, controlador compartilhado de variantes (`useInteractiveAnalysis`) e **13 livros interativos pré-instalados**.
 
 ---
 
-## 1. Matriz de Paridade Funcional (`1.0.0-rc.2`)
+## 1. Matriz de Paridade Funcional (`1.0.0-rc.4`)
 
 | Capacidade | Windows x64 | Android (`arm64-v8a`) | Estratégia Técnica Compartilhada |
 | --- | --- | --- | --- |
-| **Instalação Tudo-em-Um (Zero Config)** | Instalador NSIS (`.exe`) + Portátil (`.zip`) com **Stockfish 19** incluso (`stockfish/stockfish-windows-x86-64.exe`) | APK `arm64-v8a` com **Stockfish 19** incluso (`lib/arm64-v8a/libstockfish.so`, `extractNativeLibs="true"` + `useLegacyPackaging = true`) | `detect_bundled_stockfish()` autodescobre a engine nativa no 1º clique sem exigir download adicional do usuário; avisos GPLv3 em `licenses/stockfish/`. |
-| **Banco SQLite `v18` (WAL + FTS5)** | Sim (`%LOCALAPPDATA%\app.chessforge.desktop`) | Sim (`app_local_data_dir` Android) | Mesmo crate `rusqlite` (`bundled` + `backup`) e mesmas 18 migrações transacionais (`001_initial.sql` → `018_interactive_books.sql`). |
+| **Instalação Tudo-em-Um (Zero Config)** | Instalador NSIS (`.exe`) + Portátil (`.zip`) com **Stockfish 19** incluso (`stockfish/stockfish-windows-x86-64.exe`) | APK `arm64-v8a` com **Stockfish 19** incluso (`lib/arm64-v8a/libstockfish.so`, PIE + alinhamento **16 KB**, `useLegacyPackaging = true`, regras ProGuard/R8 completas) | `detect_bundled_stockfish()` autodescobre a engine nativa no 1º clique; ambas as `.so` (`libchessforge.so` e `libstockfish.so`) com `PT_LOAD align 2**14` (16 KB); avisos GPLv3 em `licenses/stockfish/`. |
+| **Banco SQLite `v19` (WAL + FTS5)** | Sim (`%LOCALAPPDATA%\app.chessforge.desktop`) | Sim (`app_local_data_dir` Android) | Mesmo crate `rusqlite` (`bundled` + `backup`) e mesmas 19 migrações transacionais (`001_initial.sql` → `019_onboarding_goals_and_training.sql`). |
+| **Onboarding, Treino de hoje e Modo Simples/Avançado** | Completo offline com rascunho por perfil, dias de descanso e preferência persistida | Idêntico com layout responsivo e alvos táteis `≥ 48dp` | `OnboardingWizard.tsx`, `TodayWorkoutView.tsx`, `PreferencesContext.tsx`, `src/domain/terminology.ts` e `src-tauri/src/onboarding.rs`. |
 | **Validação de Regras Enxadrísticas** | Sim (`chess.js` + `cozy-chess`) | Sim (`chess.js` + `cozy-chess`) | Dupla validação independente antes de persistência ou envio à engine. |
 | **Navegação nos 14 Módulos** | Barra lateral por intenção em 6 grupos (`Sidebar.tsx`, sem itens futuros) | Barra inferior (`Início`, `Treinar`, `Analisar`, `Estudar`, `Mais`) + gaveta categorizada (`MobileBottomNav.tsx`) + safe-area | Todas as 14 rotas acessíveis em 1–2 toques, botão **Voltar** (`popstate`) e `0px` de overflow horizontal em 7 resoluções (`360×800` a `1920×1080`). |
 | **Visão Geral (`OverviewView.tsx`)** | Painel real SQLite (ratings, precisão, V/E/D, aberturas, FSRS-5, livros, torneios, próxima ação) | Idêntico com layout responsivo vertical | Comando nativo `load_dashboard_snapshot` consultando SQLite local em tempo real. |
@@ -26,10 +27,11 @@ Matriz arquitetural e funcional que assegura paridade entre **Windows x64** e **
 
 ---
 
-## 2. Evidências Automatizadas de Paridade (`2026-12-09`, `1.0.0-rc.3`)
+## 2. Evidências Automatizadas e em Emulador Android Real (`2026-12-15`, `1.0.0-rc.4`)
 
-- **Suíte E2E Multi-Viewport (`30/30` Playwright):** valida todos os 14 módulos em 7 resoluções (`1280×720`, `1366×768`, `1920×1080`, `360×800`, `390×844`, `412×915`, `844×390`) com `0px` de overflow horizontal, nova barra mobile `Início / Treinar / Analisar / Estudar / Mais`, gaveta categorizada, Modo de concentração, análise ao vivo de variantes na Revisão (`variant-analysis-regression.spec.ts`) e continuidade offline.
-- **Testes Nativos Multiplataforma (`134/134` Rust + `3/3` Stockfish 19 real + `40/40` Vitest):** validam `detect_bundled_stockfish()`, `AndroidNativeLibraryBackend`, throttle térmico/bateria, contratos `WhiteEval`, regressão real de variantes no Stockfish 19, `versionCode=1000003`, migrações `v1 → v18` e backup `.cfbackup`.
+- **Emuladores Oficiais Android 15 (API 35 — 4 KB e 16 KB):** instalação limpa, abertura fria, fechamento forçado + reabertura, modo offline e rotação (retrato ↔ paisagem) validados ao vivo com **0 crashes** e capturas nativas reais em `docs/screenshots/android-native-*.png` ([ANDROID_CRASH_REPORT.md](ANDROID_CRASH_REPORT.md)).
+- **Alinhamento ELF 16 KB verificado via `llvm-objdump -p`:** 100% dos segmentos `PT_LOAD` de `libchessforge.so` e `libstockfish.so` em `align 2**14`.
+- **Suíte E2E Multi-Viewport + Modo Simples/Avançado + Onboarding + Regressão 18.1:** validação em desktop e mobile com `0px` de overflow horizontal, onboarding completo offline e ausência de vazamento de jargão técnico no Modo Simples.
 
 ---
 

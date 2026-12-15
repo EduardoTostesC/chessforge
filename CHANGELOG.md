@@ -4,6 +4,35 @@ Todas as alterações relevantes do ChessForge estão registradas neste document
 
 ---
 
+## [1.0.0-rc.4] — 2026-12-15 *(Estabilidade Android 4 KB/16 KB, Onboarding Personalizado, Treino de Hoje e Modo Simples vs. Avançado)*
+
+### Corrigido (Fase 19.1 — Bloqueador Crítico P0 Android)
+- **Crash imediato na abertura do APK Android (`"ChessForge parou"`):**
+  - Causa raiz forense comprovada via `adb logcat -b crash -d` e simbolicação contra `mapping.txt`: em `src-tauri/gen/android/app/build.gradle.kts`, o build `release` ativava R8 (`isMinifyEnabled = true`) sem `getDefaultProguardFile("proguard-android-optimize.txt")` e com `proguard-rules.pro` vazio, removendo `SerializationFeature.values()` usado por reflexão pelo Jackson dentro de `app.tauri.plugin.PluginManager.<clinit>()` ([ANDROID_CRASH_REPORT.md](ANDROID_CRASH_REPORT.md)).
+  - Adicionado `getDefaultProguardFile("proguard-android-optimize.txt")` e regras completas em `src-tauri/gen/android/app/proguard-rules.pro` preservando enums, Jackson, Tauri/Wry, JNI, `@JavascriptInterface` e metadados Kotlin/AndroidX.
+- **Compatibilidade real com Android 15/16 (páginas de memória de 16 KB) e PIE API 24+:**
+  - Adicionado `.cargo/config.toml` com `-C link-arg=-Wl,-z,max-page-size=16384` para `aarch64-linux-android` e `x86_64-linux-android` (`libchessforge.so` 100% em `PT_LOAD align 2**14`).
+  - Atualizados `scripts/prepare-bundled-stockfish.ps1` e `scripts/prepare-bundled-stockfish.sh` para compilar o código-fonte oficial `sf_19` (SHA-256 verificado) + rede NNUE oficial `nn-1a298aa575a0.nnue` (SHA-256 verificado) com NDK 27 em modo **PIE (`ET_DYN`) + alinhamento ELF 16 KB (`align 2**14`) + API 24+**, mantendo conformidade integral GPLv3.
+  - Verificação automatizada de alinhamento ELF 16 KB adicionada a `.github/workflows/android.yml` (agora compilando build release com R8!) e `.github/workflows/release.yml`.
+- **Qualidade nativa Android capturada ao vivo em emuladores Android 15 (4 KB e 16 KB):**
+  - Contraste adequado da barra de status/navegação em `MainActivity.kt` (`SystemBarStyle.dark`), safe-area superior/inferior sem sobreposição com a barra de gestos e correção da barra de avaliação (`EvalBar`) em largura total acima do tabuleiro mobile.
+  - Removidos `.expect()` na inicialização dos pipes UCI (`src-tauri/src/engine.rs`) e protegida a restauração do rascunho de workspace em `src/App.tsx`.
+
+### Adicionado (Fases 19.2–19.6 — Onboarding, Treino de Hoje, Minha Evolução e Modo Simples)
+- **Migração SQLite não destrutiva `v19` (`src-tauri/migrations/019_onboarding_goals_and_training.sql` + `src-tauri/src/onboarding.rs`):**
+  - Preferências portáveis de experiência em `application_settings` (`show_advanced_technical = 0` por padrão, `enable_gamification = 1`, `reduce_animations = 0`, `sound_effects = 1`, `informal_blunder_label = 0`, `active_profile_id`), transportadas no formato `cf-backup-v1` (schema `v19`).
+  - Entidades isoladas por perfil (`profile_key`): `onboarding_profiles`, `player_rating_history` (separado rigorosamente por plataforma e modalidade), `training_goals` (curto/médio/longo prazo com nota construtiva de realismo), `training_availability` (orçamento por dia da semana + dias de descanso), `daily_training_tasks`, `coach_plan_adjustments` e `pedagogical_achievements`.
+- **Onboarding personalizado em 11 etapas (`src/components/OnboardingWizard.tsx`, [ONBOARDING.md](ONBOARDING.md)):**
+  - Fluxo progressivo offline com rascunho salvo, botão *Voltar*, etapas opcionais puláveis, convite não destrutivo para usuários existentes, diagnóstico rápido opcional e resumo visual *"Seu plano está pronto"*.
+- **Treino de hoje, Rotina semanal e Minha evolução (`src/components/TodayWorkoutView.tsx`, [PERSONALIZED_TRAINING.md](PERSONALIZED_TRAINING.md), [ADAPTIVE_COACH.md](ADAPTIVE_COACH.md), [RATING_GOALS.md](RATING_GOALS.md)):**
+  - Atividades diárias vinculadas diretamente aos módulos reais, cronômetro que conta apenas tempo com a janela ativa, respeito rigoroso ao orçamento diário e aos dias de descanso (inclusive na sequência de estudo), gráficos de rating estritamente separados por plataforma/modalidade e gamificação pedagógica opcional.
+- **Modo Simples por padrão + Modo Avançado opcional (`PreferencesContext.tsx`, `src/domain/terminology.ts`, [TERMINOLOGY_GUIDE.md](TERMINOLOGY_GUIDE.md)):**
+  - Preferência global persistida **"Mostrar informações técnicas avançadas"** (desativada por padrão em `Configurações → Aparência e experiência`).
+  - No Modo Simples, oculta `RD ±220`, `FSRS-5`, `ACPL`, `MultiPV`, `NNUE`, `FTS5`, `Pipeline Editorial` e títulos em inglês nas telas principais, mantendo 100% da terminologia enxadrística legítima e todas as métricas avançadas acessíveis sob demanda.
+  - Pesquisa documental e avaliação heurística registradas em [UX_RESEARCH.md](UX_RESEARCH.md).
+
+---
+
 ## [1.0.0-rc.3] — 2026-12-09 *(Confiabilidade da Engine em Variantes, Maturidade UX/UI e Correção de CI Android/Release)*
 
 ### Corrigido (Etapa 18.1 — Confiabilidade Analítica)

@@ -1,13 +1,15 @@
 # Roteiro de Testes Reais do Proprietário — ChessForge (`USER_TESTING_CHECKLIST.md`)
 
-**Versão de teste:** `1.0.0-rc.2`  
+**Versão de teste:** `1.0.0-rc.4` (`versionCode = 1000004`)  
 Use este checklist prático para validar a versão Windows e o APK Android em hardware real antes de promover a build para `1.0.0` estável.
+
+> **Novidades principais desta RC para validar em uso real:** correção do crash imediato de abertura no Android (ProGuard/R8 + alinhamento ELF 16 KB em `libchessforge.so` e `libstockfish.so`), Onboarding personalizado em 11 etapas, **Treino de hoje** / **Rotina semanal** / **Minha evolução**, e **Modo Simples por padrão** (ocultando `RD ±`, `FSRS-5`, `ACPL`, `FTS5`, `NNUE` até que o usuário ative *"Mostrar informações técnicas avançadas"*).
 
 ---
 
 ## 1. Instalação e Primeiro Acesso — Windows x64
 
-- [ ] Baixar `ChessForge-v1.0.0-rc.2-windows-x64-setup.exe` e verificar SHA-256 (opcional).
+- [ ] Baixar `ChessForge-v1.0.0-rc.4-windows-x64-setup.exe` e verificar SHA-256 (opcional).
 - [ ] Executar instalação limpa sem instalar nenhum software extra de xadrez.
 - [ ] Abrir o aplicativo pelo atalho do Menu Iniciar / Área de Trabalho.
 - [ ] Confirmar em **Configurações → Stockfish 19** que aparece **"Stockfish 19 embutido pronto para uso"**.
@@ -15,9 +17,10 @@ Use este checklist prático para validar a versão Windows e o APK Android em ha
 
 ## 2. Instalação e Primeiro Acesso — Android (`arm64-v8a`)
 
-- [ ] Transferir/baixar `ChessForge-v1.0.0-rc.2-android-arm64-v8a-debug.apk` no smartphone Android físico.
-- [ ] Instalar o APK sem baixar nada por fora.
-- [ ] Abrir o app e confirmar adaptação de tela (barra inferior móvel, áreas seguras / notch, rolagem suave).
+- [ ] Transferir/baixar `ChessForge-v1.0.0-rc.4-android-arm64-v8a-debug.apk` no smartphone Android físico.
+- [ ] Instalar o APK sem baixar nada por fora (se já tiver `rc.3`, testar atualização direta preservando dados).
+- [ ] Abrir o app e confirmar que inicia diretamente na interface principal sem exibir *"ChessForge parou"*.
+- [ ] Confirmar adaptação de tela: barra superior respeitando área da câmera/status, barra de avaliação acima do tabuleiro e barra inferior limpa sem conflito com a barra de gestos do Android.
 - [ ] Confirmar em **Configurações → Stockfish 19** que `libstockfish.so` foi detectada automaticamente.
 - [ ] Abrir a aba **Análise**, mover peças por toque e por arraste, testar promoção de peão e inversão do tabuleiro.
 - [ ] Clicar em **Analisar** e confirmar resposta real do Stockfish 19 no celular (sem travamento ou superaquecimento).
@@ -39,7 +42,8 @@ Use este checklist prático para validar a versão Windows e o APK Android em ha
 
 ## 5. Academias, Biblioteca, Livros e Campeonatos
 
-- [ ] **Táticas:** resolver ao menos 2 exercícios em uma trilha e testar cálculo sem mover peças.
+- [ ] **Táticas:** confirmar que no Modo Simples exibe *"Rating de táticas"* (sem `RD ±220` nem `FSRS-5`), resolver ao menos 2 exercícios e testar o botão **"Mostrar informações técnicas avançadas"** em Configurações.
+- [ ] **Onboarding e Treino de hoje:** concluir ou editar o plano personalizado (objetivo, rating separado por plataforma, dia de descanso) e marcar uma atividade no **Treino de hoje**.
 - [ ] **Aberturas:** explorar uma família ECO, consultar planos/armadilhas e adicionar uma linha ao repertório pessoal.
 - [ ] **Meio-jogo:** abrir um conceito estratégico e testar 1 exercício no modo *Adivinhe o Lance*.
 - [ ] **Finais:** abrir um final elementar (ex.: Lucena/Philidor) e praticar 2 lances contra o Stockfish 19.
